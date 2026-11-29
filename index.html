@@ -521,9 +521,11 @@ body:has(.mps-home-hero) .mps-neon-pink-text:focus-visible{
 </style>
 
 <style id="mps-neon-pink-cta-color-only-20261129">
-/* Only formerly gold CTA buttons are recoloured. Outline buttons retain original theme colours. */
-body:has(.mps-home-hero) a.mps-neon-pink-text.btn-gold{
-  background:linear-gradient(120deg,#ffb4f0,#ff4fd8 58%,#c90091)!important;
+/* High-specificity colour-only override for selected gold CTA buttons. */
+body:has(.mps-home-hero) .mps-premium-copy .hero-btns a.btn.btn-gold.mps-neon-pink-text,
+body:has(.mps-home-hero) .hero-btns a.btn.btn-gold.mps-neon-pink-text{
+  background:#ff4fd8!important;
+  background-image:linear-gradient(120deg,#ffb4f0,#ff4fd8 58%,#c90091)!important;
   border-color:#ffb4f0!important;
   color:#fff!important;
   -webkit-text-fill-color:#fff!important;
