@@ -1111,6 +1111,44 @@ body:has(.mps-home-hero) .mps-home-nav .nav-toggle{
  border-color:#c58bff!important;
  box-shadow:0 0 8px rgba(0,190,255,.7),0 0 17px rgba(157,70,255,.62),0 0 27px rgba(157,70,255,.28)!important
 }
+
+/* High-visibility neon-pink rim; retain the blue menu face. */
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a:not(.mps-nav-register):not(.mps-nav-login),
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>details>summary{
+  border:2px solid #ff4fd8!important;
+  box-shadow:0 0 4px #ff4fd8,0 0 10px rgba(255,55,205,.98),0 0 22px rgba(255,40,190,.78),0 0 34px rgba(255,40,190,.42),inset 0 0 0 1px rgba(255,205,246,.7),inset 0 1px 0 rgba(255,255,255,.3)!important
+}
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a:not(.mps-nav-register):not(.mps-nav-login):hover,
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>details>summary:hover,
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>details[open]>summary{
+  border-color:#ffb4f0!important;
+  box-shadow:0 0 7px #ff72df,0 0 16px #ff39cf,0 0 31px rgba(255,40,190,.95),0 0 44px rgba(255,40,190,.6),inset 0 0 0 1px #ffe0f8!important
+}
+/* Distinct neon actions: pink for registration, electric cyan for login. */
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a.mps-nav-register{
+  background:linear-gradient(120deg,#8f145f 0%,#f018a8 48%,#ff75d8 100%)!important;
+  color:#fff!important;-webkit-text-fill-color:#fff!important;
+  border:2px solid #ff9be5!important;
+  box-shadow:0 0 7px rgba(255,75,201,.95),0 0 17px rgba(255,35,181,.88),0 0 31px rgba(255,35,181,.52),inset 0 1px 0 rgba(255,255,255,.48)!important;
+  text-shadow:0 0 8px rgba(255,220,247,.72)!important
+}
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a.mps-nav-register:hover{
+  filter:brightness(1.2)!important;box-shadow:0 0 10px #ff9be5,0 0 23px #ff39c7,0 0 39px rgba(255,35,181,.82)!important
+}
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a.mps-nav-login{
+  background:linear-gradient(120deg,#07516e 0%,#087fd0 48%,#27e6ef 100%)!important;
+  color:#f4ffff!important;-webkit-text-fill-color:#f4ffff!important;
+  border:2px solid #73fbff!important;
+  box-shadow:0 0 7px rgba(64,238,255,.95),0 0 17px rgba(0,196,255,.85),0 0 31px rgba(0,196,255,.48),inset 0 1px 0 rgba(255,255,255,.48)!important;
+  text-shadow:0 0 8px rgba(190,255,255,.72)!important
+}
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a.mps-nav-login:hover{
+  filter:brightness(1.2)!important;box-shadow:0 0 10px #a1ffff,0 0 23px #20dfff,0 0 39px rgba(0,196,255,.8)!important
+}
+body:has(.mps-home-hero) .mps-home-nav .nav-toggle{
+  border:2px solid #ff4fd8!important;
+  box-shadow:0 0 7px #ff4fd8,0 0 16px rgba(255,55,205,.9),0 0 28px rgba(0,190,255,.58)!important
+}
 </style>
 
 </body>
