@@ -1200,5 +1200,14 @@ body:has(.mps-home-hero) .mps-home-nav .nav-toggle{
 }
 </style>
 
+
+<style id="mps-nav-login-right-alignment-fix-20261129">
+/* Keep install, register and login together as one right-aligned action group. */
+@media(min-width:901px){
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li.mps-nav-install{margin-left:auto!important;padding-left:clamp(14px,2vw,26px)!important}
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-register){margin-left:0!important;padding-left:0!important}
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-login){margin-left:0!important;padding-left:0!important}
+}
+</style>
 </body>
 </html>
