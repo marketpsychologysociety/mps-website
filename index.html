@@ -536,7 +536,7 @@ body:has(.mps-home-hero) .mps-premium-hero .mps-premium-copy{
       <a href="education.html">Edukasi</a><a href="journal.html">Jurnal Perdagangan</a><a href="announcements.html">Pengumuman</a><a href="system.html">Analisis Pasar</a><a href="rebate.html">Kemitraan &amp; Pengembalian Komisi</a>
     </div></details></li>
     <li><a href="member-portal.html">Komunitas</a></li>
-    <li class="mps-nav-install"><button class="nav-join pwa-install-btn" id="installMpsApp" type="button" hidden>↓ Pasang Aplikasi</button></li>
+    <li class="mps-nav-install"><button class="nav-join pwa-install-btn" id="installMpsApp" type="button">↓ Pasang Aplikasi</button></li>
     <li><a class="mps-nav-register" href="join.html#form-pendaftaran">Daftar</a></li>
     <li><a class="mps-nav-login" href="member-portal.html">Login</a></li>
   </ul>
@@ -830,19 +830,27 @@ body:has(.mps-home-hero) .mps-premium-hero .mps-premium-copy{
 (()=>{
   const btn=document.getElementById('installMpsApp');
   const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
-  if(!('serviceWorker' in navigator))return;
-  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{}));
-  if(!btn||isStandalone())return;
+  if('serviceWorker' in navigator){
+    window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{}));
+  }
+  if(!btn)return;
+  if(isStandalone()){btn.hidden=true;return;}
   let installPrompt=null;
   const ua=navigator.userAgent||'';
   const isAppleMobile=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  if(isAppleMobile){btn.hidden=false;btn.addEventListener('click',()=>alert('Untuk memasang MPS di iPhone/iPad:\n1. Buka MPS melalui Safari.\n2. Tekan tombol Bagikan.\n3. Pilih “Tambahkan ke Layar Utama”.\n4. Tekan “Tambahkan”.'));}
-  window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;btn.hidden=false;});
+  btn.hidden=false;
+  window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;});
   btn.addEventListener('click',async()=>{
-    if(isAppleMobile)return;
-    if(!installPrompt){alert('Jika opsi instalasi belum muncul, buka menu browser lalu pilih “Pasang aplikasi” atau “Tambahkan ke layar utama”.');return;}
+    if(isAppleMobile){
+      alert('Untuk memasang MPS di iPhone/iPad:\\n1. Buka MPS melalui Safari.\\n2. Tekan tombol Bagikan.\\n3. Pilih “Tambahkan ke Layar Utama”.\\n4. Tekan “Tambahkan”.');
+      return;
+    }
+    if(!installPrompt){
+      alert('Untuk memasang MPS, buka menu browser (⋮) lalu pilih “Instal aplikasi” atau “Tambahkan ke layar utama”. Jika pilihan itu belum tersedia, coba buka situs melalui Chrome dan muat ulang halaman.');
+      return;
+    }
     installPrompt.prompt();
-    try{const choice=await installPrompt.userChoice;if(choice&&choice.outcome==='accepted')btn.hidden=true;}catch(_){}
+    try{await installPrompt.userChoice;}catch(_){}
     installPrompt=null;
   });
   window.addEventListener('appinstalled',()=>{btn.hidden=true;installPrompt=null;});
@@ -1114,7 +1122,7 @@ body:has(.mps-home-hero) .mps-home-nav .nav-toggle{
 
 /* Keep the install action beside Daftar/Login in the upper-right action group. */
 body:has(.mps-home-hero) .mps-home-nav .nav-links>li.mps-nav-install{margin-left:auto!important;padding-left:clamp(14px,2vw,26px)!important}
-body:has(.mps-home-hero) .mps-home-nav .mps-nav-install>.pwa-install-btn:not([hidden]){
+body:has(.mps-home-hero) .mps-home-nav .mps-nav-install>.pwa-install-btn{
  display:flex!important;align-items:center!important;justify-content:center!important;
  min-height:42px!important;padding:10px 13px!important;border-radius:999px!important;
  background:linear-gradient(135deg,#174b36,#15945d 55%,#39c987)!important;
@@ -1122,7 +1130,6 @@ body:has(.mps-home-hero) .mps-home-nav .mps-nav-install>.pwa-install-btn:not([hi
  box-shadow:0 0 8px rgba(43,221,139,.65),0 0 18px rgba(28,190,112,.38)!important;
  font-size:14px!important;font-weight:800!important;line-height:1.2!important;cursor:pointer!important
 }
-body:has(.mps-home-hero) .mps-home-nav .mps-nav-install>.pwa-install-btn[hidden]{display:none!important}
 body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-register){margin-left:0!important;padding-left:0!important}
 @media(max-width:900px){
  body:has(.mps-home-hero) .mps-home-nav .nav-links>li.mps-nav-install{margin-left:0!important;margin-top:12px!important;padding:10px 0 0!important;border-top:1px solid rgba(138,240,189,.42)!important}
