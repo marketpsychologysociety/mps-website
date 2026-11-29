@@ -1094,6 +1094,23 @@ body:has(.mps-home-hero) .mps-home-nav .mps-nav-dropdown a{
   body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a,
   body:has(.mps-home-hero) .mps-home-nav .nav-links>li>details>summary{transition:none!important}
 }
+
+/* Purple neon edge accent layered around the existing blue menu surface. */
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a,
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>details>summary{
+ border:1px solid #c58bff!important;
+ box-shadow:0 0 6px rgba(0,190,255,.72),0 0 12px rgba(139,72,255,.62),0 0 23px rgba(157,70,255,.34),inset 0 0 0 1px rgba(205,151,255,.42),inset 0 1px 0 rgba(255,255,255,.28)!important
+}
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a:hover,
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>details>summary:hover,
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>details[open]>summary{
+ border-color:#e0baff!important;
+ box-shadow:0 0 8px rgba(0,190,255,.85),0 0 15px rgba(176,91,255,.9),0 0 29px rgba(157,70,255,.58),inset 0 0 0 1px rgba(231,198,255,.72),inset 0 1px 0 rgba(255,255,255,.48)!important
+}
+body:has(.mps-home-hero) .mps-home-nav .nav-toggle{
+ border-color:#c58bff!important;
+ box-shadow:0 0 8px rgba(0,190,255,.7),0 0 17px rgba(157,70,255,.62),0 0 27px rgba(157,70,255,.28)!important
+}
 </style>
 
 </body>
