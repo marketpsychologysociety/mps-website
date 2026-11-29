@@ -1202,11 +1202,34 @@ body:has(.mps-home-hero) .mps-home-nav .nav-toggle{
 
 
 <style id="mps-nav-login-right-alignment-fix-20261129">
-/* Keep install, register and login together as one right-aligned action group. */
+/* Keep the three action items on one line; the install button is the sole right-side spacer. */
 @media(min-width:901px){
-  body:has(.mps-home-hero) .mps-home-nav .nav-links>li.mps-nav-install{margin-left:auto!important;padding-left:clamp(14px,2vw,26px)!important}
-  body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-register){margin-left:0!important;padding-left:0!important}
-  body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-login){margin-left:0!important;padding-left:0!important}
+  body:has(.mps-home-hero) .mps-home-nav .nav-links{
+    display:flex!important;flex-wrap:nowrap!important;align-items:center!important;
+    justify-content:flex-start!important;min-width:0!important;gap:clamp(5px,.7vw,11px)!important
+  }
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li.mps-nav-install{
+    margin-left:auto!important;padding-left:clamp(8px,1vw,16px)!important;flex:0 0 auto!important
+  }
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-register),
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-login){
+    margin-left:0!important;padding-left:0!important;flex:0 0 auto!important
+  }
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a.mps-nav-register,
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a.mps-nav-login{white-space:nowrap!important}
+}
+@media(min-width:901px) and (max-width:1100px){
+  body:has(.mps-home-hero) .navbar.mps-home-nav{gap:9px!important;padding-inline:12px!important}
+  body:has(.mps-home-hero) .mps-home-nav .nav-brand{gap:6px!important}
+  body:has(.mps-home-hero) .mps-home-nav .nav-brand img{width:36px!important;height:36px!important}
+  body:has(.mps-home-hero) .mps-home-nav .nav-brand strong{font-size:12px!important}
+  body:has(.mps-home-hero) .mps-home-nav .nav-brand small{font-size:6px!important;letter-spacing:1px!important}
+  body:has(.mps-home-hero) .mps-home-nav .nav-links{gap:5px!important}
+  body:has(.mps-home-hero) .mps-home-nav .nav-links a,
+  body:has(.mps-home-hero) .mps-home-nav .nav-links summary{font-size:9px!important}
+  body:has(.mps-home-hero) .mps-home-nav .nav-links .nav-join{font-size:9px!important;padding:7px 8px!important}
+  body:has(.mps-home-hero) .mps-home-nav .nav-links a.mps-nav-register,
+  body:has(.mps-home-hero) .mps-home-nav .nav-links a.mps-nav-login{padding:6px 8px!important}
 }
 </style>
 </body>
