@@ -1114,6 +1114,14 @@ body:has(.mps-home-hero) .mps-home-nav .nav-toggle{
 
 
 /* Pin account actions to the far right, apart from primary navigation. */
+/* Position the account actions at the upper-right on desktop. */
+@media(min-width:901px){
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-register),
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-login){
+    position:relative!important;top:-8px!important;
+  }
+}
+
 body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-register){
   margin-left:auto!important;
   padding-left:clamp(14px,2vw,26px)!important;
