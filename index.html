@@ -637,195 +637,114 @@ body:has(.mps-home-hero) .mps-premium-hero .mps-premium-copy{
   </div>
 </section>
 <main>
-<section class="mps-home-features" id="mps-fasilitas" aria-label="Fasilitas utama MPS">
+<style>
+.mps-home-refresh{padding:clamp(34px,5vw,64px) 0}
+.mps-home-refresh .mps-refresh-head{max-width:780px;margin:0 auto 28px;text-align:center}
+.mps-home-refresh .mps-refresh-head .eyebrow{color:#e8b94f;letter-spacing:.16em;font-size:.75rem;font-weight:800}
+.mps-home-refresh .mps-refresh-head h2{margin:9px 0 12px}
+.mps-home-refresh .mps-refresh-head p{max-width:720px;margin:0 auto;color:var(--muted,#aeb8c8)}
+.mps-refresh-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.mps-refresh-card{min-width:0;padding:22px;border:1px solid rgba(232,185,79,.22);border-radius:16px;background:linear-gradient(145deg,rgba(19,29,47,.96),rgba(7,12,22,.98));box-shadow:0 12px 32px rgba(0,0,0,.18)}
+.mps-refresh-card .mps-refresh-icon{font-size:1.45rem;color:#e8b94f}
+.mps-refresh-card h3{margin:10px 0 7px;color:#f5f2e9}
+.mps-refresh-card p{margin:0 0 12px;color:#b8c1cf;font-size:.94rem;line-height:1.65}
+.mps-refresh-card a{color:#edc66d;font-weight:750;text-decoration:none}
+.mps-refresh-card ul{margin:10px 0 0;padding-left:19px;color:#c4ccda;font-size:.9rem;line-height:1.8}
+.mps-refresh-callout{margin-top:20px;padding:18px 20px;border-left:3px solid #e8b94f;background:rgba(232,185,79,.07);border-radius:0 12px 12px 0;color:#c7cfdb}
+.mps-refresh-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+.mps-refresh-membership{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.mps-refresh-membership .mps-refresh-card{padding:clamp(20px,3vw,30px)}
+.mps-refresh-membership .price{font-size:1.5rem;font-weight:850;color:#f0c66b;margin:8px 0}
+.mps-refresh-note{font-size:.83rem;color:#9faabd;margin-top:15px;line-height:1.6}
+@media(max-width:760px){.mps-refresh-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mps-refresh-membership{grid-template-columns:1fr}}
+@media(max-width:480px){.mps-refresh-grid{grid-template-columns:1fr}.mps-refresh-card{padding:19px}.mps-home-refresh{padding:34px 0}}
+</style>
+
+<section class="mps-home-refresh" id="mps-tujuan">
   <div class="container">
-    <div class="mps-home-feature-grid">
-      <a class="mps-home-feature mps-feature-pulse" href="heatmap.html"><span class="mps-feature-icon">◈</span><span class="mps-feature-kicker">01 · WAWASAN PASAR</span><strong>Market Pulse</strong><small>Pratinjau konteks pasar untuk membaca pergerakan dengan lebih terukur.</small><em>Lihat Pratinjau <b>↗</b></em></a>
-      <a class="mps-home-feature mps-feature-learning" href="education.html"><span class="mps-feature-icon">✧</span><span class="mps-feature-kicker">02 · PEMBELAJARAN</span><strong>Learning Center</strong><small>Materi untuk memperkuat psikologi, manajemen risiko, dan disiplin.</small><em>Mulai Belajar <b>↗</b></em></a>
-      <a class="mps-home-feature mps-feature-community" href="member-portal.html"><span class="mps-feature-icon">◎</span><span class="mps-feature-kicker">03 · KEBERSAMAAN</span><strong>Community</strong><small>Ruang diskusi dan berbagi pengalaman bersama pelaku perdagangan.</small><em>Jelajahi Komunitas <b>↗</b></em></a>
-      <a class="mps-home-feature mps-feature-dashboard" href="member-portal.html"><span class="mps-feature-icon">▦</span><span class="mps-feature-kicker">04 · AREA ANGGOTA</span><strong>Dasbor Anggota</strong><small>Pantau informasi dan aktivitas keanggotaan</small><em>Buka dasbor <b>↗</b></em></a>
+    <div class="mps-refresh-head">
+      <span class="eyebrow">MARKET PSYCHOLOGY SOCIETY</span>
+      <h1>Trading dengan Proses. Bertumbuh dengan Disiplin.</h1>
+      <p>MPS adalah ekosistem edukasi dan komunitas pelaku perdagangan yang menghubungkan pembelajaran, perangkat analisis, informasi pasar, serta manfaat keanggotaan—agar setiap anggota dapat membangun proses trading yang lebih terarah.</p>
+      <div class="mps-refresh-actions">
+        <a class="btn btn-gold" href="join.html#form-pendaftaran">Gabung MPS</a>
+        <a class="btn btn-outline" href="membership.html">Lihat Keanggotaan</a>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="mps-pulse-section">
-  <style>
-    .mps-preview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:28px;text-align:left}
-    .mps-preview-card{overflow:hidden;border:1px solid rgba(39,223,255,.35);border-radius:14px;background:linear-gradient(145deg,#171b24,#0b0e14);box-shadow:0 18px 45px rgba(0,0,0,.28)}
-    .mps-preview-card img{display:block;width:100%;height:220px;object-fit:cover}
-    .mps-preview-copy{padding:22px}
-    .mps-preview-label{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(39,223,255,.4);border-radius:30px;padding:6px 11px;color:var(--gold2);font-size:10px;font-weight:800;letter-spacing:1.4px}
-    .mps-preview-copy h3{margin:13px 0 7px;color:#ff4fd8;font-size:21px}
-    .mps-preview-copy p{color:#a6abb7;line-height:1.7;font-size:13px;min-height:66px}
-    .mps-preview-copy .btn{margin-top:8px}
-    @media(max-width:680px){.mps-preview-grid{grid-template-columns:1fr}.mps-preview-card img{height:190px}.mps-preview-copy p{min-height:0}}
-  </style>
+<section class="mps-home-refresh" id="mps-keunggulan">
   <div class="container">
-    <div class="section-head">
-      <div class="eyebrow">PENGALAMAN ANGGOTA</div>
-      <h2>Kenali Fasilitas Khusus MPS.</h2>
-      <p>Lihat sekilas fasilitas yang tersedia bagi anggota resmi. Halaman publik hanya menampilkan pratinjau—konten dan data lengkap tetap terlindungi.</p>
+    <div class="mps-refresh-head">
+      <span class="eyebrow">ALASAN BERTUMBUH BERSAMA MPS</span>
+      <h2>Bukan Hanya Komunitas. Ada Manfaat Nyata.</h2>
+      <p>MPS menyatukan fasilitas belajar, perangkat bantu, program kemitraan, dan aktivitas komunitas dalam satu ekosistem.</p>
     </div>
-    <div class="mps-preview-grid">
-      <article class="mps-preview-card">
-        <img src="assets/market-pulse-preview.svg?v=20261106-1" alt="Ilustrasi Pemantauan Pasar MPS dengan grafik pasar dan globe digital" loading="lazy">
-        <div class="mps-preview-copy">
-          <span class="mps-preview-label">🔒 KHUSUS ANGGOTA</span>
-          <h3>Pemantauan Pasar</h3>
-          <p>Akses Pemantauan Pasar MPS melalui Portal Anggota. Label XAUUSD menggunakan data Binance Spot PAXGUSDT sebagai proksi pasar emas pada kerangka waktu M5 zona WIB, bukan umpan XAUUSD dari perusahaan pialang valuta asing.</p>
-          <a href="member-portal.html" class="btn btn-gold">Buka Portal Anggota</a>
-        </div>
-      </article>
-      <article class="mps-preview-card">
-        <img src="assets/learning-preview.svg?v=20261106-1" alt="Ilustrasi materi Edukasi MPS tentang psikologi perdagangan dan manajemen risiko" loading="lazy">
-        <div class="mps-preview-copy">
-          <span class="mps-preview-label">🔒 KHUSUS ANGGOTA</span>
-          <h3>Ruang Belajar</h3>
-          <p>Kenali materi psikologi perdagangan, manajemen risiko, analisis pasar, dan disiplin untuk mendukung proses belajar yang berkelanjutan.</p>
-          <a href="education.html" class="btn btn-gold">Lihat Pratinjau Edukasi</a>
-        </div>
-      </article>
-      <article class="mps-preview-card mps-community-card">
-        <div class="mps-community-art" aria-hidden="true"><span>✦</span><b>MPS</b><i>KOMUNITAS</i></div>
-        <div class="mps-preview-copy">
-          <span class="mps-preview-label">✦ RUANG BERTUMBUH</span>
-          <h3>Komunitas</h3>
-          <p>Diskusi, berbagi pengalaman, dan saling menguatkan dalam membangun disiplin serta psikologi perdagangan yang lebih sehat.</p>
-          <a href="member-portal.html" class="btn btn-gold">Jelajahi Komunitas</a>
-        </div>
-      </article>
+    <div class="mps-refresh-grid">
+      <article class="mps-refresh-card"><span class="mps-refresh-icon">↗</span><h3>Rebate &amp; Kemitraan</h3><p>Program pengembalian komisi berdasarkan komisi kemitraan aktual yang diterima MPS dan ketentuan yang berlaku.</p><a href="rebate.html">Pelajari program rebate →</a></article>
+      <article class="mps-refresh-card"><span class="mps-refresh-icon">🏆</span><h3>Kompetisi Trading</h3><p>Aktivitas, tantangan, dan kompetisi komunitas untuk membangun pengalaman serta semangat belajar.</p><a href="membership.html">Lihat program anggota →</a></article>
+      <article class="mps-refresh-card"><span class="mps-refresh-icon">✦</span><h3>Hadiah &amp; Apresiasi</h3><p>Program hadiah, voucher, dan cendera mata sesuai kriteria, periode, serta kuota yang diumumkan.</p><a href="membership.html">Lihat manfaat →</a></article>
+      <article class="mps-refresh-card"><span class="mps-refresh-icon">◎</span><h3>Ruang Belajar</h3><p>Materi psikologi trading, manajemen modal, pengelolaan risiko, analisis, dan latihan disiplin.</p><a href="education.html">Jelajahi Learning Center →</a></article>
+      <article class="mps-refresh-card"><span class="mps-refresh-icon">♧</span><h3>Komunitas Aktif</h3><p>Tempat bertukar wawasan, berdiskusi, berbagi pengalaman, dan mengikuti aktivitas MPS.</p><a href="member-portal.html">Kenali komunitas →</a></article>
+      <article class="mps-refresh-card"><span class="mps-refresh-icon">◈</span><h3>Ekosistem Terintegrasi</h3><p>News, Market Pulse, Calculator, dan Trading Journal untuk mendukung pengamatan serta evaluasi proses trading.</p><a href="#mps-fasilitas-digital">Lihat seluruh fasilitas →</a></article>
     </div>
   </div>
 </section>
-<section class="mps-pillars-section">
+
+<section class="mps-home-refresh" id="mps-fasilitas-digital">
   <div class="container">
-    <div class="section-head"><div class="eyebrow">FONDASI PERJALANAN PELAKU PERDAGANGAN</div><h2>Tiga Hal yang Perlu Tumbuh Bersama</h2><p>Hasil perdagangan tidak bisa dijanjikan. Namun, ilmu, pengelolaan risiko, psikologi, dan disiplin dapat terus dilatih dan diperbaiki.</p></div>
-    <div class="grid grid-3 mps-pillar-grid">
-      <article class="card"><div class="card-num">01</div><h3>MANAJEMEN MODAL</h3><p>Memahami alokasi modal, penentuan ukuran posisi, batas risiko, dan perlindungan modal sebelum memikirkan hasil.</p></article>
-      <article class="card"><div class="card-num">02</div><h3>PSIKOLOGI PERDAGANGAN</h3><p>Mengenali emosi, bias, rasa takut tertinggal peluang, dan perdagangan balas dendam agar keputusan tidak dikuasai impuls sesaat.</p></article>
-      <article class="card"><div class="card-num">03</div><h3>DISIPLIN PERDAGANGAN</h3><p>Menyusun rencana, menjalankan daftar periksa, mencatat jurnal, dan mengevaluasi keputusan secara berkala.</p></article>
+    <div class="mps-refresh-head">
+      <span class="eyebrow">TOOLS &amp; INFORMASI</span>
+      <h2>Fasilitas Digital MPS</h2>
+      <p>Perangkat dan informasi yang membantu anggota belajar, mengamati pasar, dan mengevaluasi keputusan.</p>
     </div>
-    <div class="text-center mt-4"><a href="system.html" class="btn btn-outline">Lihat Kerangka MPS</a></div>
+    <div class="mps-refresh-grid">
+      <article class="mps-refresh-card"><span class="mps-refresh-icon">◈</span><h3>Market Pulse</h3><p>Pemantauan konteks dan pergerakan pasar. Label XAUUSD menggunakan PAXGUSDT Binance Spot sebagai proksi emas, timeframe M5 WIB—bukan feed XAUUSD broker.</p><a href="heatmap.html">Lihat Market Pulse →</a></article>
+      <article class="mps-refresh-card"><span class="mps-refresh-icon">▤</span><h3>Market News</h3><p>Berita ekonomi, NFP, CPI, FOMC, kebijakan The Fed, suku bunga, geopolitik, dan perkembangan yang relevan dengan USD serta emas. Berita publik ditampilkan bergantian.</p><a href="news-review.html">Baca News →</a></article>
+      <article class="mps-refresh-card"><span class="mps-refresh-icon">∑</span><h3>Trading Calculator</h3><p>Alat bantu perhitungan trading untuk mendukung perencanaan ukuran posisi dan pengelolaan risiko.</p><a href="prototypes/mps-trading-calculator/">Buka Calculator →</a></article>
+      <article class="mps-refresh-card"><span class="mps-refresh-icon">▣</span><h3>Trading Journal</h3><p>Catat transaksi, dokumentasikan alasan entry, dan evaluasi kebiasaan serta hasil proses trading.</p><a href="journal.html">Buka Trading Journal →</a></article>
+      <article class="mps-refresh-card"><span class="mps-refresh-icon">✧</span><h3>Learning Center</h3><p>Materi edukasi untuk memperkuat psikologi, disiplin, analisis, dan manajemen risiko.</p><a href="education.html">Mulai belajar →</a></article>
+      <article class="mps-refresh-card"><span class="mps-refresh-icon">◎</span><h3>Community</h3><p>Terhubung dengan anggota dan ikuti informasi serta aktivitas komunitas MPS.</p><a href="member-portal.html">Masuk ke komunitas →</a></article>
+    </div>
+    <p class="mps-refresh-note">Akses fasilitas mengikuti status keanggotaan. News publik dapat dibaca pengunjung tanpa login. Analisis dan perangkat MPS bersifat edukatif, bukan rekomendasi atau jaminan hasil perdagangan.</p>
   </div>
 </section>
-<section class="mps-intro-section">
+
+<section class="mps-home-refresh" id="mps-keanggotaan">
   <div class="container">
-    <div class="section-head">
-      <div class="eyebrow">LEBIH DARI SEKADAR TEMPAT BERTRANSAKSI</div>
-      <h2>Perdagangan Bukan Hanya Tentang Grafik.</h2>
-      <p>Perdagangan memberi pengalaman. Tetapi pengalaman akan lebih berarti ketika diikuti ilmu, disiplin, relasi, dan kemauan untuk terus berkembang. MPS hadir untuk menyediakan ruang agar semua itu bisa dibangun bersama.</p>
+    <div class="mps-refresh-head">
+      <span class="eyebrow">PILIH JALUR KEANGGOTAAN</span>
+      <h2>Dua Jalur. Satu Ekosistem.</h2>
+      <p>Fasilitas inti sama; pilih skema yang sesuai dengan kondisi dan persyaratanmu.</p>
     </div>
-    <div class="mps-hook-grid">
-      <article class="mps-hook-card"><span class="mps-hook-icon">◎</span><h3>Ingin punya teman seperjalanan?</h3><p>Temukan ruang untuk berdiskusi, berbagi pengalaman, dan saling menguatkan. Tidak harus selalu benar untuk bisa belajar bersama.</p></article>
-      <article class="mps-hook-card"><span class="mps-hook-icon">⌁</span><h3>Ingin lebih tenang mengambil keputusan?</h3><p>Pelajari psikologi perdagangan, kenali rasa takut tertinggal peluang dan keputusan impulsif, lalu bangun kebiasaan yang lebih sadar risiko dan terukur.</p></article>
-      <article class="mps-hook-card"><span class="mps-hook-icon">↗</span><h3>Ingin pengalamanmu punya arah?</h3><p>Bangun proses melalui materi belajar, jurnal, daftar periksa, evaluasi, dan perangkat analisis yang membantu memahami pasar.</p></article>
+    <div class="mps-refresh-membership">
+      <article class="mps-refresh-card"><span class="eyebrow">ANGGOTA REGULER</span><div class="price">Rp100.000 / bulan</div><p>Iuran keanggotaan bulanan melalui QRIS resmi setelah kanal pembayaran tersedia dan diumumkan MPS. Akses aktif setelah pembayaran diverifikasi.</p><ul><li>Fasilitas inti MPS</li><li>Perpanjangan bulanan</li><li>Akses sesuai status keanggotaan</li></ul><div class="mps-refresh-actions"><a class="btn btn-gold" href="join.html#form-pendaftaran">Daftar Reguler</a></div></article>
+      <article class="mps-refresh-card"><span class="eyebrow">ANGGOTA KEMITRAAN AKTIF</span><div class="price">Bebas iuran bulanan</div><p>Untuk anggota dengan akun Exness terhubung melalui mitra MPS dan status kemitraan aktif yang terverifikasi.</p><ul><li>Fasilitas inti sama dengan Reguler</li><li>Deposit pertama minimal Rp500.000 ke akun Exness milik sendiri</li><li>Pengembalian komisi sesuai ketentuan</li></ul><div class="mps-refresh-actions"><a class="btn btn-gold" href="https://one.toexness.com/a/bdthbxwb2q?platform=mobile" target="_blank" rel="noopener noreferrer">Daftar Exness melalui MPS</a></div></article>
     </div>
-    <div class="mps-quote-band"><p>“Kita tidak harus memulai sebagai pelaku perdagangan yang hebat. Kita hanya perlu terus belajar, berani mengevaluasi diri, dan bertumbuh bersama.”</p><span>— MASYARAKAT PSIKOLOGI PERDAGANGAN</span></div>
+    <p class="mps-refresh-note">Deposit Rp500.000 dilakukan ke akun Exness milik anggota, bukan kepada MPS dan bukan biaya keanggotaan. QRIS belum aktif sebelum penyedia pembayaran dan integrasinya diverifikasi. Pengembalian komisi bukan penggantian kerugian atau jaminan keuntungan.</p>
   </div>
 </section>
-<section class="mps-free-sample" aria-labelledby="mpsSampleTitle">
+
+<section class="mps-home-refresh" id="mps-exness">
   <div class="container">
-    <div class="section-head">
-      <div class="eyebrow">CONTOH MATERI GRATIS</div>
-      <h2 id="mpsSampleTitle">Coba Rasakan Cara Belajar MPS.</h2>
-      <p>Calon anggota dapat menilai pendekatan edukasi MPS melalui contoh singkat ini, tanpa harus membuka materi khusus anggota.</p>
-    </div>
-    <article class="mps-free-sample-card">
-      <div class="mps-free-sample-label">LEMBAR LATIHAN · 5 MENIT</div>
-      <h3>Daftar Periksa Sebelum Membuka Posisi</h3>
-      <ol>
-        <li>Apakah alasan transaksi sudah tertulis dalam rencana?</li>
-        <li>Di mana batas risiko dan titik pembatalan ide transaksi?</li>
-        <li>Apakah ukuran posisi sesuai batas risiko yang sanggup diterima?</li>
-        <li>Apakah keputusan ini dipengaruhi rasa takut tertinggal peluang, emosi, atau keinginan membalas kerugian?</li>
-        <li>Jika transaksi berakhir rugi, apakah kerugian tersebut masih sesuai rencana?</li>
-      </ol>
-      <p class="mps-free-sample-note">Contoh skenario ini bersifat edukatif dan referensi, bukan instruksi transaksi atau saran investasi. Tidak ada metode yang menjamin hasil.</p>
-      <a href="education.html" class="btn btn-outline">Lihat Topik Pembelajaran</a>
-    </article>
-  </div>
-</section>
-<section class="mps-home-activity mps-home-latest mps-master-latest" aria-label="Wawasan dan aktivitas komunitas MPS">
-  <div class="container">
-    <div class="mps-latest-heading">
-      <div><span class="eyebrow">✦ MARKET INSIGHT &amp; COMMUNITY</span><h2>Wawasan Pasar dan Kehidupan Komunitas</h2></div>
-      <a class="btn btn-outline" href="news-review.html">Lihat Semua <span aria-hidden="true">→</span></a>
-    </div>
-    <div class="mps-master-latest-grid">
-      <article class="mps-master-insight">
-        <span class="mps-master-card-kicker">MARKET PSYCHOLOGY</span>
-        <h3>Keputusan yang baik dimulai sebelum membuka posisi.</h3>
-        <p>Kenali konteks pasar, tetapkan batas risiko, dan jalankan rencana. Disiplin proses lebih penting daripada mengejar setiap pergerakan harga.</p>
-        <a href="education.html">Baca materi edukasi <b>↗</b></a>
-      </article>
-      <article class="mps-master-vip">
-        <span class="mps-master-card-kicker">✦ VIP MEMBER ACTIVITY</span>
-        <h3>Komunitas yang tumbuh melalui kontribusi nyata.</h3>
-        <p>Informasi anggota VIP hanya ditampilkan setelah status keanggotaan dan konfirmasi bergabung diverifikasi oleh sistem MPS.</p>
-        <a href="member-portal.html">Masuk ke komunitas <b>↗</b></a>
-      </article>
+    <div class="mps-refresh-head">
+      <span class="eyebrow">KEMITRAAN RESMI</span>
+      <h2>Terhubung dengan Mitra MPS</h2>
+      <p>Untuk status Anggota Kemitraan Aktif, akun Exness harus memenuhi persyaratan mitra dan verifikasi. Jika sudah memiliki akun, tanyakan opsi perubahan mitra langsung kepada Dukungan Exness. Persetujuan tetap berada pada Exness.</p>
+      <div class="mps-refresh-actions"><a class="btn btn-outline" href="https://get.exness.help/hc/id/articles/15086487960988-Pusat-dukungan" target="_blank" rel="noopener noreferrer">Dukungan Exness</a><a class="btn btn-outline" href="membership.html">Syarat Keanggotaan</a></div>
     </div>
   </div>
 </section>
-<section class="mps-exness-section" id="panduan-exness">
+
+<section class="mps-home-refresh" id="mps-transparansi">
   <div class="container">
-    <div class="section-head"><div class="eyebrow">SATU KOMUNITAS, SATU ARAH PERTUMBUHAN</div><h2>Belajar Boleh dari Mana Saja. Aktivitas Komunitas Terhubung dengan mitra MPS.</h2><p>Kamu bebas mencari ilmu, belajar, dan berdiskusi dengan siapa pun—termasuk dengan mitra atau komunitas lain. Namun, untuk menjadi bagian dari komunitas pelaku perdagangan aktif MPS, aktivitas perdagangan yang dihitung dalam keanggotaan harus menggunakan akun Exness yang terhubung melalui mitra MPS. Dengan begitu, aktivitas anggota ikut mendukung ekosistem yang sedang kita bangun bersama. Persetujuan perubahan mitra akun lama tetap menjadi keputusan Exness.</p></div>
-    <div class="mps-route-choice">
-      <article class="mps-route-choice-card"><span class="eyebrow">BELUM PUNYA AKUN EXNESS</span><h3>Mulai dari tautan mitra MPS</h3><p>Buka akun melalui tautan rujukan resmi MPS. Periksa seluruh ketentuan Exness, lalu lanjutkan pendaftaran MPS setelah akun dan setoran memenuhi persyaratan.</p><a class="btn btn-gold" href="https://one.toexness.com/a/bdthbxwb2q?platform=mobile" target="_blank" rel="noopener noreferrer">Buka akun melalui mitra MPS</a></article>
-      <article class="mps-route-choice-card"><span class="eyebrow">SUDAH PUNYA AKUN EXNESS</span><h3>Tanyakan opsi perubahan mitra</h3><p>Masuk ke Area Pribadi dan hubungi Dukungan Exness untuk menanyakan apakah akunmu memenuhi syarat perubahan mitra ke MPS. Exness mencantumkan penggantian mitra sebagai tindakan yang memerlukan konfirmasi kepemilikan akun; persetujuan tetap berada pada Exness. Jangan membuat akun duplikat atau menutup akun lama tanpa arahan resmi.</p><a class="btn btn-outline" href="https://get.exness.help/hc/id/articles/15086487960988-Pusat-dukungan" target="_blank" rel="noopener noreferrer">Cara menghubungi Dukungan Exness</a></article>
+    <div class="mps-refresh-head">
+      <span class="eyebrow">DISIPLIN · PSIKOLOGI · KOMUNITAS</span>
+      <h2>Bangun Proses, Bukan Mengejar Janji Hasil.</h2>
+      <p>MPS membantu pelaku perdagangan mengembangkan pengetahuan, mengelola risiko, memahami psikologi, mencatat transaksi, dan mengevaluasi keputusan. Tidak ada metode, rebate, kompetisi, atau fasilitas yang menjamin keuntungan.</p>
+      <div class="mps-refresh-actions"><a class="btn btn-gold" href="join.html#form-pendaftaran">Mulai Bergabung</a><a class="btn btn-outline" href="contact.html">Tanya Admin MPS</a></div>
     </div>
-    <div class="mps-existing-route-heading"><span class="eyebrow">JALUR UNTUK PEMILIK AKUN LAMA</span><h3>Jika ingin mengajukan perubahan mitra</h3><p>Empat langkah berikut hanya berlaku jika Exness mengizinkan proses perubahan untuk akunmu.</p></div>
-    <div class="mps-route" aria-label="Alur bergabung MPS melalui Exness">
-      <article class="mps-route-step"><span class="route-number">01</span><div class="route-symbol">⌂</div><h3>Periksa akunmu</h3><p>Masuk ke Area Pribadi Exness. Pastikan kamu masih memiliki akses ke email dan metode keamanan akun.</p></article>
-      <div class="mps-route-arrow" aria-hidden="true">→</div>
-      <article class="mps-route-step"><span class="route-number">02</span><div class="route-symbol">⇄</div><h3>Ajukan perubahan mitra</h3><p>Jika akun sudah terdaftar di mitra lain, hubungi Dukungan Exness melalui Area Pribadi untuk menanyakan permintaan ganti mitra ke mitra MPS. Ikuti verifikasi yang diminta.</p></article>
-      <div class="mps-route-arrow" aria-hidden="true">→</div>
-      <article class="mps-route-step"><span class="route-number">03</span><div class="route-symbol">✓</div><h3>Konfirmasi status</h3><p>Tunggu konfirmasi resmi dari Exness. Perubahan mitra tidak otomatis disetujui dan dapat bergantung pada kebijakan serta pemeriksaan Exness.</p></article>
-      <div class="mps-route-arrow" aria-hidden="true">→</div>
-      <article class="mps-route-step"><span class="route-number">04</span><div class="route-symbol">◎</div><h3>Lanjutkan registrasi MPS</h3><p>Setelah status akun sesuai, isi pendaftaran melalui Portal Anggota MPS dan ikuti instruksi verifikasi admin.</p></article>
-    </div>
-    <div class="mps-ib-card">
-      <div><span class="eyebrow">KEMITRAAN RESMI EXNESS</span><h3>Daftar Exness melalui mitra MPS</h3><p>Gunakan tautan rujukan resmi MPS. Kode rujukan MPS: <strong>bdthbxwb2q</strong>. Pastikan kamu memahami risiko perdagangan dan ketentuan Exness sebelum membuka akun.</p></div>
-      <a class="btn btn-gold" href="https://one.toexness.com/a/bdthbxwb2q?platform=mobile" target="_blank" rel="noopener noreferrer">Daftar akun Exness</a>
-    </div>
-    <div class="mps-soft-alert"><span class="alert-icon">⚠</span><div><strong>Jika belum memiliki akun Exness</strong><p>Gunakan tautan rujukan resmi MPS dan gunakan kode rujukan resmi MPS apabila diminta. Jika akun Exness sudah terdaftar di bawah mitra lain, tanyakan prosedur perubahan mitra langsung kepada Dukungan Exness.</p></div></div>
-    <div class="mps-critical-alert"><span class="alert-icon">!</span><div><strong>Penting — jangan membuat akun baru tanpa arahan Exness.</strong><p>Jangan menutup Area Pribadi lama, membuat akun ganda, atau memindahkan dana hanya untuk mengganti mitra. Minta petunjuk langsung dari Dukungan Exness terlebih dahulu. Jangan pernah memberikan kata sandi, kode OTP, atau akses akun kepada admin maupun pihak lain.</p></div></div>
-    <div class="text-center mt-3"><a href="https://get.exness.help/hc/id/articles/360004039971-Mendaftar-akun-Exness" class="btn btn-outline" target="_blank" rel="noopener noreferrer">Panduan Resmi Exness</a> <a href="member-portal.html" class="btn btn-gold">Lanjut ke Portal MPS</a></div>
-    <p class="mps-source-note">Panduan ini merupakan ringkasan edukatif. Tampilan dan tata cara dapat berubah; keputusan akhir terkait akun dan perubahan mitra berada pada Exness.</p>
-  </div>
-</section>
-<section class="mps-benefits-section" id="mps-benefit">
-  <div class="container">
-    <div class="section-head"><div class="eyebrow">SAATNYA PERJALANAN PERDAGANGAN MEMBERI NILAI LEBIH</div><h2>Apa yang Bisa Kamu Bangun dari Perjalanan Perdaganganmu?</h2><p>Jangan hanya hitung berapa lama kamu berada di depan grafik. Lihat juga apa yang sudah kamu pelajari, kebiasaan yang berhasil kamu bangun, relasi yang kamu temukan, dan pengalaman yang membuatmu berkembang. MPS ingin menghadirkan lebih banyak ruang untuk semua itu.</p></div>
-    <div class="grid grid-2 mps-benefit-grid">
-      <article class="card"><div class="card-num">01</div><h3>Teman Seperjalanan</h3><p>Ruang untuk bertanya, bertukar sudut pandang, berbagi pengalaman, dan membangun pertemanan dengan pelaku perdagangan yang sama-sama ingin berkembang.</p></article>
-      <article class="card"><div class="card-num">02</div><h3>Ilmu yang Bisa Dipraktikkan</h3><p>Materi psikologi perdagangan, manajemen modal, pengelolaan risiko, jurnal, dan latihan disiplin untuk membantu membangun proses yang lebih terarah.</p></article>
-      <article class="card"><div class="card-num">03</div><h3>Perangkat Analisis</h3><p>Kenali fasilitas seperti Pemantauan Pasar, wawasan pasar, dan perangkat analisis yang tersedia untuk membantu proses pengamatan dan evaluasi—bukan sebagai jaminan sinyal atau keuntungan.</p></article>
-      <article class="card"><div class="card-num">04</div><h3>Manfaat Program Kemitraan & Pengembalian Komisi</h3><p>Anggota yang memenuhi ketentuan dapat memperoleh manfaat pengembalian komisi berdasarkan komisi kemitraan aktual yang diterima MPS. Besaran, perhitungan, dan ketentuan disampaikan secara transparan; bukan janji keuntungan dari perdagangan.</p></article>
-      <article class="card"><div class="card-num">05</div><h3>Pengalaman, Kompetisi & Apresiasi</h3><p>Kegiatan komunitas, tantangan, kompetisi, hadiah undian, dan cendera mata dapat dihadirkan sesuai program, kriteria, dan kuota yang berlaku.</p></article>
-    </div>
-    <div class="mps-soft-alert"><span class="alert-icon">⚠</span><div><strong>Transparansi persyaratan keanggotaan</strong><p>MPS menyediakan jalur Anggota Reguler Rp100.000/bulan dengan pembayaran melalui QRIS resmi setelah kanalnya tersedia dan diumumkan MPS, serta jalur Anggota Kemitraan Aktif tanpa iuran bulanan selama status kemitraan aktif serta memenuhi ketentuan. Jalur kemitraan memerlukan deposit pertama minimal Rp500.000 ke akun Exness milik anggota. Deposit bukan biaya MPS.</p></div></div>
-    <div class="mps-critical-alert"><span class="alert-icon">!</span><div><strong>Risiko perdagangan — baca sebelum mengambil keputusan</strong><p>Perdagangan valuta asing dan emas berisiko tinggi. Kamu dapat kehilangan sebagian atau seluruh modal. Pengembalian Komisi bukan penggantian kerugian, perlindungan modal, atau jaminan keuntungan. Jangan melakukan deposit atau transaksi hanya untuk mengejar pengembalian komisi, apresiasi, atau komisi mitra.</p></div></div>
-    <div class="text-center mt-3"><a href="membership.html" class="btn btn-outline">Pelajari Keanggotaan & Ketentuan</a> <a href="member-portal.html" class="btn btn-gold">Buka Portal Anggota</a></div>
-  </div>
-</section>
-<section class="mps-gallery">
-  <div class="container">
-    <div class="section-head"><div class="eyebrow">MANFAAT KHUSUS MPS</div><h2>Program & Aktivitas Komunitas</h2><p>Kenali program dan manfaat MPS yang tersedia sesuai syarat dan ketentuan.</p></div>
-    <div class="mps-slider" id="mpsSlider">
-      <div class="mps-slides">
-        <img src="assets/MPS_logo_baru_1.png" alt="Program dan cendera mata MPS">
-        <img src="assets/MPS_logo_baru_2.png" alt="Program dan cendera mata MPS">
-        <img src="assets/MPS_logo_baru_3.png" alt="Program dan cendera mata MPS">
-        <img src="assets/MPS_logo_baru_4.png" alt="Program dan cendera mata MPS">
-        <img src="assets/MPS_logo_baru_5.png" alt="Voucher dan hadiah program MPS">
-      </div>
-      <button class="mps-arrow mps-prev" type="button" aria-label="Gambar sebelumnya">&#10094;</button>
-      <button class="mps-arrow mps-next" type="button" aria-label="Gambar berikutnya">&#10095;</button>
-      <div class="mps-dots"></div>
-    </div>
-    <p class="mps-gallery-note">*Program, hadiah, dan manfaat mengikuti syarat, ketentuan, dan kuota yang berlaku.</p>
-    <div class="text-center"><a href="membership.html" class="btn btn-outline">Lihat Semua Manfaat</a></div>
   </div>
 </section>
 </main>
