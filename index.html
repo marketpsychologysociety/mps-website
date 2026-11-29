@@ -1202,27 +1202,30 @@ body:has(.mps-home-hero) .mps-home-nav .nav-toggle{
 
 
 <style id="mps-nav-login-right-alignment-fix-20261129">
-/* Right-side action layout: Daftar + Login on the upper row, install directly below. */
+/* Right action stack: Daftar + Login side by side at the far right, install directly beneath. */
 @media(min-width:621px){
   body:has(.mps-home-hero) .navbar.mps-home-nav{
-    height:auto!important;min-height:76px!important;flex-wrap:wrap!important;
-    align-items:center!important;row-gap:7px!important;padding-top:10px!important;padding-bottom:10px!important
+    position:sticky!important;height:auto!important;min-height:112px!important;
+    flex-wrap:wrap!important;align-items:flex-start!important;
+    padding-top:9px!important;padding-bottom:9px!important
   }
   body:has(.mps-home-hero) .mps-home-nav .nav-links{
-    display:flex!important;position:relative!important;inset:auto!important;
+    display:flex!important;position:static!important;inset:auto!important;
     flex:1 1 calc(100% - 190px)!important;width:calc(100% - 190px)!important;
     min-width:0!important;flex-direction:row!important;flex-wrap:wrap!important;
     align-items:center!important;justify-content:flex-start!important;
-    gap:clamp(5px,.7vw,11px)!important;padding:0!important;margin:0!important;
+    gap:clamp(5px,.7vw,11px)!important;padding:0 178px 0 0!important;margin:0!important;
     background:transparent!important;border:0!important
   }
-  body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-register){order:7!important;margin:0!important;padding:0!important;flex:0 0 auto!important}
-  body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-login){order:8!important;margin:0!important;padding:0!important;flex:0 0 auto!important}
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-register),
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-login),
   body:has(.mps-home-hero) .mps-home-nav .nav-links>li.mps-nav-install{
-    order:9!important;flex:1 0 100%!important;display:flex!important;
-    justify-content:flex-end!important;align-items:center!important;
-    margin:0!important;padding:2px 0 0!important;border:0!important
+    position:absolute!important;display:flex!important;align-items:center!important;
+    justify-content:center!important;flex:0 0 auto!important;margin:0!important;padding:0!important
   }
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-register){right:104px!important;top:9px!important}
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-login){right:18px!important;top:9px!important}
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li.mps-nav-install{right:18px!important;top:55px!important}
   body:has(.mps-home-hero) .mps-home-nav .mps-nav-install>.pwa-install-btn:not([hidden]){
     display:inline-flex!important;width:auto!important;min-width:0!important;
     justify-content:center!important;border-radius:999px!important;padding:8px 14px!important
