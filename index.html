@@ -1112,6 +1112,24 @@ body:has(.mps-home-hero) .mps-home-nav .nav-toggle{
  box-shadow:0 0 8px rgba(0,190,255,.7),0 0 17px rgba(157,70,255,.62),0 0 27px rgba(157,70,255,.28)!important
 }
 
+
+/* Visually separate account actions from the primary navigation. */
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-register){
+  margin-left:clamp(14px,2.1vw,30px)!important;
+}
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-login){
+  margin-left:2px!important;
+}
+@media(max-width:900px){
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-register){
+    margin-left:0!important;margin-top:12px!important;padding-top:10px!important;
+    border-top:1px solid rgba(255,79,216,.38)!important;
+  }
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li:has(>a.mps-nav-login){
+    margin-left:0!important;
+  }
+}
+
 /* High-visibility neon-pink rim; retain the blue menu face. */
 body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a:not(.mps-nav-register):not(.mps-nav-login),
 body:has(.mps-home-hero) .mps-home-nav .nav-links>li>details>summary{
