@@ -1042,5 +1042,57 @@ body:has(.mps-home-hero) header.mps-premium-hero{display:block!important}
 body:has(.mps-home-hero) header.mps-premium-hero::before{display:none!important;content:none!important}
 body:has(.mps-home-hero) header.mps-premium-hero>.mps-premium-art-wrap{z-index:1!important}
 </style>
+
+<style id="mps-gold-glow-navigation-20261129">
+/* Gold-lit navigation: make every primary menu item a clear, tactile control. */
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a,
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>details>summary{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  min-height:38px!important;padding:9px 13px!important;border-radius:999px!important;
+  background:linear-gradient(135deg,#fff0ad 0%,#f6c64f 35%,#d99a24 100%)!important;
+  color:#211606!important;-webkit-text-fill-color:#211606!important;
+  border:1px solid rgba(255,232,157,.98)!important;
+  box-shadow:0 0 7px rgba(255,204,76,.55),0 0 17px rgba(255,190,48,.32),inset 0 1px 0 rgba(255,255,255,.72)!important;
+  font-weight:800!important;text-decoration:none!important;
+  text-shadow:0 1px 0 rgba(255,255,255,.22)!important;
+  transition:transform .18s ease,box-shadow .18s ease,filter .18s ease!important;
+  cursor:pointer!important
+}
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a:hover,
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>details>summary:hover{
+  color:#130d03!important;-webkit-text-fill-color:#130d03!important;
+  filter:brightness(1.12)!important;transform:translateY(-2px)!important;
+  box-shadow:0 0 10px rgba(255,220,111,.9),0 0 25px rgba(255,185,38,.55),inset 0 1px 0 #fff!important
+}
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a.mps-nav-home,
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a.mps-nav-register{
+  background:linear-gradient(135deg,#fff5c8 0%,#ffd65f 42%,#e5a52c 100%)!important
+}
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a.mps-nav-login{
+  background:linear-gradient(135deg,#fff0ad 0%,#f6c64f 35%,#d99a24 100%)!important;
+  color:#211606!important;-webkit-text-fill-color:#211606!important;
+  border-color:rgba(255,232,157,.98)!important
+}
+body:has(.mps-home-hero) .mps-home-nav .nav-toggle{
+  color:#211606!important;background:linear-gradient(135deg,#fff0ad,#f6c64f 55%,#d99a24)!important;
+  border:1px solid #ffe89d!important;border-radius:999px!important;font-weight:900!important;
+  box-shadow:0 0 8px rgba(255,204,76,.65),0 0 18px rgba(255,190,48,.35)!important
+}
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li>details[open]>summary{
+  box-shadow:0 0 11px rgba(255,220,111,.95),0 0 24px rgba(255,185,38,.5)!important
+}
+@media(max-width:900px){
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a,
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li>details>summary{
+    justify-content:flex-start!important;width:100%!important;min-height:42px!important;
+    border-radius:12px!important;padding:11px 15px!important
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li>a,
+  body:has(.mps-home-hero) .mps-home-nav .nav-links>li>details>summary{transition:none!important}
+}
+</style>
+
 </body>
 </html>
