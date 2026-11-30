@@ -23,6 +23,8 @@ function activationHarness({legacy=false,failAt='',failCache=false}={}) {
   app[0]=applicationRef;app[7]='Menunggu Aktivasi';app[8]=memberId;
   const deposit=new Array(14).fill('');
   deposit[0]=applicationRef;deposit[9]=legacy?'Menunggu Validasi Admin':'Menunggu Aktivasi';
+  const plan=new Array(12).fill('');
+  plan[0]=applicationRef;plan[1]='ACTIVE_IB';plan[4]='Terverifikasi';plan[7]='Menunggu Aktivasi';
   const failRules=Array.isArray(failAt)?failAt.slice():failAt?[String(failAt)+':1']:[];
   let writeCounts={member:0,app:0,deposit:0},lockDepth=0,lockReleases=0,cacheRemovals=0;
   function sheet(row,label) {
@@ -42,12 +44,13 @@ function activationHarness({legacy=false,failAt='',failCache=false}={}) {
             for(let i=0;i<values[0].length;i++)row[c-1+i]=values[0][i];
             const rule=label+':'+writeCounts[label],at=failRules.indexOf(rule);
             if(at>=0){failRules.splice(at,1);throw new Error('INJECTED_'+rule+'_WRITE');}
-          }
+          },
+          clearContent(){writeCounts[label]++;row[c-1]='';}
         };
       }
     };
   }
-  const memberSheet=sheet(member,'member'),appSheet=sheet(app,'app'),depositSheet=sheet(deposit,'deposit');
+  const memberSheet=sheet(member,'member'),appSheet=sheet(app,'app'),depositSheet=sheet(deposit,'deposit'),planSheet=sheet(plan,'plan');
   const props={
     ['MPS_PIN_DELIVERED_'+memberId]:'1',
     ['MPS_PIN_'+memberId]:'salt$hash'
@@ -55,12 +58,15 @@ function activationHarness({legacy=false,failAt='',failCache=false}={}) {
   const context={
     MPS:{headers:new Array(30)},MPS_COL:{registrationStatus:8,depositStatus:15},
     MPS_APPLICATIONS:{headers:new Array(15)},MPS_DEPOSITS:{headers:new Array(14)},
+    MPS_MEMBERSHIP_PLANS:{headers:new Array(12)},
     LockService:{getScriptLock:()=>({waitLock:()=>{assert.equal(lockDepth,0);lockDepth++;},releaseLock:()=>{lockDepth--;lockReleases++;}})},
     PropertiesService:{getScriptProperties:()=>({getProperty:key=>props[key]||''})},
     CacheService:{getScriptCache:()=>({remove:()=>{cacheRemovals++;if(failCache)throw new Error('INJECTED_CACHE_REMOVE');}})},
     openDatabase_:()=>({getSheetByName:()=>appSheet}),
-    getMemberSheet_:()=>memberSheet,getMpsApplicationsSheet_:()=>appSheet,getMpsDepositsSheet_:()=>depositSheet,
-    findMemberById_:()=>2,findMpsApplicationRowByMember_:()=>2,findMpsDepositRow_:()=>2,
+    getMemberSheet_:()=>memberSheet,getMpsApplicationsSheet_:()=>appSheet,getMpsDepositsSheet_:()=>depositSheet,getMpsMembershipPlansSheet_:()=>planSheet,
+    findMemberById_:()=>2,findMpsApplicationRowByMember_:()=>2,findMpsDepositRow_:()=>2,findMpsPlanRow_:()=>2,
+    getMpsActiveIbPlanState_:()=>({isActiveIb:true,verified:true,active:false,approvedForActivation:true,planRow:2}),
+    memberHasApprovedPaymentForActivation_:()=>true,
     pinPropertyKey_:id=>'MPS_PIN_'+id,
     safeErrorMessage_:e=>String(e&&e.message||e),clean_:v=>String(v??''),
     console
