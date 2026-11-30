@@ -6267,6 +6267,8 @@ function apiAdminRunWheelDraw(session, payload) {
  * TIDAK memuat: VIP Briefings, pengumuman VIP, iklan VIP, kalender ekonomi, data member.
  * apiGetPublicCenter dan apiGetMemberIntelligence tidak diubah.
  * ====================================================================== */
+function publicNewsUrl_(value) { const u = String(value || '').trim(); return /^https:\/\//i.test(u) && u.length <= 500 ? u : ''; }
+
 const MPS_PUBLIC_NEWS = Object.freeze({ maxItems: 12, cacheKey: 'mps_public_news_v49_public_teaser' });
 
 function apiGetPublicNews() {
