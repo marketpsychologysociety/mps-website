@@ -528,8 +528,14 @@
     async function loadVipCalculator(){
       const login=$('calculatorLoginPanel'),panel=$('calculatorPanel'),notice=$('calculatorAccessNotice'),frame=$('vipCalculatorFrame');
       stopVipCalculatorMonitor();state.vipCalculatorBridgeNonce='';frame.srcdoc='';state.vipCalculatorLoaded=false;panel.classList.add('hidden');notice.classList.add('hidden');
+      if(!state.memberSession&&state.adminSession){
+        state.vipCalculatorAdminPreview=true;login.classList.add('hidden');notice.textContent='Mode preview Admin · kalkulasi lokal · tidak ada penyimpanan data member.';notice.classList.remove('hidden');
+        try{const result=await api('apiAdminGetVipCalculatorHtml',state.adminSession);if(!result||result.ok!==true||typeof result.html!=='string'||!result.html)throw new Error('Preview Calculator Admin tidak dapat dimuat.');
+          const marker='__MPS_CALC_BRIDGE_NONCE__';frame.srcdoc=result.html.includes(marker)?result.html.split(marker).join('ADMIN_PREVIEW_NO_BRIDGE'):result.html;state.vipCalculatorLoaded=true;panel.classList.remove('hidden');notice.classList.add('hidden');return true;
+        }catch(err){state.vipCalculatorAdminPreview=false;login.classList.remove('hidden');notice.textContent=err.message||'Preview Calculator Admin gagal.';notice.classList.add('error');return false;}
+      }
       if(!state.memberSession){login.classList.remove('hidden');return false;}
-      login.classList.add('hidden');notice.textContent='Memeriksa status member dan keanggotaan VIP Telegram...';notice.classList.remove('hidden');notice.classList.remove('error');
+      state.vipCalculatorAdminPreview=false;login.classList.add('hidden');notice.textContent='Memeriksa status member dan keanggotaan VIP Telegram...';notice.classList.remove('hidden');notice.classList.remove('error');
       try{
         const result=await api('apiGetVipCalculatorHtml',state.memberSession);
         if(!result||result.ok!==true||typeof result.html!=='string'||!result.html)throw new Error('Calculator VIP tidak dapat dimuat.');
@@ -545,6 +551,7 @@
     }
     function stopVipCalculatorMonitor(){if(state.vipCalculatorTimer!==null){window.clearInterval(state.vipCalculatorTimer);state.vipCalculatorTimer=null;}state.vipCalculatorLastCheck=0;}
     async function recheckVipCalculatorAccess(){
+      if(state.vipCalculatorAdminPreview)return;
       if(!state.vipCalculatorLoaded||!state.memberSession)return;
       const now=Date.now();if(now-state.vipCalculatorLastCheck<15000)return;state.vipCalculatorLastCheck=now;
       try{const result=await api('apiCheckVipCalculatorAccess',state.memberSession);if(!result||result.ok!==true)throw new Error('Verifikasi ulang akses VIP gagal.');}
@@ -565,7 +572,7 @@
       }catch(err){$('calculatorAccessNotice').textContent=err.message||'Login gagal.';$('calculatorAccessNotice').classList.add('error');$('calculatorAccessNotice').classList.remove('hidden');}
       finally{setBusy(button,false,'VERIFIKASI & BUKA CALCULATOR')}
     });
-    $('calculatorLogout').addEventListener('click',async()=>{if(state.vipCalculatorAdminPreview){state.vipCalculatorAdminPreview=false;state.vipCalculatorLoaded=false;$('vipCalculatorFrame').srcdoc='';$('calculatorPanel').classList.add('hidden');$('calculatorLoginPanel').classList.remove('hidden');go('admin');return}await logoutMember();go('calculator')});
+    $('calculatorLogout').addEventListener('click',async()=>{if(state.vipCalculatorAdminPreview){state.vipCalculatorAdminPreview=false;state.vipCalculatorLoaded=false;state.vipCalculatorAdminPreview=false;$('vipCalculatorFrame').srcdoc='';$('calculatorPanel').classList.add('hidden');$('calculatorLoginPanel').classList.remove('hidden');go('admin');return}await logoutMember();go('calculator')});
 
     function showPublicAnnouncement(item){
       if(!item)return;const id=String(item.ID||item.Title||'notice'),frequency=item.Frequency||'Once Per Session';
