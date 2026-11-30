@@ -601,6 +601,38 @@ test('VIP-tagged news is withheld from non-VIP members while MEMBER/PUBLIC news 
   assert.ok(code.slice(builderStart,builderEnd).includes('isMpsNewsAccessible_(r.Access,includeVipContent)'),'member news projection must enforce the access label');
 });
 
+test('public News endpoint returns short PUBLIC teasers only and never exposes VIP analysis',()=>{
+  const start=code.indexOf('function apiGetPublicNews()');
+  const end=code.indexOf(String.fromCharCode(10)+'function ',start+1);
+  assert.ok(start>=0&&end>start,'public news endpoint boundaries must exist');
+  const rows=[
+    {ID:'public-1',Status:'Published',Access:'PUBLIC',Title:'Public teaser',Summary:'P'.repeat(400),'Published At':'2026-11-30',Source:'MPS',Category:'Macro',Verification:'Verified','Source URL':'https://example.com/public'},
+    {ID:'vip-1',Status:'Published',Access:'VIP',Title:'VIP analysis',Summary:'private analysis','Published At':'2026-11-30',Source:'MPS',Category:'Macro',Verification:'Verified','Source URL':'https://example.com/vip'},
+    {ID:'member-1',Status:'Published',Access:'MEMBER',Title:'Member analysis',Summary:'member-only','Published At':'2026-11-30',Source:'MPS',Category:'Macro',Verification:'Verified','Source URL':'https://example.com/member'},
+    {ID:'draft-1',Status:'Draft',Access:'PUBLIC',Title:'Draft',Summary:'not published','Published At':'2026-11-30',Source:'MPS',Category:'Macro',Verification:'Unverified','Source URL':'https://example.com/draft'}
+  ];
+  const cache=new Map();
+  const isolated={
+    MPS_PUBLIC_NEWS:{maxItems:12,cacheKey:'mps_public_news_v49_public_teaser'},
+    MPS_CONTENT:{newsSheet:'MPS News',newsHeaders:[]},
+    consumeRateLimit_:()=>{},
+    CacheService:{getScriptCache:()=>({get:key=>cache.get(key)||null,put:(key,value)=>cache.set(key,value)})},
+    safeParseJson_:(value,fallback)=>{try{return JSON.parse(value)}catch(e){return fallback}},
+    readMpsContentRows_:()=>rows,
+    dateMs_:value=>Date.parse(value),
+    publicNewsUrl_:value=>value,
+    PropertiesService:{getScriptProperties:()=>({getProperty:()=>''})}
+  };
+  runInNewContext(code.slice(start,end),isolated,{timeout:1000});
+  const result=isolated.apiGetPublicNews();
+  assert.deepEqual(result.news.map(item=>item.ID),['public-1']);
+  assert.equal(result.news[0].Summary.length,280);
+  assert.equal(Object.hasOwn(result.news[0],'Analysis'),false);
+  assert.equal(Object.hasOwn(result.news[0],'Bullish'),false);
+  assert.ok(cache.has('mps_public_news_v49_public_teaser'));
+  assert.equal(JSON.stringify(result).includes('private analysis'),false);
+});
+
 test('ordinary Admin intelligence preview cannot include VIP-only content',()=>{
   const start=code.indexOf('function apiAdminGetMemberIntelligence(session)');
   const end=code.indexOf(String.fromCharCode(10)+'function ',start+1);
