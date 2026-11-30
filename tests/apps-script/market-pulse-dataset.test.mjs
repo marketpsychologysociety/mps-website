@@ -158,7 +158,8 @@ test('backend validator enforces period order, 288 slots, safe nonnegative count
 });
 
 test('legacy Heatmap menu and old multi-market Pulse selectors are removed', () => {
-  assert.doesNotMatch(indexHtml, /data-page="heatmap"|id="page-heatmap"|loadHeatmap|refreshHeat|heatPublicPreview/);
+  assert.match(indexHtml, /data-page="heatmap">Heatmap/,'Heatmap remains an explicit member module');
+  assert.match(indexHtml, /async function loadHeatmap\(\)\s*\{[\s\S]*?if\(!state\.memberSession&&!state\.adminSession\)\{preview\.classList\.remove\('hidden'\);panel\.classList\.add\('hidden'\);return\}/,'Heatmap content must remain hidden unless a member or Admin session exists');
   assert.doesNotMatch(indexHtml, /\['register','deposit','heatmap'/, 'legacy Heatmap deep-link must not be routed');
   assert.doesNotMatch(indexHtml, /data-pair=|data-tf=|pulsePair|pulseTf|pulseSlot|pulseChips/);
   assert.match(indexHtml, /data-page="pulse">Market Pulse/);
