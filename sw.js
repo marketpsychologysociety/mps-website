@@ -79,6 +79,7 @@ self.addEventListener('fetch',event=>{
       if(isCode){
         try{
           const response=await fetch(request);
+          // Network-first revalidates public no-cache assets on every request; never persist private/no-store responses.
           const cacheControl=(response.headers.get('Cache-Control')||'').toLowerCase();
           if(response.ok&&response.type==='basic'&&
              !/private|no-store/.test(cacheControl)){
