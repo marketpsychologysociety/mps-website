@@ -14,6 +14,10 @@ const helperStart=source.indexOf('function assertMpsDriveFolderTreePrivate_(');
 const helperEnd=source.indexOf('\nfunction ',helperStart+1);
 assert.ok(helperStart>=0&&helperEnd>helperStart,'Drive ACL helper boundaries must exist');
 const driveAclSource=source.slice(helperStart,helperEnd);
+const pendingIdStart=source.indexOf('function ensurePendingMemberId_(apps, appRow) {');
+const pendingIdEnd=source.indexOf('\\nfunction ',pendingIdStart+1);
+assert.ok(pendingIdStart>=0&&pendingIdEnd>pendingIdStart,'pending member ID helper boundaries must exist');
+const pendingIdSource=source.slice(pendingIdStart,pendingIdEnd);
 const appRef='MPS-APP-0123456789ABCDEF0123';
 
 function makeSheet(rows,label,{failAt='',state}={}) {
@@ -66,6 +70,7 @@ function depositHarness({failAt='',failBotProperty=false,realLinkHelper=false}={
   vm.createContext(context);vm.runInContext(source.slice(linkStart,linkEnd),context,{timeout:1000});
  } else vm.createContext(context);
  vm.runInContext(driveAclSource,context,{timeout:1000});
+ vm.runInContext(pendingIdSource,context,{timeout:1000});
  vm.runInContext(saveSource,context,{timeout:1000});
  let uploaded=null,proofLinked=false;
  const payload={applicationRef:appRef,memberName:'Member Test',mt5Login:'12345678',accountType:'Standard',depositAmount:1000000,depositDate:'2026-11-11',proofMimeType:'image/png',proofBase64:'QUJDREVGR0g='};
