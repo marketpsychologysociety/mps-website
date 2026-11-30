@@ -15,8 +15,8 @@
   const validWebAppEndpoint = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec\/?$/.test(webAppEndpoint);
   document.querySelectorAll("a[data-portal-route]").forEach(link => {
     const page = String(link.dataset.portalRoute || "").toLowerCase();
-    const allowedPages = ["register", "learning", "dashboard", "pulse", "admin"];
-    if (cfg.previewMode !== true && validWebAppEndpoint && allowedPages.includes(page)) {
+    const allowedPages = ["home", "register", "deposit", "learning", "dashboard", "pulse", "calculator", "admin"];
+    if (validWebAppEndpoint && allowedPages.includes(page)) {
       link.href = webAppEndpoint.replace(/\/$/, "") + "?page=" + encodeURIComponent(page);
       link.removeAttribute("aria-disabled");
       link.classList.remove("mps-preview-disabled");
