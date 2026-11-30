@@ -1,4 +1,4 @@
-/* Konfigurasi publik MPS — v4.8.0.
+/* Konfigurasi publik MPS — v4.8.2.
    The endpoint is public routing information, not a secret.
    Never put passwords, bot tokens, PINs, or secret API keys in this file. */
 window.MPS_CONFIG = {
@@ -21,14 +21,14 @@ window.MPS_CONFIG = {
     referralUrl: "https://one.toexness.com/a/bdthbxwb2q?platform=mobile"
   },
   previewMode: true,
-  webApp: { endpoint: "" },
+  webApp: { endpoint: "https://script.google.com/macros/s/AKfycbxTv22eh7ZMxhWDU9_9MLsvsnw0lAg0cNdB8zy2BsHaLg5s3yxvBItkPHLhRZQVD_It/exec" },
   publicCenter: {
     // Keep disabled until the isolated Apps Script candidate is deployed and runtime-tested.
     enabled: false
   },
   form: {
     endpoint: "",
-    fallbackNote: "Pendaftaran online belum terhubung. Silakan buka Portal Anggota MPS atau hubungi admin melalui Telegram resmi."
+    fallbackNote: "Buka Portal Anggota MPS untuk melanjutkan pendaftaran melalui aplikasi resmi."
   },
   depositForm: {
     endpoint: "",
