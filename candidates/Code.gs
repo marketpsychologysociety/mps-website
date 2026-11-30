@@ -1677,6 +1677,26 @@ function apiGetLearningList(session) {
     'Permintaan daftar materi terlalu sering. Tunggu satu menit lalu coba kembali.');
   return listLearningFiles_(member.memberId,false);
 }
+function assertMpsDriveFileTreePrivate_(file,label) {
+  if(!file||typeof file.getId!=='function'||typeof file.getParents!=='function')
+    throw new Error('Struktur file '+String(label||'MPS')+' tidak dapat diverifikasi. Akses dihentikan.');
+  if(typeof file.getSharingAccess!=='function'||String(file.getSharingAccess())!==String(DriveApp.Access.PRIVATE))
+    throw new Error('File '+String(label||'MPS')+' tidak PRIVATE. Akses dihentikan.');
+  const seen={},stack=[],parents=file.getParents(),name=String(label||'MPS Drive file');
+  while(parents.hasNext())stack.push(parents.next());
+  while(stack.length){
+    const folder=stack.pop(),id=String(folder.getId()||'');
+    if(!id)throw new Error('ID folder induk '+name+' tidak dapat diverifikasi. Akses dihentikan.');
+    if(seen[id])continue;
+    seen[id]=true;
+    if(typeof folder.getSharingAccess!=='function'||String(folder.getSharingAccess())!==String(DriveApp.Access.PRIVATE))
+      throw new Error('Folder induk '+name+' atau rantai induknya tidak PRIVATE. Akses dihentikan.');
+    const ancestors=folder.getParents();
+    while(ancestors.hasNext())stack.push(ancestors.next());
+  }
+  return true;
+}
+
 function listLearningFiles_(memberId,isAdmin) {
   const folderId=getLearningFolderId_(),folder=DriveApp.getFolderById(folderId);
   if(String(folder.getSharingAccess())!==String(DriveApp.Access.PRIVATE))throw new Error('Folder Learning tidak PRIVATE. Akses materi dihentikan sampai folder diamankan.');
