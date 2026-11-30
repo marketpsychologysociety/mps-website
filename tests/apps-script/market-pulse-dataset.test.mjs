@@ -177,7 +177,7 @@ test('Market Pulse data API remains session-authorized and stored file remains p
   const adminStart = code.indexOf('function apiAdminGetMarketPulse(session)');
   const dataStart = code.indexOf('function getMarketPulseData_()');
   assert.ok(memberStart >= 0 && adminStart > memberStart && dataStart > adminStart);
-  assert.match(code.slice(memberStart, adminStart), /requireMember_\(session\)/);
+  assert.match(code.slice(memberStart, adminStart), /requireVipPortal_\(session,'Market Pulse'\)/, 'Market Pulse must remain VIP-only');
   assert.match(code.slice(adminStart, dataStart), /requireAdmin_\(session\)/);
   assert.match(code.slice(dataStart, code.indexOf('function buildMpsDashboard_()', dataStart)), /folder\.getSharingAccess\(\).*DriveApp\.Access\.PRIVATE/);
   assert.match(code.slice(dataStart, code.indexOf('function buildMpsDashboard_()', dataStart)), /file\.getSharingAccess\(\).*DriveApp\.Access\.PRIVATE/);
