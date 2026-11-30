@@ -200,7 +200,7 @@ test('public submission idempotency is durable and dashboard cache is best effor
   assert.match(body,/PENDING is fail-closed/);
   assert.doesNotMatch(body,/cache\.put\('mps_req_/);
 });
-test('Telegram webhook secret is read from pathInfo and never placed in query parameters',()=>{
+test('Telegram webhook secret uses the dedicated mpsw parameter and is validated before processing',()=>{
   const start=code.indexOf('function doPost(e)');
   const end=code.indexOf('\nfunction ',start+1);
   assert.ok(start>=0&&end>start,'doPost boundaries must exist');
@@ -210,8 +210,8 @@ test('Telegram webhook secret is read from pathInfo and never placed in query pa
   assert.match(code,/webAppUrl\.replace\([^;]+\)\s*\+\s*'\/'\s*\+\s*encodeURIComponent\(webhookSecret\)/);
   assert.doesNotMatch(code,/webAppUrl\s*\+\s*'\?tg='/);
 });
-test('read-only system diagnostics reflect path-based Telegram webhook protection',()=>{
-  assert.match(code,/add\('Telegram webhook secret transport',true,'Secret webhook divalidasi melalui pathInfo Apps Script, bukan query string/);
+test('read-only system diagnostics match the dedicated Telegram webhook secret transport',()=>{
+  assert.match(code,/add\('Telegram webhook secret transport',true,'Secret webhook divalidasi melalui parameter mpsw/);
   assert.doesNotMatch(code,/add\('Telegram webhook secret transport',false,'Webhook Apps Script saat ini memvalidasi secret melalui URL query/);
 });
 test('backend router does not expose a generic unauthenticated doPost method dispatcher',()=>{
