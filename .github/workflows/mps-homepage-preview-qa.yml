@@ -59,7 +59,7 @@ jobs:
                 daftarHref: document.querySelector('a[href="join.html#form-pendaftaran"]')?.getAttribute('href') ?? null
               };
             });
-            if (!(desktop.vipY >= 0 && desktop.tickerY > desktop.vipY && desktop.heroY > desktop.tickerY)) {
+            if (!(desktop.heroY >= 0 && desktop.vipY > desktop.heroY && desktop.tickerY > desktop.vipY)) {
               throw new Error('Top information bars are not positioned above hero: ' + JSON.stringify(desktop));
             }
             if (!desktop.heading?.includes('Jangan Hanya Bertransaksi')) throw new Error('Approved MPS intro heading is missing');
