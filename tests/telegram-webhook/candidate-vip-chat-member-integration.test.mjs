@@ -30,6 +30,7 @@ function joinHarness(fetchImpl){
  const memberSheet={getRange:()=>({getValues:()=>[memberRow]})};
  const context={
   console,MPS:{headers:new Array(30)},MPS_COL:{id:1,registrationStatus:8,depositStatus:15},
+   hasActiveMpsVipEntitlement_:()=>true,
   PropertiesService:{getScriptProperties:()=>({getProperty:key=>({MPS_TELEGRAM_VIP_CHAT_ID:'-1001234567890',MPS_TELEGRAM_BOT_TOKEN:'123456:TEST_TOKEN_NOT_REAL'})[key]||''})},
   getTelegramAccessSheet_:()=>accessSheet,findUniqueMpsTransitionRow_:(sheet,col,value)=>sheet===accessSheet?2:2,
   getMemberSheet_:()=>memberSheet,
@@ -192,6 +193,7 @@ test('in-lock resolver selects ACTIVE with real safe member name and ticker only
  const access={getRange:()=>({getValues:()=>[accessData]})},db={getRange:()=>({getValues:()=>[memberData]})};
  const context={
   MPS:{headers:new Array(30)},MPS_COL:{id:1,registrationStatus:8,depositStatus:15,accountName:9,nickname:3},
+   hasActiveMpsVipEntitlement_:()=>true,
   getMpsExistingVipAccessSheetForTransition_:()=>access,getMemberSheet_:()=>db,
   findUniqueMpsTransitionRow_:(sheet,col,value)=>sheet===access?2:2,
   clean_:v=>String(v),isSafePublicIdentity_:()=>true
@@ -207,6 +209,7 @@ test('unauthorized active member is DENIED and ticker is suppressed',()=>{
  const access={getRange:()=>({getValues:()=>[accessData]})},db={getRange:()=>({getValues:()=>[memberData]})};
  const context={
   MPS:{headers:new Array(30)},MPS_COL:{id:1,registrationStatus:8,depositStatus:15,accountName:9,nickname:3},
+   hasActiveMpsVipEntitlement_:()=>true,
   getMpsExistingVipAccessSheetForTransition_:()=>access,getMemberSheet_:()=>db,
   findUniqueMpsTransitionRow_:()=>2,clean_:v=>String(v),isSafePublicIdentity_:()=>true
  };
@@ -261,6 +264,7 @@ test('sendVipInvite_ getChatMember observation never writes VIP status',()=>{
   getTelegramAccessSheet_:()=>access,findTelegramAccessByMemberId_:()=>2,
   getMemberSheet_:()=>db,findMemberById_:()=>2,
   MPS:{headers:new Array(30)},MPS_COL:{registrationStatus:8,depositStatus:15},
+   hasActiveMpsVipEntitlement_:()=>true,
   UrlFetchApp:{fetch:()=>({})},
   parseTelegramResponse_:()=>({ok:true,result:{status:'member',is_member:true}}),
   sha256_:()=> 'a'.repeat(64),safeErrorMessage_:error=>String(error&&error.message||error),console
@@ -373,6 +377,7 @@ test('unauthorized restricted member with is_member=true is also scheduled for r
  const access={getRange:()=>({getValues:()=>[accessData]})},db={getRange:()=>({getValues:()=>[memberData]})};
  const context={
   MPS:{headers:new Array(30)},MPS_COL:{id:1,registrationStatus:8,depositStatus:15,accountName:9,nickname:3},
+   hasActiveMpsVipEntitlement_:()=>true,
   getMpsExistingVipAccessSheetForTransition_:()=>access,getMemberSheet_:()=>db,
   findUniqueMpsTransitionRow_:()=>2,clean_:v=>String(v),isSafePublicIdentity_:()=>true
  };
@@ -406,7 +411,8 @@ function auditPruneHarness({allKeyed=false}={}) {
   }),
   deleteRows:(start,count)=>rows.splice(start-1,count)
  };
- const context={MPS_AUDIT_LOGS:{sheet:'MPS Audit Logs',headers:['Timestamp','Actor Role','Actor Ref','Action','Target Ref','Result','Details']},getMpsContentSheet_:()=>sheet,clean_:v=>String(v),sheetText_:v=>String(v),cleanNewsText_:v=>String(v),safeErrorMessage_:e=>String(e),console};
+ const context={MPS_VIP_ENTITLEMENTS:{sheet:'MPS VIP Entitlements',headers:['Member ID','Status','Granted At','Granted By','Expires At','Revoked At','Reason','Updated At']},
+  MPS_AUDIT_LOGS:{sheet:'MPS Audit Logs',headers:['Timestamp','Actor Role','Actor Ref','Action','Target Ref','Result','Details']},getMpsContentSheet_:()=>sheet,clean_:v=>String(v),sheetText_:v=>String(v),cleanNewsText_:v=>String(v),safeErrorMessage_:e=>String(e),console};
  vm.createContext(context);vm.runInContext(extract('recordMpsAudit_','apiAdminCheckSystemConfiguration'),context,{timeout:1000});
  return{run:()=>context.recordMpsAudit_('ADMIN','actor','ACTION','target','SUCCESS','detail'),rows};
 }
@@ -438,6 +444,7 @@ function schemaPreflightHarness(headers,{sheetExists=true,adminAllowed=true,stor
  const ss={getSheetByName:name=>name==='Database Member'?(sheetExists?dbSheet:null):(storageSheets[name]||null)};
  const context={
   MPS:{headers:[...legacyMemberHeaders,...appendedMemberHeaders]},
+  MPS_VIP_ENTITLEMENTS:{sheet:'MPS VIP Entitlements',headers:['Member ID','Status','Granted At','Granted By','Expires At','Revoked At','Reason','Updated At']},
   MPS_AUDIT_LOGS:{sheet:'MPS Audit Logs',headers:['Timestamp','Actor Role','Actor Ref','Action','Target Ref','Result','Details']},
   MPS_VIP_TICKER_EVENTS:{sheet:'MPS VIP Ticker Events',headers:['Event ID','Created At','Member ID','Member Name','Event Text','Status']},
   requireSuperAdmin_:()=>{if(!adminAllowed)throw new Error('SUPER_ADMIN_REQUIRED');},
@@ -452,6 +459,7 @@ function schemaPreflightHarness(headers,{sheetExists=true,adminAllowed=true,stor
 }
 function storageInspectorHarness(storageSheets={}) {
  const context={
+  MPS_VIP_ENTITLEMENTS:{sheet:'MPS VIP Entitlements',headers:['Member ID','Status','Granted At','Granted By','Expires At','Revoked At','Reason','Updated At']},
   MPS_AUDIT_LOGS:{sheet:'MPS Audit Logs',headers:['Timestamp','Actor Role','Actor Ref','Action','Target Ref','Result','Details']},
   MPS_VIP_TICKER_EVENTS:{sheet:'MPS VIP Ticker Events',headers:['Event ID','Created At','Member ID','Member Name','Event Text','Status']},
   vmSheets:storageSheets
@@ -533,6 +541,7 @@ function vipProvisionHarness({badVipHeader=false,badMemberHeader=false}={}) {
  };
  const context={
   MPS:{headers:[...legacyMemberHeaders,...appendedMemberHeaders]},
+  MPS_VIP_ENTITLEMENTS:{sheet:'MPS VIP Entitlements',headers:['Member ID','Status','Granted At','Granted By','Expires At','Revoked At','Reason','Updated At']},
   MPS_AUDIT_LOGS:{sheet:'MPS Audit Logs',headers:['Timestamp','Actor Role','Actor Ref','Action','Target Ref','Result','Details']},
   MPS_VIP_TICKER_EVENTS:{sheet:'MPS VIP Ticker Events',headers:['Event ID','Created At','Member ID','Member Name','Event Text','Status']},
   requireSuperAdmin_:()=>true,
