@@ -6442,50 +6442,10 @@ function previewLedgerHas_(ledger, ids) {
 }
 
 /** Endpoint publik. Mengembalikan paket preview satu kali, atau penolakan yang ramah. */
-function apiClaimPreview(payload) {
-  payload = payload && typeof payload === 'object' ? payload : {};
-  if (payload.website) return { ok: false, error: 'Permintaan tidak valid.' };
-  const device = String(payload.device || '').toLowerCase();
-  const username = previewNormUser_(payload.telegram);
-  const appRef = String(payload.applicationRef || '').trim().toUpperCase();
-  if (!/^[a-f0-9]{32,64}$/.test(device)) return { ok: false, error: 'Perangkat tidak dikenali. Muat ulang halaman lalu coba lagi.' };
-  if (!username) return { ok: false, error: 'Isi username Telegram yang valid (5-32 karakter huruf, angka, atau garis bawah).' };
-  const tier = appRef ? 'APPLICANT' : 'PUBLIC';
-  consumeRateLimit_('mps_preview_global_' + Math.floor(Date.now() / 3600000), MPS_PREVIEW.hourlyGlobalCap, 3600, 'Preview sedang ramai. Coba lagi sebentar lagi.');
-  consumeRateLimit_('mps_preview_dev_' + sha256_(device).slice(0, 24), MPS_PREVIEW.perDeviceHourly, 3600, 'Terlalu banyak percobaan dari perangkat ini. Coba lagi satu jam lagi.');
-
-  const ledger = getMpsRequestLedgerSheet_();
-  let ids, usedMsg, appRow = null;
-  if (tier === 'PUBLIC') {
-    ids = [previewKey_('D', device), previewKey_('U', username)];
-    usedMsg = 'Jatah preview publik untuk perangkat atau username ini sudah dipakai. Daftar sebagai calon member untuk mendapat satu preview lagi.';
-  } else {
-    if (!/^MPS-APP-[A-F0-9]{20}$/.test(appRef)) return { ok: false, error: 'Application Ref tidak valid.' };
-    const apps = getMpsApplicationsSheet_(), row = findMpsApplicationRow_(apps, appRef);
-    if (!row) return { ok: false, error: 'Application Ref tidak ditemukan.' };
-    appRow = apps.getRange(row, 1, 1, MPS_APPLICATIONS.headers.length).getValues()[0];
-    if (previewNormUser_(appRow[3]) && previewNormUser_(appRow[3]) !== username) return { ok: false, error: 'Username Telegram tidak cocok dengan pendaftaran.' };
-    const status = String(appRow[7] || '').trim();
-    if (MPS_PREVIEW.blockedApplicantStatus.indexOf(status) >= 0) return { ok: false, error: 'Pendaftaran ini sudah diproses. Masuk memakai ID Member dan PIN.' };
-    if (MPS_PREVIEW.applicantNeedsSubmission && ['Menunggu Deposit', 'Menunggu Pembayaran'].indexOf(status) >= 0) return { ok: false, error: 'Kirim deposit atau bukti pembayaran terlebih dahulu untuk membuka preview ini.' };
-    ids = [previewKey_('A', appRef), previewKey_('T', username)];
-    usedMsg = 'Jatah preview calon member untuk pendaftaran ini sudah dipakai. Selesaikan pendaftaran untuk membuka seluruh menu VIP.';
-  }
-  if (previewLedgerHas_(ledger, ids)) return { ok: false, error: usedMsg };
-
-  const pack = buildMpsPreviewPack_(tier);
-  const lock = LockService.getScriptLock();
-  lock.waitLock(15000);
-  try {
-    if (previewLedgerHas_(ledger, ids)) return { ok: false, error: usedMsg };
-    const now = new Date(), action = tier === 'PUBLIC' ? 'PREVIEW_PUBLIC' : 'PREVIEW_APPLICANT';
-    ids.forEach(function (id) { ledger.appendRow([id, sha256_(id), 'COMPLETED', now, now, action, tier === 'APPLICANT' ? appRef : '', '', 'Preview 1x digunakan']); });
-  } finally { try { lock.releaseLock(); } catch (e) {} }
-  recordMpsAudit_('PUBLIC', sha256_(device).slice(0, 12), 'PREVIEW_CLAIM', tier, 'SUCCESS', 'Preview VIP 1x diberikan (' + tier + ').');
-  pack.expiresAt = new Date(Date.now() + MPS_PREVIEW.seconds * 1000).toISOString();
-  pack.seconds = MPS_PREVIEW.seconds;
-  return pack;
+function apiClaimPreview() {
+  return {ok:false,error:'MPS tidak menyediakan free trial atau preview interaktif. Gunakan cuplikan publik statis; akses penuh mengikuti persetujuan keanggotaan dan hak VIP.'};
 }
+
 
 function previewCut_(value, max) { const s = String(value == null ? '' : value).replace(/\s+/g, ' ').trim(); return s.length > max ? s.slice(0, max - 1) + '…' : s; }
 
