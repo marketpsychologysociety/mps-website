@@ -1395,7 +1395,7 @@ function apiAdminSetVipEntitlement(session, memberId, decision, expiresAtText, r
     expiry.setHours(23,59,59,999);
     if(expiry.getTime()<=Date.now())throw new Error('Tanggal berakhir VIP harus berada di masa depan.');
   }
-  const db=getMemberSheet_(),memberRow=findMemberById_(db,memberKey);
+  const db=getMemberSheet_(),memberRow=findUniqueMpsTransitionRow_(db,MPS_COL.id,memberKey);
   if(!memberRow)throw new Error('Member tidak ditemukan.');
   const member=db.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];
   if(String(member[MPS_COL.registrationStatus-1])!=='Berhasil'||!memberHasActiveEntitlement_(member))throw new Error('Hak VIP hanya dapat diberikan kepada member MPS yang keanggotaannya aktif dan tervalidasi.');
@@ -1432,8 +1432,8 @@ function apiAdminSetVipEntitlement(session, memberId, decision, expiresAtText, r
       const access=getTelegramAccessSheet_(),accessRow=findTelegramAccessByMemberId_(access,memberKey);
       if(accessRow){
         const a=access.getRange(accessRow,1,1,11).getValues()[0],group=String(PropertiesService.getScriptProperties().getProperty('MPS_TELEGRAM_VIP_CHAT_ID')||'');
-        if(group&&a[1])enqueueMpsVipFollowup_({taskKey:'vip-revoke-remove:'+memberKey+':'+now.getTime(),intentKey:'vip-entitlement-revoke:'+memberKey+':'+now.getTime(),action:'REMOVE_MEMBER',groupId:group,telegramUserId:String(a[1])});
-        if(group&&a[7])enqueueMpsVipFollowup_({taskKey:'vip-revoke-link:'+memberKey+':'+now.getTime(),intentKey:'vip-entitlement-revoke:'+memberKey+':'+now.getTime(),action:'REVOKE_INVITE',groupId:group,inviteLink:String(a[7])});
+        if(group&&a[1])enqueueMpsVipFollowup_({taskKey:'vip-revoke-remove:'+memberKey+':'+now.getTime(),intentKey:'vip-entitlement-revoke-remove:'+memberKey+':'+now.getTime(),action:'REMOVE_MEMBER',groupId:group,telegramUserId:String(a[1])});
+        if(group&&a[7])enqueueMpsVipFollowup_({taskKey:'vip-revoke-link:'+memberKey+':'+now.getTime(),intentKey:'vip-entitlement-revoke-link:'+memberKey+':'+now.getTime(),action:'REVOKE_INVITE',groupId:group,inviteLink:String(a[7])});
         if(group){try{runMpsVipFollowupQueue_(10);}catch(e){console.error('VIP revoke follow-up deferred: '+safeErrorMessage_(e));}}
       }
     }catch(e){followup={ok:false,error:safeErrorMessage_(e)};}
@@ -3523,6 +3523,7 @@ function assertMpsTelegramWebhookStorageReady_() {
   const incomplete=storage.checks.filter(function(item){
     if(!item.ok)return true;
     if(item.name==='MPS Audit Logs'||item.name==='MPS VIP Ticker Events')return item.state!=='ALREADY_MIGRATED';
+    if(item.name===MPS_VIP_ENTITLEMENTS.sheet)return item.state!=='LEGACY_READY'&&item.state!=='MISSING_WILL_CREATE';
     return item.state!=='LEGACY_READY';
   });
   if(incomplete.length)throw new Error('Storage webhook/VIP belum selesai dipersiapkan: '+incomplete.map(function(x){return x.name+' ('+x.state+')';}).join(', ')+'. Jalankan PREPARE VIP TRANSITION STORAGE dan ulangi preflight; webhook tidak diaktifkan.');
