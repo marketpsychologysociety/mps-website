@@ -1043,10 +1043,17 @@ function apiAdminList(session) {
     history.push({memberId:member.memberId,registeredAt:member.registeredAt,nickname:member.nickname,telegram:member.telegram,country:member.country,registrationStatus:member.registrationStatus,amount:member.amount,depositStatus:member.depositStatus,adminNote:member.adminNote,updatedAt:member.updatedAt});
     if(member.depositStatus==='Menunggu verifikasi')deposits.push(member);
   });
-  registrations.reverse();deposits.reverse();history.reverse();
+  const ibVerificationQueue=[];
+  appRows.forEach(function(a){
+    const ref=String(a[0]||''),plan=planByRef[ref]||{},status=String(a[7]||'');
+    if(plan.plan!=='ACTIVE_IB'||plan.ibVerificationStatus==='Terverifikasi'||['Deposit Ditolak','Ditolak','Dibatalkan','Pembayaran Ditolak'].includes(status))return;
+    const dr=findMpsDepositRow_(depositsSheet,ref),d=dr?depositsSheet.getRange(dr,1,1,MPS_DEPOSITS.headers.length).getValues()[0]:null;
+    ibVerificationQueue.push({applicationRef:ref,nickname:String(a[2]||''),telegram:String(a[3]||''),memberId:String(a[8]||''),applicationStatus:status,depositStatus:d?String(d[9]||''):'Belum Deposit',depositAmount:d?Number(d[5]||0):0,depositDate:d?formatDateForClient_(d[6]):'',ibVerificationStatus:plan.ibVerificationStatus||'PENDING',planStatus:plan.planStatus||''});
+  });
+  registrations.reverse();deposits.reverse();history.reverse();ibVerificationQueue.reverse();
   const regularPayments=apiAdminListRegularPayments(session);
   const regularRenewals=apiAdminListRegularRenewals(session);
-  return {ok:true,registrations:registrations,deposits:deposits,regularPayments:regularPayments,regularRenewals:regularRenewals,members:deposits,history:history,totalMembers:history.length,totalApplications:appRows.length};
+  return {ok:true,registrations:registrations,deposits:deposits,ibVerificationQueue:ibVerificationQueue,regularPayments:regularPayments,regularRenewals:regularRenewals,members:deposits,history:history,totalMembers:history.length,totalApplications:appRows.length};
 }
 
 
