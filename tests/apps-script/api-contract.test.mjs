@@ -213,7 +213,7 @@ test('Telegram webhook secret uses the dedicated mpsw parameter and is validated
   assert.doesNotMatch(code,/webAppUrl\s*\+\s*'\?tg='/);
 });
 test('read-only system diagnostics match the dedicated Telegram webhook secret transport',()=>{
-  assert.match(code,/add\('Telegram webhook secret transport',true,'Secret webhook divalidasi melalui parameter mpsw/);
+  assert.match(code,/add\('Telegram webhook secret transport',true,'Secret webhook divalidasi melalui parameter khusus mpsw/);
   assert.doesNotMatch(code,/add\('Telegram webhook secret transport',false,'Webhook Apps Script saat ini memvalidasi secret melalui URL query/);
 });
 test('backend router does not expose a generic unauthenticated doPost method dispatcher',()=>{
