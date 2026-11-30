@@ -381,7 +381,7 @@ test('admin and member sessions have explicit bounded cache lifetimes and creden
   const guardStart=code.indexOf('function requireMember_('),guardEnd=code.indexOf('\nfunction ',guardStart+1);
   const guard=code.slice(guardStart,guardEnd);
   assert.ok(guard.includes("sha256_(pinRecord).slice(0,32)"));
-  assert.ok(guard.includes("r[0] !== 'Berhasil' || r[7] !== 'Disetujui'"));
+  assert.ok(guard.includes("memberHasActiveEntitlement_"),"pending deposits must be evaluated against the active membership entitlement");
 });
 
 test('member-only Learning and VIP endpoints enforce authorization in backend, not only frontend',()=>{
@@ -392,7 +392,8 @@ test('member-only Learning and VIP endpoints enforce authorization in backend, n
     assert.ok(i>=0,'missing '+name);
     return code.slice(functions[i].index,functions[i+1]?.index??code.length);
   };
-  for(const name of names) assert.match(body(name),/require(?:Vip)?Member_\(/,name+' must enforce backend member authorization');
+  for(const name of ['apiGetLearningList','apiGetLearningFile','apiMemberSetLearningProgress']) assert.ok(body(name).includes("requireVipPortal_(session,'Learning Room')"),name+' must enforce the VIP Learning Room gate');
+  for(const name of ['apiGetVipCalculatorHtml','apiCheckVipCalculatorAccess']) assert.match(body(name),/requireVipMember_\(/,name+' must enforce database and Telegram VIP authorization');
 });
 
 
