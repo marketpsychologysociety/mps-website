@@ -65,7 +65,7 @@ function activationHarness({legacy=false,failAt='',failCache=false}={}) {
     openDatabase_:()=>({getSheetByName:()=>appSheet}),
     getMemberSheet_:()=>memberSheet,getMpsApplicationsSheet_:()=>appSheet,getMpsDepositsSheet_:()=>depositSheet,getMpsMembershipPlansSheet_:()=>planSheet,
     findMemberById_:()=>2,findMpsApplicationRowByMember_:()=>2,findMpsDepositRow_:()=>2,findMpsPlanRow_:()=>2,
-    getMpsActiveIbPlanState_:()=>({isActiveIb:true,verified:true,active:false,approvedForActivation:true,planRow:2}),
+    getMpsActiveIbPlanState_:()=>legacy?({isActiveIb:false,verified:false,active:false,approvedForActivation:false,planRow:0}):({isActiveIb:true,verified:true,active:false,approvedForActivation:true,planRow:2}),
     memberHasApprovedPaymentForActivation_:()=>true,
     pinPropertyKey_:id=>'MPS_PIN_'+id,
     safeErrorMessage_:e=>String(e&&e.message||e),clean_:v=>String(v??''),
