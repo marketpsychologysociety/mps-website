@@ -76,7 +76,7 @@ try {
     try { await Promise.all([art.decode(), logo.decode()]); }
     catch (error) { return { ok: false, reason: 'hero artwork or logo failed to decode: ' + error.message }; }
     return {
-      ok: art.naturalWidth > 0 && art.naturalHeight > 0 && art.getAttribute('src').includes('mps-bull-bear-banner.webp') && logo.naturalWidth > 0 && logo.naturalHeight > 0,
+      ok: art.naturalWidth > 0 && art.naturalHeight > 0 && art.getAttribute('src').includes('mps-hero-bull-bear-1024.webp') && logo.naturalWidth > 0 && logo.naturalHeight > 0,
       artWidth: art.naturalWidth, artHeight: art.naturalHeight,
       artSource: art.getAttribute('src'), logoSource: logo.getAttribute('src'),
       duplicateHeroLogo: !!document.querySelector('.mps-hero-identity'),
@@ -111,9 +111,9 @@ try {
   if (!approvedHeroFlow.ok) failures.push('Approved homepage order/desktop hero overlay is not preserved: ' + JSON.stringify(approvedHeroFlow));
   const homepageCtaSequence = await page.evaluate(() => {
     const groups = [
-      '.mps-exness-section .text-center.mt-3 > a.btn',
-      '.mps-benefits-section .text-center.mt-3 > a.btn',
-      '.mps-final-cta .hero-btns > a.btn'
+      '#mps-tujuan .mps-refresh-actions > a.btn',
+      '#mps-keanggotaan .mps-refresh-actions > a.btn',
+      '#mps-exness .mps-refresh-actions > a.btn'
     ];
     return groups.flatMap(selector => [...document.querySelectorAll(selector)].map(el => {
       const style = getComputedStyle(el);
@@ -166,7 +166,7 @@ try {
   const versionedCssStatus = await page.evaluate(async () => (await fetch('/css/style.css?v=mps-test-version')).status);
   if (versionedCssStatus !== 200) failures.push('Versioned CSS request failed online');
   const versionedCssCached = await page.evaluate(async () => {
-    const cache = await caches.open('mps-public-shell-v7');
+    const cache = await caches.open('mps-public-shell-v8');
     return (await cache.keys()).some(request => request.url.includes('/css/style.css?v=mps-test-version'));
   });
   if (!versionedCssCached) failures.push('Realistic versioned CSS URL was not cached');
