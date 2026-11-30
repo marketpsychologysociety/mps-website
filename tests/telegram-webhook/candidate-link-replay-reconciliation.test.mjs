@@ -53,6 +53,7 @@ function harness({kind='application',storedUser=userId,storedChat=chatId,expired
     MPS_APPLICATIONS:{headers:Array(15).fill('')},
     MPS:{headers:Array(30).fill('')},
     MPS_COL:{id:1},
+    PropertiesService:{getScriptProperties:()=>({getProperty:key=>key==='MPS_DEBUG_LINK_REASON'?'0':''})},
     LockService:{getScriptLock:()=>({
       waitLock:()=>{assert.equal(lockHeld,false);lockHeld=true;lockAcquires++;},
       releaseLock:()=>{assert.equal(lockHeld,true);lockHeld=false;lockReleases++;}
