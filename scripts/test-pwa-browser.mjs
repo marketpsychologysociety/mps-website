@@ -450,8 +450,8 @@ try {
   const testEndpoint = 'https://script.google.com/macros/s/TEST_PUBLIC_CENTER/exec';
   const originalConfig = fs.readFileSync(path.join(root, 'config.js'), 'utf8');
   const testConfig = originalConfig
-    .replace('enabled: false', 'enabled: true')
-    .replace('webApp: { endpoint: "" }', 'webApp: { endpoint: "' + testEndpoint + '" }');
+    .replace(/enabled:\s*false/, 'enabled: true')
+    .replace(/webApp:\s*\{\s*endpoint:\s*"[^"]*"\s*\}/, 'webApp: { endpoint: "' + testEndpoint + '" }');
   await feedContext.route('https://**/*', route => route.abort());
   await feedContext.route('**/config.js', route => route.fulfill({
     status: 200, contentType: 'text/javascript; charset=utf-8', body: testConfig
