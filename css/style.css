@@ -3086,3 +3086,41 @@ body:has(.mps-home-hero) .mps-route-step p{
 @media(max-width:650px){.mps-session-grid{grid-template-columns:1fr;max-width:290px}.mps-session-card{padding:14px}.mps-session-ring{width:168px}.mps-clock-watermark{width:34px;height:34px;right:10px;bottom:8px}}
 @media(prefers-reduced-motion:reduce){.mps-session-ring,.mps-news-alarm{animation:none}}
 @media print{.mps-print-guard body{visibility:hidden!important}.mps-print-guard body:after{content:'Materi MPS dilindungi';visibility:visible;position:fixed;inset:40% 0;text-align:center;font-size:28px;color:#555}}
+
+
+/* MPS HOME DESIGN 1 / current homepage markup alignment.
+   Keep all six main conversion actions in the documented 1.2s turn-taking sequence. */
+body:has(.mps-home-hero) section#mps-exness .mps-refresh-actions > a.btn,
+body:has(.mps-home-hero) section#mps-transparansi .mps-refresh-actions > a.btn,
+body:has(.mps-home-hero) section.mps-final-cta .hero-btns > a.btn{
+  animation-name:mps-important-auto-tap-v4!important;
+  animation-duration:7.2s!important;
+  animation-timing-function:ease-in-out!important;
+  animation-iteration-count:infinite!important;
+  animation-fill-mode:both!important;
+}
+body:has(.mps-home-hero) section#mps-exness .mps-refresh-actions > a.btn:nth-of-type(1){animation-delay:0s!important}
+body:has(.mps-home-hero) section#mps-exness .mps-refresh-actions > a.btn:nth-of-type(2){animation-delay:1.2s!important}
+body:has(.mps-home-hero) section#mps-transparansi .mps-refresh-actions > a.btn:nth-of-type(1){animation-delay:2.4s!important}
+body:has(.mps-home-hero) section#mps-transparansi .mps-refresh-actions > a.btn:nth-of-type(2){animation-delay:3.6s!important}
+body:has(.mps-home-hero) section.mps-final-cta .hero-btns > a.btn:nth-of-type(1){animation-delay:4.8s!important}
+body:has(.mps-home-hero) section.mps-final-cta .hero-btns > a.btn:nth-of-type(2){animation-delay:6s!important}
+
+/* Daftar and Install App are plain dropdown text, not decorative CTA buttons. */
+body:has(.mps-home-hero) .mps-home-nav #navLinks > li > a.mps-nav-register,
+body:has(.mps-home-hero) .mps-home-nav #navLinks > li > button#installMpsApp{
+  display:block!important;width:100%!important;max-width:none!important;
+  margin:0!important;padding:10px 4px!important;
+  border:0!important;border-radius:0!important;
+  background:transparent!important;background-image:none!important;
+  color:#d5deed!important;-webkit-text-fill-color:#d5deed!important;
+  font:inherit!important;font-size:12px!important;font-weight:750!important;
+  line-height:1.5!important;text-align:left!important;text-shadow:none!important;
+  box-shadow:none!important;filter:none!important;transform:none!important;
+  animation:none!important;outline:0!important;
+}
+body:has(.mps-home-hero) .mps-home-nav #navLinks > li > a.mps-nav-register:hover,
+body:has(.mps-home-hero) .mps-home-nav #navLinks > li > button#installMpsApp:hover{
+  color:#f4bd45!important;-webkit-text-fill-color:#f4bd45!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+}
