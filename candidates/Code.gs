@@ -6267,48 +6267,29 @@ function apiAdminRunWheelDraw(session, payload) {
  * TIDAK memuat: VIP Briefings, pengumuman VIP, iklan VIP, kalender ekonomi, data member.
  * apiGetPublicCenter dan apiGetMemberIntelligence tidak diubah.
  * ====================================================================== */
-const MPS_PUBLIC_NEWS = Object.freeze({ includeAnalysis: true, maxItems: 50, cacheKey: 'mps_public_news_v49' });
-
-function publicNewsUrl_(value) { const u = String(value || '').trim(); return /^https:\/\//i.test(u) && u.length <= 500 ? u : ''; }
+const MPS_PUBLIC_NEWS = Object.freeze({ maxItems: 12, cacheKey: 'mps_public_news_v49_public_teaser' });
 
 function apiGetPublicNews() {
   consumeRateLimit_('mps_public_news_global', 1200, 60, 'Terlalu banyak permintaan berita. Coba lagi sebentar.');
   const cache = CacheService.getScriptCache();
   const cached = safeParseJson_(cache.get(MPS_PUBLIC_NEWS.cacheKey) || '', null);
   if (cached && cached.ok === true && Array.isArray(cached.news)) return cached;
-  const analysisByNews = {};
-  if (MPS_PUBLIC_NEWS.includeAnalysis) {
-    readMpsContentRows_(MPS_NEWS_ANALYSIS.sheet, MPS_NEWS_ANALYSIS.headers)
-      .filter(function (r) { return r.Status === 'Published'; })
-      .forEach(function (r) { analysisByNews[String(r['News ID'])] = r; });
-  }
+  // Public receives teaser records only. VIP analysis and member-only news never enter this projection.
   const news = readMpsContentRows_(MPS_CONTENT.newsSheet, MPS_CONTENT.newsHeaders)
-    .filter(function (r) { return r.Status === 'Published'; })
+    .filter(function (r) { return r.Status === 'Published' && String(r.Access || '').trim().toUpperCase() === 'PUBLIC'; })
     .sort(function (a, b) { return (Number(!!b.Pinned) - Number(!!a.Pinned)) || (dateMs_(b['Published At']) - dateMs_(a['Published At'])); })
     .slice(0, MPS_PUBLIC_NEWS.maxItems)
     .map(function (r) {
-      const a = analysisByNews[String(r.ID)];
       return {
         ID: String(r.ID || ''), PublishedAt: String(r['Published At'] || ''), Source: String(r.Source || ''), Category: String(r.Category || ''),
-        Title: String(r.Title || ''), Summary: String(r.Summary || ''), SourceURL: publicNewsUrl_(r['Source URL']),
-        Verification: String(r.Verification || ''), Pinned: !!r.Pinned,
-        Analysis: a ? { ImpactSummary: String(a['Impact Summary'] || ''), USDImpact: String(a['USD Impact'] || ''), XAUUSDBias: String(a['XAUUSD Bias'] || ''),
-          Bullish: String(a['Bullish Scenario'] || ''), Bearish: String(a['Bearish Scenario'] || ''), Neutral: String(a['Neutral Scenario'] || ''),
-          VolatilityRisk: String(a['Volatility & Risk'] || ''), AnalystContext: String(a['Analyst Context'] || '') } : null
+        Title: String(r.Title || '').slice(0, 160), Summary: String(r.Summary || '').slice(0, 280), SourceURL: publicNewsUrl_(r['Source URL']),
+        Verification: String(r.Verification || ''), Pinned: !!r.Pinned
       };
     });
   const out = { ok: true, news: news, updatedAt: PropertiesService.getScriptProperties().getProperty('MPS_CONTENT_LAST_SYNC') || '' };
   try { cache.put(MPS_PUBLIC_NEWS.cacheKey, JSON.stringify(out), 120); } catch (e) {}
   return out;
 }
-
-
-/* ======================================================================
- * TAMBAHAN v4.9 — SELF-TEST GERBANG PREMIUM (read-only)
- * Jalankan dari editor Apps Script: pilih mpsSelfTestPremiumGates lalu Run, lalu buka Executions/Logs.
- * Memakai sesi PALSU: membuktikan bahwa setiap endpoint premium menolak sesi tidak valid di backend.
- * Tidak mengubah data (hanya menaikkan penghitung rate limit). Uji akun VIP/non-VIP tetap manual.
- * ====================================================================== */
 function mpsSelfTestPremiumGates() {
   consumeRateLimit_('mps_selftest_gate', 3, 60, 'Self-test terlalu sering. Tunggu satu menit.');
   const fake = 'INVALID-' + Utilities.getUuid();
