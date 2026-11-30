@@ -416,7 +416,7 @@
   <script>
     'use strict';
     const INITIAL_PAGE = '<?= initialPage ?>';
-    const state = { adminSession: '', adminRole: '', memberSession: '', memberId: '', memberName: '', proofDataUrl: '', proofMime: '', proofName: '', pdfUrls: [], pulseData: null, intelligence: null, pulseAccessMode: '', pendingPulseUpload: null, vipCalculatorLoaded: false, vipCalculatorTimer: null, vipCalculatorLastCheck: 0, vipCalculatorBridgeNonce: '', memberSchemaPreflight: null, editingJournalId: '' };
+    const state = { adminSession: '', adminRole: '', memberSession: '', memberId: '', memberName: '', proofDataUrl: '', proofMime: '', proofName: '', pdfUrls: [], pulseData: null, intelligence: null, pulseAccessMode: '', pendingPulseUpload: null, vipCalculatorLoaded: false, vipCalculatorAdminPreview: false, vipCalculatorTimer: null, vipCalculatorLastCheck: 0, vipCalculatorBridgeNonce: '', memberSchemaPreflight: null, editingJournalId: '' };
     const $ = (id) => document.getElementById(id);
     function showToast(message){const t=$('toast');t.textContent=message;t.classList.add('show');t.style.pointerEvents='auto';t.onclick=()=>t.classList.remove('show');clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>t.classList.remove('show'),30000)}
     function showNotice(el,message,type){el.textContent=message;el.className='notice '+(type||'');el.classList.remove('hidden')}
@@ -444,7 +444,7 @@
       return Array.from(bytes).map(b=>b.toString(16).padStart(2,'0')).join('');
     }
     function setBusy(button,busy,label){if(!button)return;button.disabled=busy;if(busy){button.dataset.oldLabel=button.textContent;button.textContent='MEMPROSES...'}else{button.textContent=label||button.dataset.oldLabel||'KIRIM'}}
-    function go(page){if(page==='journal'){showToast('Trading Journal sementara dinonaktifkan sampai otorisasi VIP dan backend selesai diverifikasi.');go('learning');return}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('mainNav').classList.remove('open');window.scrollTo({top:0,behavior:'smooth'});if(page==='dashboard')loadDashboard();if(page==='admin'&&state.adminSession){loadAdminQueue();if(state.adminRole==='SUPER_ADMIN')loadAdminContent();}if(page==='learning'&&(state.memberSession||state.adminSession))loadLearning();if(page==='journal')loadTradingJournal();if(page==='pulse'&&(state.memberSession||state.adminSession))loadPulse();if(page==='calculator')loadVipCalculator();if(page==='news')loadNews()}
+    function go(page){if(page==='journal'&&!state.memberSession&&!state.adminSession){showToast('Trading Journal khusus member MPS VIP. Login member atau Admin untuk melihat akses yang tersedia.');}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('mainNav').classList.remove('open');window.scrollTo({top:0,behavior:'smooth'});if(page==='dashboard')loadDashboard();if(page==='admin'&&state.adminSession){loadAdminQueue();if(state.adminRole==='SUPER_ADMIN')loadAdminContent();}if(page==='learning'&&(state.memberSession||state.adminSession))loadLearning();if(page==='journal')loadTradingJournal();if(page==='pulse'&&(state.memberSession||state.adminSession))loadPulse();if(page==='calculator')loadVipCalculator();if(page==='news')loadNews()}
     document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
     document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
     $('menuToggle').addEventListener('click',()=>$('mainNav').classList.toggle('open'));
@@ -565,7 +565,7 @@
       }catch(err){$('calculatorAccessNotice').textContent=err.message||'Login gagal.';$('calculatorAccessNotice').classList.add('error');$('calculatorAccessNotice').classList.remove('hidden');}
       finally{setBusy(button,false,'VERIFIKASI & BUKA CALCULATOR')}
     });
-    $('calculatorLogout').addEventListener('click',async()=>{await logoutMember();go('calculator')});
+    $('calculatorLogout').addEventListener('click',async()=>{if(state.vipCalculatorAdminPreview){state.vipCalculatorAdminPreview=false;state.vipCalculatorLoaded=false;$('vipCalculatorFrame').srcdoc='';$('calculatorPanel').classList.add('hidden');$('calculatorLoginPanel').classList.remove('hidden');go('admin');return}await logoutMember();go('calculator')});
 
     function showPublicAnnouncement(item){
       if(!item)return;const id=String(item.ID||item.Title||'notice'),frequency=item.Frequency||'Once Per Session';
@@ -618,7 +618,62 @@
     $('refreshNews').addEventListener('click',async()=>{state.intelligence=null;await loadNews()});
     $('advertiseForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,b=$('advertiseSubmit');const d=Object.fromEntries(new FormData(f).entries());setBusy(b,true);$('advertiseResult').classList.add('hidden');try{const r=await api('apiSubmitAdvertisingRequest',d);if(!r.ok)throw new Error(r.error||'Proposal gagal dikirim.');showNotice($('advertiseResult'),'Proposal diterima. Nomor pengajuan: '+r.requestId+'. Admin MPS akan meninjau proposal sebelum ada penawaran atau penayangan.','success');f.reset()}catch(err){showNotice($('advertiseResult'),err.message,'error')}finally{setBusy(b,false,'KIRIM PROPOSAL')}});
 
+    function newJournalRequestId(){if(!window.crypto||!window.crypto.getRandomValues)throw new Error('Browser tidak mendukung ID permintaan aman.');const b=new Uint8Array(16);window.crypto.getRandomValues(b);return Array.from(b).map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()}
+    function resetTradingJournalForm(){
+      const form=$('mpsTradingJournalForm');form.reset();form.elements.journalId.value='';form.elements.clientRequestId.value=newJournalRequestId();state.editingJournalId='';
+      const d=new Date(),local=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);form.elements.tradeDate.value=local;form.elements.instrument.value='XAUUSD';
+      $('journalSaveButton').textContent='SIMPAN JURNAL';$('journalCancelEdit').classList.add('hidden');
+    }
+    function renderTradingJournal(entries,total,truncated){
+      const host=$('mpsJournalEntries');host.replaceChildren();
+      if(!entries||!entries.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Belum ada catatan jurnal. Buat catatan pertama dari form di atas.';host.append(empty);}
+      (entries||[]).forEach(entry=>{
+        const card=document.createElement('article');card.className='panel';card.style.marginBottom='10px';
+        const title=document.createElement('h3');title.textContent=entry.tradeDate+' · '+entry.instrument+' · '+entry.direction;
+        const summary=document.createElement('p');summary.className='muted';summary.style.whiteSpace='pre-line';summary.textContent='Sesi: '+entry.session+' | Hasil: '+entry.result+' | Risiko: '+entry.riskPercent+'%\nEntry: '+entry.entryPrice+' | SL: '+(entry.stopLoss||'—')+' | TP: '+(entry.takeProfit||'—')+'\nEmosi: '+entry.emotion+'\nSetup: '+entry.setupReason+(entry.lesson?'\nEvaluasi: '+entry.lesson:'');
+        const actions=document.createElement('div');actions.className='actions';
+        const edit=document.createElement('button');edit.className='btn secondary';edit.textContent='EDIT';edit.addEventListener('click',()=>editTradingJournal(entry));
+        const del=document.createElement('button');del.className='btn danger';del.textContent='HAPUS';del.addEventListener('click',()=>deleteTradingJournal(entry.journalId,del));
+        actions.append(edit,del);card.append(title,summary,actions);host.append(card);
+      });
+      $('journalCountNote').textContent=String(total||0)+' catatan'+(truncated?' · daftar dipotong pada batas tampilan':'');
+    }
+    function editTradingJournal(entry){
+      const form=$('mpsTradingJournalForm');state.editingJournalId=entry.journalId;form.elements.journalId.value=entry.journalId;form.elements.clientRequestId.value='';
+      ['tradeDate','instrument','direction','session','entryPrice','stopLoss','takeProfit','riskPercent','setupReason','emotion','result','lesson'].forEach(k=>{form.elements[k].value=entry[k]==null?'':entry[k]});
+      $('journalSaveButton').textContent='SIMPAN PERUBAHAN';$('journalCancelEdit').classList.remove('hidden');form.scrollIntoView({behavior:'smooth',block:'start'});
+    }
+    async function loadTradingJournal(){
+      $('journalMemberPanel').classList.add('hidden');$('journalAdminPreview').classList.add('hidden');
+      if(state.adminSession&&!state.memberSession){
+        $('journalLockedPanel').classList.add('hidden');
+        try{const r=await api('apiAdminGetTradingJournalPreview',state.adminSession);$('journalAdminFields').replaceChildren();(r.fields||[]).forEach(name=>{const item=document.createElement('div');item.className='item';item.textContent=name;$('journalAdminFields').append(item)});$('journalAdminPreview').classList.remove('hidden');}
+        catch(e){$('journalLockedPanel').classList.remove('hidden');$('journalLockedPanel').querySelector('p').textContent='Preview Admin belum dapat dimuat: '+e.message;}
+        return;
+      }
+      if(!state.memberSession){$('journalLockedPanel').classList.remove('hidden');return;}
+      $('journalLockedPanel').classList.add('hidden');
+      try{const r=await api('apiGetTradingJournal',state.memberSession);$('journalMemberPanel').classList.remove('hidden');renderTradingJournal(r.entries||[],r.total||0,r.truncated);if(r.auditWarning)showNotice($('journalFormNotice'),r.auditWarning,'error');else $('journalFormNotice').classList.add('hidden');}
+      catch(e){$('journalMemberPanel').classList.add('hidden');$('journalLockedPanel').classList.remove('hidden');$('journalLockedPanel').querySelector('strong').textContent='🔒 Akses Trading Journal belum aktif.';$('journalLockedPanel').querySelector('p').textContent=e.message+' Hak VIP harus diberikan secara terpisah dan diverifikasi oleh backend.';}
+    }
+    async function deleteTradingJournal(id,button){
+      if(!confirm('Hapus catatan jurnal ini dari daftar Anda? Penghapusan bersifat soft-delete dan tidak menghapus baris audit.'))return;
+      setBusy(button,true,'MENGHAPUS');
+      try{const r=await api('apiDeleteTradingJournal',state.memberSession,id);showNotice($('journalFormNotice'),r.message+(r.auditWarning?' '+r.auditWarning:''),'success');await loadTradingJournal();}
+      catch(e){showNotice($('journalFormNotice'),e.message,'error')}
+      finally{setBusy(button,false,'HAPUS')}
+    }
     async function logoutMember(){stopVipCalculatorMonitor();state.vipCalculatorBridgeNonce='';try{await api('apiMemberLogout',state.memberSession)}catch(e){}state.memberSession='';state.memberId='';state.memberPlan='';state.editingJournalId='';$('mpsJournalEntries').replaceChildren();$('journalMemberPanel').classList.add('hidden');$('journalLockedPanel').classList.remove('hidden');$('mpsTradingJournalForm').reset();$('openRegularRenewal').classList.add('hidden');state.intelligence=null;state.pulseData=null;state.pulseAccessMode='';state.vipCalculatorLoaded=false;$('vipCalculatorFrame').srcdoc='';$('calculatorPanel').classList.add('hidden');$('calculatorAccessNotice').classList.add('hidden');$('calculatorLoginPanel').classList.remove('hidden');state.pdfUrls.forEach(u=>URL.revokeObjectURL(u));state.pdfUrls=[];$('learningFiles').replaceChildren();$('learningPanel').classList.add('hidden');$('pulsePanel').classList.add('hidden');$('learningPublicPreview').classList.remove('hidden');$('pulsePublicPreview').classList.remove('hidden');$('memberLoginPanel').classList.remove('hidden');$('pulseLoginPanel').classList.remove('hidden');$('dashAll').textContent='Member Only';$('dashCountries').textContent='—';$('dashboardAds').replaceChildren();$('dashboardAdsPanel').classList.add('hidden');$('countryChart').textContent='Dashboard komunitas tersedia setelah login member.';$('monthlyChart').textContent='Gabung MPS untuk melihat statistik komunitas.';if(!state.adminSession){$('newsMemberPanel').classList.add('hidden');$('newsPublicPreview').classList.remove('hidden');$('newsItems').replaceChildren();$('calendarItems').replaceChildren();$('briefingItems').replaceChildren();$('memberAds').replaceChildren()}$('memberLoginForm').reset();$('pulseLoginForm').reset();$('calculatorLoginForm').reset();$('regularRenewalForm').reset();$('regularRenewalInfo').textContent='Login member diperlukan untuk perpanjangan.';$('regularRenewalResult').classList.add('hidden');go('learning');showToast('Sesi member ditutup.')}
+    $('mpsTradingJournalForm').addEventListener('submit',async e=>{
+      e.preventDefault();if(!state.memberSession){showToast('Sesi member berakhir. Login kembali.');return}
+      const form=e.currentTarget,button=$('journalSaveButton'),data=Object.fromEntries(new FormData(form).entries());
+      data.journalId=state.editingJournalId||'';data.clientRequestId=data.journalId?'':form.elements.clientRequestId.value;
+      const originalLabel=state.editingJournalId?'SIMPAN PERUBAHAN':'SIMPAN JURNAL';setBusy(button,true,state.editingJournalId?'MENYIMPAN':'MENGIRIM');
+      try{const r=await api('apiSaveTradingJournal',state.memberSession,data);showNotice($('journalFormNotice'),r.message+(r.auditWarning?' '+r.auditWarning:''),'success');resetTradingJournalForm();await loadTradingJournal();}
+      catch(err){showNotice($('journalFormNotice'),err.message,'error')}
+      finally{setBusy(button,false,originalLabel)}
+    });
+    $('journalRefresh').addEventListener('click',loadTradingJournal);$('journalCancelEdit').addEventListener('click',resetTradingJournalForm);$('journalLogout').addEventListener('click',logoutMember);
     $('memberLogout').addEventListener('click',logoutMember);
     $('pulseLogout').addEventListener('click',async()=>{if(state.pulseAccessMode==='admin'){state.pulseData=null;state.pulseAccessMode='';$('pulsePanel').classList.add('hidden');$('pulseLoginPanel').classList.remove('hidden');showToast('Preview admin ditutup.')}else{await logoutMember()}});
     $('adminPulsePreview').addEventListener('click',async()=>{if(!state.adminSession){showToast('Login admin terlebih dahulu melalui menu Admin.');go('admin');return}state.pulseAccessMode='admin';state.pulseData=null;$('pulsePublicPreview').classList.add('hidden');$('pulseLoginPanel').classList.add('hidden');$('pulsePanel').classList.remove('hidden');$('pulseWelcome').textContent='MPS Market Pulse · PREVIEW ADMIN';await loadPulse()});
