@@ -1498,6 +1498,74 @@ function apiAdminRetryVipInvite(session, memberId) {
   return { ok: !!result.ok, queued:!!result.queued, message: result.ok ? (result.queued?'Undangan VIP tersimpan dalam antrean pengiriman. Status pengiriman akan diperbarui setelah bot mengonfirmasi.':(result.alreadyJoined?'Member sudah ada di grup VIP; status VIP disinkronkan dan Calculator terbuka.':'Undangan VIP terkirim ke Telegram member.')) : (result.error || 'Undangan VIP gagal dikirim.'), auditWarning:auditWritten?'':'Penulisan atau pemeliharaan audit log tidak dapat dikonfirmasi; Super Admin perlu memeriksa MPS Audit Logs.' };
 }
 
+function apiAdminSetIbVerification(session, applicationRef, decision, adminNote) {
+  const admin=requireAdmin_(session),ref=clean_(applicationRef,48).toUpperCase(),action=String(decision||'').trim().toUpperCase(),note=clean_(adminNote,500);
+  if(!/^MPS-APP-[A-F0-9]{20}$/.test(ref))throw new Error('Application Ref tidak valid.');
+  if(!['VERIFY','UNVERIFY'].includes(action))throw new Error('Keputusan verifikasi Exness IB tidak valid.');
+  if(!note)throw new Error('Catatan verifikasi IB wajib diisi.');
+  const lock=LockService.getScriptLock();lock.waitLock(15000);
+  let planSheet=null,planRow=0,planBefore=null,memberSheet=null,memberRow=0,memberBefore=null,memberId='';
+  try{
+    planSheet=getMpsMembershipPlansSheet_();planRow=findUniqueMpsTransitionRow_(planSheet,1,ref);
+    if(!planRow)throw new Error('Ledger paket keanggotaan tidak ditemukan.');
+    planBefore=planSheet.getRange(planRow,1,1,MPS_MEMBERSHIP_PLANS.headers.length).getValues()[0];
+    if(String(planBefore[1]||'').toUpperCase()!=='ACTIVE_IB')throw new Error('Verifikasi Exness hanya berlaku untuk paket Active IB.');
+    const apps=getMpsApplicationsSheet_(),appRow=findMpsApplicationRow_(apps,ref);
+    if(!appRow)throw new Error('Data aplikasi tidak ditemukan untuk Application Ref ini.');
+    const app=apps.getRange(appRow,1,1,MPS_APPLICATIONS.headers.length).getValues()[0];
+    memberId=String(app[8]||'').trim().toUpperCase();
+    memberSheet=getMemberSheet_();
+    if(memberId) {
+      memberRow=findUniqueMpsTransitionRow_(memberSheet,MPS_COL.id,memberId);
+      if(memberRow)memberBefore=memberSheet.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];
+    }
+    const now=new Date(),next=planBefore.slice();
+    next[4]=action==='VERIFY'?'Terverifikasi':'Tidak Terverifikasi';
+    next[5]=sheetText_(adminActorRef_(session));next[6]=now;next[10]=sheetText_(note);next[11]=now;
+    const depositApproved=!!(memberBefore&&String(memberBefore[MPS_COL.depositStatus-1])==='Disetujui');
+    const pinDelivered=!!(memberId&&PropertiesService.getScriptProperties().getProperty('MPS_PIN_DELIVERED_'+memberId)==='1');
+    if(action==='VERIFY'){
+      if(depositApproved&&memberBefore&&String(memberBefore[MPS_COL.registrationStatus-1])==='Berhasil'){
+        next[7]='Aktif';if(!next[8])next[8]=now;next[9]='';
+        if(memberRow&&String(memberBefore[MPS_COL.registrationStatus-1])==='Menunggu Verifikasi IB')memberSheet.getRange(memberRow,MPS_COL.registrationStatus).setValue('Berhasil');
+      }else if(depositApproved){next[7]='Menunggu Aktivasi';}
+      else {next[7]='Menunggu Deposit';}
+    }else{
+      next[7]='Perlu Pemeriksaan Ulang';
+      if(memberRow&&memberBefore&&String(memberBefore[MPS_COL.registrationStatus-1])==='Berhasil'){
+        const memberNext=memberBefore.slice();memberNext[MPS_COL.registrationStatus-1]='Menunggu Verifikasi IB';memberNext[17]=now;memberNext[29]='Akses Ditolak';
+        memberSheet.getRange(memberRow,1,1,MPS.headers.length).setValues([memberNext]);
+      }
+    }
+    try{planSheet.getRange(planRow,1,1,next.length).setValues([next]);SpreadsheetApp.flush();}
+    catch(writeErr){
+      const rollbackErrors=[];
+      try{planSheet.getRange(planRow,1,1,planBefore.length).setValues([planBefore]);}catch(e){rollbackErrors.push('membership plan: '+safeErrorMessage_(e));}
+      if(memberRow&&memberBefore)try{memberSheet.getRange(memberRow,1,1,memberBefore.length).setValues([memberBefore]);}catch(e){rollbackErrors.push('member: '+safeErrorMessage_(e));}
+      if(rollbackErrors.length)throw new Error('Verifikasi IB gagal dan rollback tidak lengkap ('+rollbackErrors.join('; ')+'). Lakukan rekonsiliasi sebelum percobaan ulang.');
+      throw writeErr;
+    }
+  }finally{lock.releaseLock();}
+  if(memberId){
+    removeMpsCacheBestEffort_('mps_vipportal_member_'+sha256_(memberId).slice(0,40),'Active IB verification changed');
+    removeMpsCacheBestEffort_('mps_public_dashboard_v480','Active IB verification changed');
+    if(action==='UNVERIFY'){
+      hideMpsVipTickerEventsForMember_(memberId);
+      try{
+        const access=getTelegramAccessSheet_(),ar=findTelegramAccessByMemberId_(access,memberId),group=String(PropertiesService.getScriptProperties().getProperty('MPS_TELEGRAM_VIP_CHAT_ID')||'');
+        if(ar&&group){
+          const row=access.getRange(ar,1,1,11).getValues()[0],now=Date.now();
+          if(row[1])enqueueMpsVipFollowup_({taskKey:'ib-unverify-remove:'+memberId+':'+now,intentKey:'ib-unverify-remove:'+memberId+':'+now,action:'REMOVE_MEMBER',groupId:group,telegramUserId:String(row[1])});
+          if(row[7])enqueueMpsVipFollowup_({taskKey:'ib-unverify-link:'+memberId+':'+now,intentKey:'ib-unverify-link:'+memberId+':'+now,action:'REVOKE_INVITE',groupId:group,inviteLink:String(row[7])});
+          runMpsVipFollowupQueue_(10);
+        }
+      }catch(e){console.error('Active IB revocation Telegram follow-up deferred: '+safeErrorMessage_(e));}
+    }
+  }
+  const written=recordMpsAudit_(admin.role,admin.actorId,'ACTIVE_IB_'+action,ref,'SUCCESS',note);
+  return {ok:true,applicationRef:ref,memberId:memberId,status:action==='VERIFY'?'Terverifikasi':'Tidak Terverifikasi',planStatus:action==='VERIFY'?(memberBefore&&String(memberBefore[MPS_COL.registrationStatus-1])==='Berhasil'&&depositApproved?'Aktif':depositApproved?'Menunggu Aktivasi':'Menunggu Deposit'):'Perlu Pemeriksaan Ulang',readyForPin:action==='VERIFY'&&depositApproved&&pinDelivered===false,auditWarning:written?'':'Penulisan audit log tidak dapat dikonfirmasi.'};
+}
+
 function apiAdminIssuePin(session, memberId) {
   requireAdmin_(session);
   const memberKey=clean_(memberId,40).toUpperCase();
