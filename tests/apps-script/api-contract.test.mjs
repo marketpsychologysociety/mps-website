@@ -383,7 +383,7 @@ test('admin and member sessions have explicit bounded cache lifetimes and creden
   const guard=code.slice(guardStart,guardEnd);
   assert.ok(guard.includes("sha256_(pinRecord).slice(0,32)"));
   assert.ok(guard.includes("r[0] !== 'Berhasil' ||"));
-  assert.ok(guard.includes("r[7] !== 'Disetujui'"));
+  assert.match(guard,/r\[7\]\s*!==\s*'Disetujui'/);
   assert.ok(guard.includes('memberHasActiveEntitlement_'),'approved active Regular membership must remain eligible');
 });
 
