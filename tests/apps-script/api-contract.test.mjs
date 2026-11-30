@@ -29,7 +29,7 @@ test('member self-service recovery is MT5-bound, Telegram-confirmed, rate-limite
   assert.match(html,/LUPA PIN \/ ID MEMBER\?/);
   assert.match(html,/apiMemberRecoveryStart/);
   assert.match(html,/apiMemberRecoveryComplete/);
-  assert.match(html,/https:\/\/t\.me\/Ndhisolasi/);
+  assert.doesNotMatch(html,/https:\/\/t\.me\/Ndhisolasi/i,'recovery flow must not expose a personal Telegram handle');
 });
 test('recovery Telegram destination requires one unique private-chat link with a verified link timestamp',()=>{
   const name='findUniqueTelegramAccessForRecovery_';
@@ -206,8 +206,8 @@ test('Telegram webhook secret uses the dedicated mpsw parameter and is validated
   assert.ok(start>=0&&end>start,'doPost boundaries must exist');
   const body=code.slice(start,end);
   assert.match(body,/e\s*&&\s*e\.parameter\s*&&\s*e\.parameter\.mpsw/);
-  assert.doesNotMatch(body,/e\.parameter|params\.tg/);
-  assert.match(code,/webAppUrl\.replace\([^;]+\)\s*\+\s*'\/'\s*\+\s*encodeURIComponent\(webhookSecret\)/);
+  assert.match(body,/constantTimeEquals_\(webhookPath,\s*expected\)/);
+  assert.match(code,/webAppUrl\.replace\([^;]+\)\s*\+\s*'\?mpsw='\s*\+\s*encodeURIComponent\(webhookSecret\)/);
   assert.doesNotMatch(code,/webAppUrl\s*\+\s*'\?tg='/);
 });
 test('read-only system diagnostics match the dedicated Telegram webhook secret transport',()=>{
@@ -255,7 +255,7 @@ test('Market Pulse member and admin endpoints enforce backend authorization and 
     return code.slice(functions[i].index,functions[i+1]?.index??code.length);
   };
   const member=body('apiGetMarketPulse');
-  assert.match(member,/requireMember_\(session\)/);
+  assert.match(member,/requireVipPortal_\(session,'Market Pulse'\)/);
   assert.match(member,/mps_market_pulse_/);
   assert.match(member,/consumeRateLimit_\(/);
   const admin=body('apiAdminGetMarketPulse');
