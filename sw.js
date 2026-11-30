@@ -1,6 +1,6 @@
 // Naikkan angka versi (v9 -> v10, dst.) setiap kali file di CORE_ASSETS berubah,
 // terutama ikon/logo yang memakai strategi cache-first.
-const CACHE_NAME='mps-public-shell-v9';
+const CACHE_NAME='mps-public-shell-v10';
 const CACHE_PREFIX='mps-public-shell-';
 const BASE=self.registration.scope;
 const CORE_ASSETS=[
