@@ -22,6 +22,7 @@ function makeSheet(rows,label,{failAt='',state}={}) {
   getRange(r,c,nr=1,nc=1){return{
    getValues:()=>Array.from({length:nr},(_,ri)=>(rows[r-1+ri]||[]).slice(c-1,c-1+nc)),
    getDisplayValues:()=>Array.from({length:nr},(_,ri)=>(rows[r-1+ri]||[]).slice(c-1,c-1+nc).map(v=>String(v??''))),
+   getDisplayValue:()=>String(rows[r-1]?.[c-1]??''),
    setValue(v){if(!rows[r-1])rows[r-1]=[];rows[r-1][c-1]=v;if((Array.isArray(state.failAt)?state.failAt.includes(label):state.failAt===label)&&!state.failed.has(label)){state.failed.add(label);throw new Error('INJECTED_'+label+'_WRITE');}},
    setValues(values){values.forEach((line,ri)=>{if(!rows[r-1+ri])rows[r-1+ri]=[];line.forEach((v,ci)=>rows[r-1+ri][c-1+ci]=v);});if((Array.isArray(state.failAt)?state.failAt.includes('oldLinkRollback'):state.failAt==='oldLinkRollback')&&label==='links'&&r===2&&values[0][3]==='Menunggu'&&!state.failed.has('oldLinkRollback')){state.failed.add('oldLinkRollback');throw new Error('INJECTED_oldLinkRollback');}if((Array.isArray(state.failAt)?state.failAt.includes(label):state.failAt===label)&&!state.failed.has(label)){state.failed.add(label);throw new Error('INJECTED_'+label+'_WRITE');}}
   };},
@@ -35,6 +36,8 @@ function depositHarness({failAt='',failBotProperty=false,realLinkHelper=false}={
  const depositsRows=[new Array(14).fill('')];
  const linksRows=[new Array(11).fill(''),['old-hash',now,new Date(now.getTime()+600000),'Menunggu','',appRef,'','','','','']];
  const apps=makeSheet(appsRows,'app',{state}),deposits=makeSheet(depositsRows,'deposit',{state}),links=makeSheet(linksRows,'links',{state});
+ const plans=makeSheet([new Array(8).fill(''),[appRef,'ACTIVE_IB']],'plans',{state});
+ const members=makeSheet([new Array(30).fill('')],'members',{state});
  const file={trashed:false,setSharing(){},getSharingAccess:()=> 'PRIVATE',getUrl:()=> 'https://drive.google.test/private-proof',getId:()=> 'file-proof-123456789',setTrashed(v){this.trashed=v;}};
  const folder={getId:()=> 'proof-folder',getParents:()=>({hasNext:()=>false}),getSharingAccess:()=> 'PRIVATE',createFile:()=>file};
  const context={
@@ -45,6 +48,8 @@ function depositHarness({failAt='',failBotProperty=false,realLinkHelper=false}={
   PropertiesService:{getScriptProperties:()=>({getProperty:key=>{if(key==='MPS_TELEGRAM_BOT_USERNAME'&&failBotProperty)throw new Error('INJECTED_BOT_PROPERTY_READ');return key==='MPS_PROOF_FOLDER_ID'?'proof-folder':key==='MPS_LEARNING_FOLDER_ID'?'learning-folder':key==='MPS_TELEGRAM_BOT_USERNAME'?'MPSBot':'';}})},
   DriveApp:{Access:{PRIVATE:'PRIVATE'},Permission:{NONE:'NONE'},getFolderById:()=>folder},
   getMpsApplicationsSheet_:()=>apps,findMpsApplicationRow_:()=>2,
+  getMpsMembershipPlansSheet_:()=>plans,findMpsPlanRow_:()=>2,
+  getMemberSheet_:()=>members,findMemberById_:()=>0,
   getMpsDepositsSheet_:()=>deposits,
   findMpsDepositRow_:(sheet,ref)=>{for(let i=1;i<depositsRows.length;i++)if(depositsRows[i][0]===ref)return i+1;return 0;},
   getMpsMemberLinksSheet_:()=>links,
