@@ -71,7 +71,7 @@ test('Market Pulse read APIs deny direct unauthenticated calls before reading th
   const adminSource=code.slice(adminStart,validatorDoc);
   let reads=0;
   const context={
-    requireMember_:session=>{if(session!=='valid-member-session')throw new Error('MEMBER_SESSION_REQUIRED');return{memberId:'MPS-AAAAAAAAAA'};},
+    requireVipPortal_:(session,label)=>{if(session==='valid-vip-session')return{memberId:'MPS-AAAAAAAAAA'};if(session==='regular-member-session')throw new Error('VIP_MEMBER_REQUIRED');throw new Error('MEMBER_SESSION_REQUIRED');},
     requireAdmin_:session=>{if(session!=='valid-admin-session')throw new Error('ADMIN_SESSION_REQUIRED');return{role:'ADMIN'};},
     sha256_:value=>'member-hash-'+value,
     consumeRateLimit_:()=>{},
@@ -79,9 +79,10 @@ test('Market Pulse read APIs deny direct unauthenticated calls before reading th
   };
   vm.createContext(context);vm.runInContext(memberSource+'\n'+adminSource,context,{timeout:1000});
   assert.throws(()=>context.apiGetMarketPulse('forged-member-session'),/MEMBER_SESSION_REQUIRED/);
+  assert.throws(()=>context.apiGetMarketPulse('regular-member-session'),/VIP_MEMBER_REQUIRED/);
   assert.throws(()=>context.apiAdminGetMarketPulse('forged-admin-session'),/ADMIN_SESSION_REQUIRED/);
-  assert.equal(reads,0,'unauthenticated calls must not touch the private dataset');
-  assert.equal(context.apiGetMarketPulse('valid-member-session').data.instrument,'XAUUSD');
+  assert.equal(reads,0,'unauthenticated and non-VIP calls must not touch the private dataset');
+  assert.equal(context.apiGetMarketPulse('valid-vip-session').data.instrument,'XAUUSD');
   assert.equal(context.apiAdminGetMarketPulse('valid-admin-session').data.instrument,'XAUUSD');
   assert.equal(reads,2);
 });
@@ -176,7 +177,7 @@ test('Market Pulse data API remains session-authorized and stored file remains p
   const adminStart = code.indexOf('function apiAdminGetMarketPulse(session)');
   const dataStart = code.indexOf('function getMarketPulseData_()');
   assert.ok(memberStart >= 0 && adminStart > memberStart && dataStart > adminStart);
-  assert.match(code.slice(memberStart, adminStart), /requireMember_\(session\)/);
+  assert.match(code.slice(memberStart, adminStart), /requireVipPortal_\(session,'Market Pulse'\)/);
   assert.match(code.slice(adminStart, dataStart), /requireAdmin_\(session\)/);
   assert.match(code.slice(dataStart, code.indexOf('function buildMpsDashboard_()', dataStart)), /folder\.getSharingAccess\(\).*DriveApp\.Access\.PRIVATE/);
   assert.match(code.slice(dataStart, code.indexOf('function buildMpsDashboard_()', dataStart)), /file\.getSharingAccess\(\).*DriveApp\.Access\.PRIVATE/);
