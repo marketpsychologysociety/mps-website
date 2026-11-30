@@ -670,3 +670,35 @@ test('direct Market Pulse API calls reject missing or invalid member/Admin sessi
   assert.equal(folderLookups,0,'unauthenticated direct API calls must not reach Drive');
   assert.equal(rateCalls,0,'authorization must run before the per-principal throttle');
 });
+
+
+test('Trading Journal sheet is provisioned and all direct APIs require verified Telegram VIP membership',()=>{
+  const provisionStart=code.indexOf('function apiAdminInitializeContent(session) {');
+  const provisionEnd=code.indexOf(String.fromCharCode(10)+'function ',provisionStart+1);
+  assert.ok(provisionStart>=0&&provisionEnd>provisionStart,'content provisioning function boundaries must exist');
+  assert.ok(code.slice(provisionStart,provisionEnd).includes('MPS_TRADING_JOURNAL'),'Trading Journal must be included in explicit content-sheet provisioning');
+  assert.match(code,/const MPS_TRADING_JOURNAL\s*=\s*Object\.freeze\(/,'Trading Journal schema must be defined');
+  const names=['apiGetTradingJournal','apiSaveTradingJournal','apiDeleteTradingJournal'];
+  const bodies=names.map(name=>{
+    const start=code.indexOf('function '+name+'(');
+    const end=code.indexOf(String.fromCharCode(10)+'function ',start+1);
+    assert.ok(start>=0&&end>start,name+' boundaries must exist');
+    const body=code.slice(start,end);
+    assert.ok(body.includes("requireVipPortal_(session,'Trading Journal')"),name+' must require verified VIP portal access');
+    return body;
+  }).join(String.fromCharCode(10));
+  assert.ok(bodies.includes('String(r[1]||\'\')===member.memberId'),'journal listing must remain scoped to the authenticated member');
+  assert.ok(bodies.includes('String(rows[rowIndex][1])!==member.memberId'),'journal updates must reject another member\'s rows');
+  assert.ok(bodies.includes('String(rows[i][1])!==member.memberId'),'journal deletion must reject another member\'s rows');
+  let sheetCalls=0,rateCalls=0;
+  const context={
+    requireVipPortal_:()=>{throw new Error('VIP_TELEGRAM_MEMBERSHIP_REQUIRED');},
+    getMpsTradingJournalSheet_:()=>{sheetCalls++;throw new Error('sheet must not be reached');},
+    consumeRateLimit_:()=>{rateCalls++;},
+    sha256_:()=> 'a'.repeat(64)
+  };
+  runInNewContext(bodies,context,{timeout:1000});
+  for(const name of names)assert.throws(()=>context[name]('member-session',{}),/VIP_TELEGRAM_MEMBERSHIP_REQUIRED/,name+' must fail closed for non-VIP member sessions');
+  assert.equal(sheetCalls,0,'unauthorized requests must not access the journal sheet');
+  assert.equal(rateCalls,0,'VIP authorization must run before rate-limit accounting');
+});
