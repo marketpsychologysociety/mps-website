@@ -266,14 +266,21 @@ test('Market Pulse member and admin endpoints enforce backend authorization and 
   assert.match(admin,/consumeRateLimit_\(/);
 });
 
-test('Learning PDF upload requires a private parent folder and verifies file privacy',()=>{
-  const start=code.indexOf('function apiAdminUploadLearningFile(session,payload) {');
-  const end=code.indexOf('\nfunction ',start+1);
-  assert.ok(start>=0&&end>start,'Learning upload function boundaries must exist');
-  const body=code.slice(start,end);
-  assert.ok(body.includes('folder.getSharingAccess()'));
-  assert.ok(body.includes('file.setSharing(DriveApp.Access.PRIVATE,DriveApp.Permission.NONE)'));
-  assert.ok(body.includes('file.getSharingAccess()'));
+test('Learning PDF upload verifies the folder and every ancestor are private before creation',()=>{
+  const uploadStart=code.indexOf('function apiAdminUploadLearningFile(session,payload) {');
+  const uploadEnd=code.indexOf('\\nfunction ',uploadStart+1);
+  assert.ok(uploadStart>=0&&uploadEnd>uploadStart,'Learning upload function boundaries must exist');
+  const upload=code.slice(uploadStart,uploadEnd);
+  assert.ok(upload.includes("assertMpsDriveFileTreePrivate_(folder,'Folder Learning')"),'upload must verify the configured Learning folder tree before file creation');
+  assert.ok(upload.includes('file.setSharing(DriveApp.Access.PRIVATE,DriveApp.Permission.NONE)'));
+  assert.ok(upload.includes('file.getSharingAccess()'));
+  const helperStart=code.indexOf('function assertMpsDriveFileTreePrivate_(file,label) {');
+  const helperEnd=code.indexOf('\\nfunction ',helperStart+1);
+  assert.ok(helperStart>=0&&helperEnd>helperStart,'private ancestry helper boundaries must exist');
+  const helper=code.slice(helperStart,helperEnd);
+  assert.ok(helper.includes('file.getSharingAccess()'));
+  assert.ok(helper.includes('folder.getSharingAccess()'),'every parent folder must be verified PRIVATE');
+  assert.ok(helper.includes('folder.getParents()'),'all ancestor folders must be traversed');
 });
 
 test('deposit proof upload requires a private folder and verifies the uploaded file privacy',()=>{
