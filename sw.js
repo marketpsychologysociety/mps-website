@@ -81,7 +81,7 @@ self.addEventListener('fetch',event=>{
           const response=await fetch(request);
           const cacheControl=(response.headers.get('Cache-Control')||'').toLowerCase();
           if(response.ok&&response.type==='basic'&&
-             !/private|no-store|no-cache/.test(cacheControl)){
+             !/private|no-store/.test(cacheControl)){
             await cache.put(request,response.clone());
           }
           return response;
@@ -98,7 +98,7 @@ self.addEventListener('fetch',event=>{
       const response=await fetch(request);
       const cacheControl=(response.headers.get('Cache-Control')||'').toLowerCase();
       if(response.ok&&response.type==='basic'&&
-         !/private|no-store|no-cache/.test(cacheControl)){
+         !/private|no-store/.test(cacheControl)){
         await cache.put(request,response.clone());
       }
       return response;
