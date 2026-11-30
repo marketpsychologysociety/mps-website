@@ -13,7 +13,7 @@
  */
 
 const MPS = Object.freeze({
-  version: '4.8.1',
+  version: '4.8.1-diag7',
   sheetName: 'Database Member',
   summarySheetName: 'Ringkasan',
   headers: [
@@ -110,6 +110,11 @@ function doGet(e) {
     return ContentService.createTextOutput('window.MPS_PUBLIC_CENTER_DATA='+JSON.stringify(payload)+';')
       .setMimeType(ContentService.MimeType.TEXT);
   }
+  // News & Review publik (keputusan produk): JSON murni, tanpa login dan tanpa VIP gate.
+  if (p.publicNews === '1') {
+    try { return json_(apiGetPublicNews()); }
+    catch (err) { return json_({ ok: false, error: 'Berita publik belum tersedia saat ini.' }); }
+  }
   if (p.health === '1' || p.format === 'json') {
     return json_({ service: 'MPS Member Backend', status: 'ready', version: MPS.version });
   }
@@ -138,22 +143,18 @@ function doGet(e) {
 
 /** Backward-compatible POST endpoint; frontend utama memakai apiSubmit(). */
 function doPost(e) {
-  // Google Apps Script TEST telah diverifikasi menerima webhook melalui query
-  // ?mpsw=<64-hex>. Jalur /exec/<secret> dapat ditolak Google dengan HTTP 401.
-  // Apps Script tidak mengekspos header Telegram, sehingga query ini menjadi
-  // credential transport untuk endpoint webhook.
-  const params = (e && e.parameter) || {};
-  const webhookQuery = String(params.mpsw || '').trim();
-  const webhookPath = String(e && e.pathInfo || '').replace(new RegExp('^/+|/+$','g'), '');
-  const suppliedWebhookSecret = webhookQuery || webhookPath;
-  if (webhookQuery || webhookPath) {
+  // Apps Script tidak mengekspos header Telegram. Google juga menolak (401) permintaan anonim
+  // ke URL /exec/<path>, sehingga secret dikirim lewat parameter query 'mpsw' pada URL webhook.
+  const webhookPath = String(e && e.parameter && e.parameter.mpsw || '').trim();
+  if (webhookPath) {
     const expected = PropertiesService.getScriptProperties().getProperty('MPS_TELEGRAM_WEBHOOK_SECRET') || '';
-    if (!/^[A-Fa-f0-9]{64}$/.test(expected) || !constantTimeEquals_(suppliedWebhookSecret, expected)) {
+    if (!expected || !constantTimeEquals_(webhookPath, expected)) {
       return HtmlService.createHtmlOutput('Forbidden');
     }
     try {
       const update = JSON.parse((e && e.postData && e.postData.contents) || '{}');
       processTelegramUpdate_(update);
+      // HtmlService dipakai khusus webhook agar tidak memakai redirect ContentService.
       return HtmlService.createHtmlOutput('OK');
     } catch (err) {
       console.error('Telegram webhook: ' + safeErrorMessage_(err));
@@ -180,7 +181,7 @@ function apiCreateTelegramLink(session, applicationRef) {
   requireAdmin_(session);
   const key=clean_(applicationRef,48).toUpperCase();
   if(!key)throw new Error('Application Ref, Payment Ref, atau ID Member wajib diisi.');
-  consumeRateLimit_('mps_tg_link_create_'+sha256_(key).slice(0,20),3,900,'Tautan Telegram terlalu sering dibuat. Coba lagi 15 menit.');
+  consumeRateLimit_('mps_tg_link_create_'+sha256_(key).slice(0,20),10,900,'Tautan Telegram terlalu sering dibuat. Coba lagi 15 menit.');
   const lock=LockService.getScriptLock();lock.waitLock(15000);
   try{
     let appRef='',memberId='';
@@ -319,7 +320,7 @@ function createMemberTelegramLink_(memberId,applicationRef,onPrepared) {
   if(!/^[A-Za-z0-9_]{5,32}$/.test(botUsername))throw new Error('Konfigurasi username bot Telegram tidak valid.');
   const sh=getMpsMemberLinksSheet_();
   const token=Utilities.getUuid().replace(/-/g,'')+Utilities.getUuid().replace(/-/g,'').slice(0,12);
-  const now=new Date(),expires=new Date(now.getTime()+15*60*1000),hash=sha256_(token),linkRow=sh.getLastRow()+1;
+  const now=new Date(),expires=new Date(now.getTime()+24*60*60*1000),hash=sha256_(token),linkRow=sh.getLastRow()+1;
   const prepared={token:token,row:linkRow};
   // Publish the exact intended row to the caller before appendRow, so a
   // write-that-succeeded-but-response-was-lost can still be compensated.
@@ -1261,7 +1262,7 @@ function apiAdminRetryVipInvite(session, memberId) {
   if(result.ok&&result.queued){try{runMpsVipFollowupQueue_(5);}catch(queueErr){console.error('VIP invite retry queue drain deferred: '+safeErrorMessage_(queueErr));}}
   const auditStatus=result.queued?'QUEUED':result.ok?'SUCCESS':'DELIVERY_FAILED';
   const auditWritten=recordMpsAudit_(adminRole_(session),adminActorRef_(session),'VIP_INVITE_RETRY',memberKey,auditStatus,result.queued?'Undangan VIP masuk antrean durable; konfirmasi pengiriman Telegram masih menunggu.':'Pengiriman undangan VIP dicoba ulang.');
-  return { ok: !!result.ok, queued:!!result.queued, message: result.ok ? (result.queued?'Undangan VIP tersimpan dalam antrean pengiriman. Status pengiriman akan diperbarui setelah bot mengonfirmasi.':'Member sudah bergabung di grup VIP.') : (result.error || 'Undangan VIP gagal dikirim.'), auditWarning:auditWritten?'':'Penulisan atau pemeliharaan audit log tidak dapat dikonfirmasi; Super Admin perlu memeriksa MPS Audit Logs.' };
+  return { ok: !!result.ok, queued:!!result.queued, message: result.ok ? (result.queued?'Undangan VIP tersimpan dalam antrean pengiriman. Status pengiriman akan diperbarui setelah bot mengonfirmasi.':(result.alreadyJoined?'Member sudah ada di grup VIP; status VIP disinkronkan dan Calculator terbuka.':'Undangan VIP terkirim ke Telegram member.')) : (result.error || 'Undangan VIP gagal dikirim.'), auditWarning:auditWritten?'':'Penulisan atau pemeliharaan audit log tidak dapat dikonfirmasi; Super Admin perlu memeriksa MPS Audit Logs.' };
 }
 
 function apiAdminIssuePin(session, memberId) {
@@ -1559,7 +1560,12 @@ function requireVipMember_(session) {
   const telegramUserId = String(record[28] || '').trim();
   const vipStatus = String(record[29] || '').trim();
   if (vipStatus !== 'Aktif' || !(joinedAt instanceof Date) || !telegramUserId || !/^\d{3,20}$/.test(telegramUserId)) {
-    throw new Error('Calculator ini khusus member MPS VIP yang sudah bergabung dan terverifikasi.');
+    const dbg = String(PropertiesService.getScriptProperties().getProperty('MPS_DEBUG_LINK_REASON') || '') !== '0';
+    let why = '';
+    if (vipStatus !== 'Aktif') why = ' [Alasan uji: VIP Status di Database Member = "' + vipStatus + '", harus "Aktif" (kolom AD)]';
+    else if (!(joinedAt instanceof Date)) why = ' [Alasan uji: waktu bergabung VIP belum tercatat sebagai tanggal (kolom AB)]';
+    else why = ' [Alasan uji: Telegram User ID VIP belum tercatat/valid (kolom AC)]';
+    throw new Error('Calculator ini khusus member MPS VIP yang sudah bergabung dan terverifikasi.' + (dbg ? why : ''));
   }
 
   const props = PropertiesService.getScriptProperties();
@@ -1598,6 +1604,29 @@ function requireVipMember_(session) {
   }
 
   return { memberId: member.memberId, row: member.row, telegramUserId: telegramUserId };
+}
+
+/**
+ * TAMBAHAN v4.9: gerbang VIP untuk menu portal selain Calculator (Learning Room, Pulse, Dashboard,
+ * Heatmap, Signals). Memakai requireVipMember_ apa adanya (tidak diubah). Hasil lolos disimpan 60 detik
+ * di cache per sesi agar Telegram tidak dipanggil di setiap permintaan. Kegagalan tidak pernah di-cache.
+ */
+function requireVipPortal_(session, label) {
+  const name = String(label || 'Menu ini');
+  const basic = requireMember_(session);
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'mps_vipportal_' + sha256_(String(session || '')).slice(0, 40);
+  if (String(cache.get(cacheKey) || '') === basic.memberId) return basic;
+  consumeRateLimit_('mps_vipportal_gate_' + sha256_(basic.memberId).slice(0, 24), 30, 60,
+    'Pemeriksaan akses VIP terlalu sering. Tunggu satu menit lalu coba kembali.');
+  let vip;
+  try {
+    vip = requireVipMember_(session);
+  } catch (err) {
+    throw new Error(safeErrorMessage_(err).replace(/Calculator/g, name));
+  }
+  try { cache.put(cacheKey, vip.memberId, 60); } catch (e) {}
+  return { memberId: vip.memberId, row: vip.row };
 }
 
 /** Pure checks are separated so the VIP gate can be regression-tested without Apps Script services. */
@@ -1643,7 +1672,7 @@ function apiMemberLogout(session) {
 }
 
 function apiGetLearningList(session) {
-  const member=requireMember_(session);
+  const member=requireVipPortal_(session,'Learning Room');
   consumeRateLimit_('mps_learning_list_'+sha256_(member.memberId).slice(0,24),30,60,
     'Permintaan daftar materi terlalu sering. Tunggu satu menit lalu coba kembali.');
   return listLearningFiles_(member.memberId,false);
@@ -1810,7 +1839,7 @@ function adminUploadMarketPulseCore_(session,payload) {
 
 
 function apiMemberSetLearningProgress(session,fileId,completed) {
-  const member=requireMember_(session);
+  const member=requireVipPortal_(session,'Learning Room');
   consumeRateLimit_('mps_learning_progress_'+sha256_(member.memberId).slice(0,24),20,60,
     'Pembaruan progres terlalu sering. Tunggu satu menit lalu coba kembali.');
   const id=String(fileId||'').trim();if(!/^[A-Za-z0-9_-]{15,}$/.test(id))throw new Error('File materi tidak valid.');
@@ -1824,7 +1853,7 @@ function apiMemberSetLearningProgress(session,fileId,completed) {
 }
 
 function apiGetLearningFile(session, fileId) {
-  const member=requireMember_(session);
+  const member=requireVipPortal_(session,'Learning Room');
   consumeRateLimit_('mps_learning_file_'+sha256_(member.memberId).slice(0,24),8,60,
     'Unduhan materi terlalu sering. Tunggu satu menit lalu coba kembali.');
   const id = String(fileId || '').trim();
@@ -1903,7 +1932,7 @@ function getLearningFolderId_() {
  * setelah sesi member lolos requireMember_().
  */
 function apiGetMarketPulse(session) {
-  const member=requireMember_(session);
+  const member=requireVipPortal_(session,'Market Pulse');
   // Dataset historis berukuran hingga 1 MB; batasi pembacaan Drive per member.
   consumeRateLimit_('mps_market_pulse_'+sha256_(member.memberId).slice(0,24),20,60,
     'Refresh Market Pulse terlalu sering. Tunggu satu menit lalu coba kembali.');
@@ -1928,7 +1957,8 @@ function validateMarketPulseSource_(source) {
   const expectedKeys='asOf,dataEnd,dataStart,instrument,periods,source,timeframe,timezone';
   if(!data||Object.keys(data).sort().join(',')!==expectedKeys)throw new Error('Properti dataset MPS MARKET PULSE tidak sesuai skema.');
   if(data.instrument!=='XAUUSD'||data.timeframe!=='M5'||data.timezone!=='Asia/Jakarta')throw new Error('Dataset wajib XAUUSD M5 dengan zona waktu WIB (UTC+7).');
-  if(!data.source||Object.keys(data.source).sort().join(',')!=='description,provider,symbol'||data.source.provider!=='Binance Spot'||data.source.symbol!=='PAXGUSDT'||data.source.description!=='Gold-market proxy; not a broker forex XAUUSD feed.')throw new Error('Provenance wajib Binance Spot PAXGUSDT sebagai gold-market proxy, bukan feed XAUUSD broker forex.');
+  const allowedSources=[{provider:'Binance Spot',symbol:'PAXGUSDT',description:'Gold-market proxy; not a broker forex XAUUSD feed.'},{provider:'MPS Admin Dataset',symbol:'XAUUSD',description:'Chrono Heatmap Pro XAUUSD M5 dataset supplied by MPS admin; provenance not independently verified.'}];
+  if(!data.source||Object.keys(data.source).sort().join(',')!=='description,provider,symbol'||!allowedSources.some(function(s){return s.provider===data.source.provider&&s.symbol===data.source.symbol&&s.description===data.source.description;}))throw new Error('Provenance dataset tidak termasuk daftar yang diizinkan MPS (Binance Spot PAXGUSDT atau MPS Admin Dataset).');
   function validWibTimestamp(value,candleBoundary){
     const m=typeof value==='string'?value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})\+07:00$/):null;
     if(!m)return false;
@@ -1982,7 +2012,7 @@ function buildMpsDashboard_() {
   out.monthly=Object.keys(monthly).sort().map(k=>({month:k,count:monthly[k]}));return out;
 }
 function apiGetDashboard(session) {
-  const member=requireMember_(session);
+  const member=requireVipPortal_(session,'Dashboard');
   consumeRateLimit_('mps_dashboard_'+sha256_(member.memberId).slice(0,24),20,60,
     'Permintaan dashboard terlalu sering. Tunggu satu menit lalu coba kembali.');
   // Member hanya menerima statistik komunitas yang sudah terverifikasi.
@@ -1997,7 +2027,7 @@ function apiAdminGetDashboard(session) {
   return buildMpsDashboard_();
 }
 function apiGetHeatmap(session) {
-  const member=requireMember_(session);
+  const member=requireVipPortal_(session,'Heatmap');
   consumeRateLimit_('mps_heatmap_'+sha256_(member.memberId).slice(0,24),20,60,
     'Permintaan heatmap terlalu sering. Tunggu satu menit lalu coba kembali.');
   const d=buildMpsDashboard_();return {ok:true,countries:d.countries,totalSuccessful:d.totalSuccessful};
@@ -2034,10 +2064,8 @@ function setupTelegram_() {
   if (!info.ok) throw new Error('Tidak dapat memeriksa konfigurasi webhook Telegram.');
   const webAppUrl = ScriptApp.getService().getUrl();
   if (!webAppUrl) throw new Error('Deploy Web App MPS terlebih dahulu sebelum mengaktifkan webhook Telegram.');
-  // Apps Script TEST menolak pola /exec/<path> dengan HTTP 401.
-  // Gunakan endpoint query yang sudah diuji: /exec?mpsw=<64-hex>.
-  // URL webhook mengandung credential; jangan menyalin atau mencatat URL lengkap ke log publik.
-  const webhookUrl = String(webAppUrl).replace(new RegExp('/+$'), '') + '?mpsw=' + encodeURIComponent(webhookSecret);
+  // Apps Script doPost tidak mengekspos header request Telegram; secret dikirim lewat query 'mpsw'.
+  const webhookUrl = webAppUrl.replace(/\/+$/, '') + '?mpsw=' + encodeURIComponent(webhookSecret);
   const setResp = UrlFetchApp.fetch(base + 'setWebhook', {
     method: 'post',
     payload: {
@@ -2535,9 +2563,9 @@ function verifyTelegramApplication_(linkRow,link,msg,update) {
     if(/^[0-9]{1,20}$/.test(chatId))enqueueMpsTelegramMessage_(update,chatId,'link-private-chat-required','SEND_DM','Verifikasi harus dilakukan melalui chat pribadi bot MPS.');
     return false;
   }
-  consumeRateLimit_('mps_tg_verify_'+sha256_(userId).slice(0,20),5,900,'Terlalu banyak percobaan verifikasi Telegram. Coba lagi 15 menit.');
+  consumeRateLimit_('mps_tg_verify_'+sha256_(userId).slice(0,20),10,900,'Terlalu banyak percobaan verifikasi Telegram. Coba lagi 15 menit.');
   const lock=LockService.getScriptLock();lock.waitLock(10000);
-  let appSheet=null,appRow=0,appSnapshot=null,depSheet=null,depRow=0,depSnapshot=null,access=null,accessRow=0,accessSnapshot=null,accessCreated=false,linkSheet=null,actualLinkRow=0,linkSnapshot=null,committed=false,failureMessage='';
+  let appSheet=null,appRow=0,appSnapshot=null,depSheet=null,depRow=0,depSnapshot=null,access=null,accessRow=0,accessSnapshot=null,accessCreated=false,linkSheet=null,actualLinkRow=0,linkSnapshot=null,committed=false,failureMessage='',failureReason='';
   try{
     linkSheet=getMpsMemberLinksSheet_();actualLinkRow=findMpsMemberLinkRow_(linkSheet,String(link[0]||''));if(!actualLinkRow)throw new Error('Token verifikasi tidak ditemukan.');
     const fresh=linkSheet.getRange(actualLinkRow,1,1,MPS_MEMBER_LINKS.headers.length).getValues()[0];linkSnapshot=fresh.slice();
@@ -2595,10 +2623,12 @@ function verifyTelegramApplication_(linkRow,link,msg,update) {
     if(appSheet&&appRow&&appSnapshot)try{appSheet.getRange(appRow,1,1,appSnapshot.length).setValues([appSnapshot]);}catch(e){rollbackErrors.push('aplikasi: '+safeErrorMessage_(e));}
     if(linkSheet&&actualLinkRow&&linkSnapshot)try{linkSheet.getRange(actualLinkRow,1,1,linkSnapshot.length).setValues([linkSnapshot]);}catch(e){rollbackErrors.push('tautan Telegram: '+safeErrorMessage_(e));}
     if(rollbackErrors.length)throw new Error('Verifikasi Telegram gagal: '+safeErrorMessage_(err)+'. Rollback tidak lengkap ('+rollbackErrors.join('; ')+'). Hentikan pemrosesan ulang dan lakukan rekonsiliasi manual.');
+    failureReason=safeErrorMessage_(err);
     failureMessage='Tautan verifikasi belum dapat diproses. Periksa status pendaftaran atau hubungi admin MPS.';
   }finally{lock.releaseLock();}
   if(failureMessage){
-    if(/^[0-9]{1,20}$/.test(chatId))enqueueMpsTelegramMessage_(update,chatId,'link-verification-result','SEND_DM',failureMessage);
+    try{recordMpsAudit_('TELEGRAM',appRef,'TELEGRAM_LINK_REJECTED',appRef,'FAILED',failureReason||'Alasan tidak tercatat.');}catch(auditErr){console.error('Audit penolakan tautan Telegram gagal.');}
+    if(/^[0-9]{1,20}$/.test(chatId))enqueueMpsTelegramMessage_(update,chatId,'link-verification-result','SEND_DM',failureMessage+(failureReason&&PropertiesService.getScriptProperties().getProperty('MPS_DEBUG_LINK_REASON')!=='0'?' [Alasan uji: '+failureReason+']':''));
     return false;
   }
   if(committed){recordMpsAudit_('TELEGRAM',appRef,'TELEGRAM_LINKED',appRef,'SUCCESS','Akun Telegram diverifikasi untuk Application Ref; Member ID belum diterbitkan.');try{runMpsVipFollowupQueue_(5);}catch(queueErr){console.error('Telegram link confirmation queue drain deferred: '+safeErrorMessage_(queueErr));}}
@@ -2716,6 +2746,34 @@ function telegramSendToChat_(chatId, message) {
   const r=UrlFetchApp.fetch('https://api.telegram.org/bot'+token+'/sendMessage',{method:'post',payload:{chat_id:chatId,text:String(message||'').slice(0,3900)},muteHttpExceptions:true});
   const j=parseTelegramResponse_(r); return {ok:!!(r.getResponseCode()>=200&&r.getResponseCode()<300&&j.ok),error:j.description||''};
 }
+/**
+ * Rekonsiliasi status VIP dari bukti Telegram langsung (getChatMember).
+ * Dipakai bila akun sudah ada di grup (mis. pemilik/admin grup, atau sudah bergabung sebelum webhook aktif)
+ * sehingga tidak pernah ada update chat_member. Hanya menulis bila identitas Telegram sudah terikat ke member.
+ */
+function reconcileVipMembershipFromTelegram_(memberId, telegramUserId) {
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  let changed = false;
+  try {
+    const sh = getTelegramAccessSheet_(), row = findTelegramAccessByMemberId_(sh, memberId);
+    if (!row) return false;
+    const v = sh.getRange(row, 1, 1, 11).getValues()[0];
+    if (!v[1] || String(v[1]) !== String(telegramUserId) || String(v[1]) !== String(v[2])) return false;
+    const db = getMemberSheet_(), mrow = findMemberById_(db, memberId);
+    if (!mrow) return false;
+    const m = db.getRange(mrow, 1, 1, MPS.headers.length).getValues()[0];
+    if (String(m[MPS_COL.registrationStatus - 1]) !== 'Berhasil') return false;
+    const now = new Date();
+    if (String(v[6]) !== 'Aktif') { sh.getRange(row, 7).setValue('Aktif'); sh.getRange(row, 10).setValue(now); changed = true; }
+    if (String(m[29]) !== 'Aktif' || !(m[27] instanceof Date) || String(m[28]) !== String(telegramUserId)) {
+      db.getRange(mrow, 28, 1, 3).setValues([[(m[27] instanceof Date) ? m[27] : now, String(telegramUserId), 'Aktif']]); changed = true;
+    }
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  if (changed) { try { recordMpsAudit_('SYSTEM', 'TELEGRAM', 'VIP_MEMBERSHIP_RECONCILED', memberId, 'SUCCESS', 'Keanggotaan grup VIP diverifikasi langsung lewat Telegram getChatMember.'); } catch (e) {} }
+  return changed;
+}
+
 function sendVipInvite_(memberId) {
   const props=PropertiesService.getScriptProperties(),token=props.getProperty('MPS_TELEGRAM_BOT_TOKEN'),group=props.getProperty('MPS_TELEGRAM_VIP_CHAT_ID');
   if(props.getProperty('MPS_PIN_DELIVERED_'+memberId)!=='1')return {ok:false,error:'PIN belum berhasil dikirim secara privat. Undangan VIP ditahan.'};
@@ -2741,6 +2799,7 @@ function sendVipInvite_(memberId) {
       if(status==='member'||status==='administrator'||status==='creator'||(status==='restricted'&&data.result.is_member===true)){
         // getChatMember is an observation, not a status-change event.
         // The authoritative chat_member update owns both spreadsheet status writes.
+        try{reconcileVipMembershipFromTelegram_(memberId,String(v[1]));}catch(reconErr){console.error('VIP reconcile: '+safeErrorMessage_(reconErr));}
         return {ok:true,alreadyJoined:true};
       }
       if(status==='kicked')return {ok:false,error:'Akun Telegram ini sedang diblokir dari grup VIP. Admin harus meninjau blokir secara manual.'};
@@ -3812,7 +3871,7 @@ function buildMpsMemberIntelligence_(member, includeVipContent) {
   const analysisRows=readMpsContentRows_(MPS_NEWS_ANALYSIS.sheet,MPS_NEWS_ANALYSIS.headers).filter(function(r){return r.Status==='Published';});
   const analysisByNews={};analysisRows.forEach(function(r){analysisByNews[String(r['News ID'])]=r;});
   const news = readMpsContentRows_(MPS_CONTENT.newsSheet,MPS_CONTENT.newsHeaders)
-    .filter(function(r){return r.Status==='Published'&&!!analysisByNews[String(r.ID)]&&isMpsNewsAccessible_(r.Access,includeVipContent);})
+    .filter(function(r){return r.Status==='Published'&&isMpsNewsAccessible_(r.Access,includeVipContent);})
     .sort(function(a,b){return dateMs_(b['Published At'])-dateMs_(a['Published At']);}).slice(0,50)
     .map(function(r){r.Analysis=analysisByNews[String(r.ID)];return r;});
   const calendar = readMpsContentRows_(MPS_CONTENT.calendarSheet,MPS_CONTENT.calendarHeaders)
@@ -4018,7 +4077,7 @@ function apiAdminCheckSystemConfiguration(session) {
   add('Admin MFA replay protection state',validMfaReplayState(adminMfaLastStep)&&validMfaReplayState(superMfaLastStep),
     'Status replay protection diperiksa tanpa menampilkan counter atau secret.');
 
-  add('Telegram webhook secret transport',true,'Secret 64-hex divalidasi dari parameter query mpsw; lindungi URL lengkap dan rotasi secret jika pernah terekspos.');
+  add('Telegram webhook secret transport',true,'Secret webhook divalidasi melalui pathInfo Apps Script, bukan query string. Tetap lindungi URL lengkap dan rotasi secret jika pernah terekspos.');
   add('Pemisahan kredensial Admin',!!(adminSecret&&superSecret&&adminSecret!==superSecret),'Token Admin dan Super Admin harus berbeda.');
   const botToken=String(props.getProperty('MPS_TELEGRAM_BOT_TOKEN')||'');
   add('Telegram bot token format',/^\d{5,15}:[A-Za-z0-9_-]{20,}$/.test(botToken),'Format token diperiksa tanpa menampilkan nilainya.');
@@ -4259,6 +4318,26 @@ function apiAdminSyncNews(session) {
   return result;
 }
 
+/** v4.9 (read-only): alasan menu News kosong. Tidak mengubah data atau aturan akses VIP. */
+function apiGetNewsDiagnostic(session) {
+  const member = requireMember_(session);
+  consumeRateLimit_('mps_news_diag_'+sha256_(member.memberId).slice(0,24),10,60,'Terlalu sering. Tunggu satu menit lalu coba lagi.');
+  const out = {ok:true,vip:false,vipReason:'',sheetReady:false,sheetError:'',newsTotal:0,publishedVip:0,publishedOther:0,lastSync:'',lastSyncStatus:''};
+  try { requireVipMember_(session); out.vip = true; } catch (vipErr) { out.vipReason = safeErrorMessage_(vipErr); }
+  try {
+    const sh = getMpsContentSheet_(MPS_CONTENT.newsSheet, MPS_CONTENT.newsHeaders);
+    out.sheetReady = !!sh;
+    if (sh) readMpsContentRows_(MPS_CONTENT.newsSheet, MPS_CONTENT.newsHeaders).forEach(function(r) {
+      out.newsTotal++;
+      if (r.Status === 'Published') { if (String(r.Access || '').trim().toUpperCase() === 'VIP') out.publishedVip++; else out.publishedOther++; }
+    });
+  } catch (sheetErr) { out.sheetError = safeErrorMessage_(sheetErr); }
+  const props = PropertiesService.getScriptProperties();
+  out.lastSync = props.getProperty('MPS_CONTENT_LAST_SYNC') || '';
+  out.lastSyncStatus = props.getProperty('MPS_CONTENT_LAST_SYNC_STATUS') || '';
+  return out;
+}
+
 function apiAdminSetupContentAutomation(session) {
   requireSuperAdmin_(session);const lock=LockService.getScriptLock();lock.waitLock(10000);
   try{const exists=ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='syncMpsNewsScheduled_');if(!exists)ScriptApp.newTrigger('syncMpsNewsScheduled_').timeBased().everyMinutes(15).create();return {ok:true,message:exists?'Sinkronisasi otomatis 15 menit sudah aktif.':'Sinkronisasi otomatis berita dijadwalkan setiap 15 menit.'};}
@@ -4304,7 +4383,7 @@ function syncMpsNewsCore_() {
         const published = parseFeedDate_(xmlChildText_(item,'pubDate') || xmlChildText_(item,'published') || xmlChildText_(item,'updated')) || new Date();
         const summary = cleanNewsText_(xmlChildText_(item,'description') || xmlChildText_(item,'summary') || '',420);
         const category = classifyMpsNews_(title,src.category);
-        sh.appendRow([id,published,sheetText_(src.name),sheetText_(category),sheetText_(title),sheetText_(summary),sheetText_(link),'Review','Official Source','VIP',false,new Date(),new Date()]);
+        sh.appendRow([id,published,sheetText_(src.name),sheetText_(category),sheetText_(title),sheetText_(summary),sheetText_(link),'Published','Official Source','VIP',false,new Date(),new Date()]);
         existing[id]=true; imported++;
       });
     } catch(err) { failed.push(src.name+': '+safeErrorMessage_(err)); }
@@ -5144,7 +5223,7 @@ function createMpsGasVipChatMemberHandler_(config) {
 
 
 /** Embedded VIP calculator source; kept in this file so the deployment needs only Code.gs and Index.html. */
-const MPS_VIP_CALCULATOR_HTML = "<!DOCTYPE html>\n<html lang=\"id\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"theme-color\" content=\"#05060f\">\n<meta name=\"description\" content=\"MPS Trading Calculator untuk perencanaan lot, risiko, risk-to-reward, biaya, margin, dan risiko akun.\">\n<title>MPS Trading Calculator · Market Psychology Society</title>\n<style>\n:root{--bg:#05060f;--bg2:#0b0d22;--cd:#0e1130;--ln:rgba(0,217,255,.22);--fg:#eef2ff;--mut:#8d96c7;--bl:#00d9ff;--pk:#ff2fb9;--on:#04050d;--gl:.55;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}\n@media(prefers-color-scheme:light){:root:not([data-theme=\"dark\"]){--bg:#f3f5ff;--bg2:#e8ecff;--cd:#fff;--ln:rgba(0,120,160,.28);--fg:#0b1030;--mut:#566096;--bl:#007fa3;--pk:#cf0b91;--on:#fff;--gl:.18}}\n:root[data-theme=\"dark\"]{--bg:#05060f;--bg2:#0b0d22;--cd:#0e1130;--ln:rgba(0,217,255,.22);--fg:#eef2ff;--mut:#8d96c7;--bl:#00d9ff;--pk:#ff2fb9;--on:#04050d;--gl:.55}\n*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}\nbody{margin:0;background:radial-gradient(90% 40% at 15% -5%,rgba(255,47,185,calc(var(--gl)*.5)),transparent 60%),radial-gradient(90% 40% at 90% 0,rgba(0,217,255,calc(var(--gl)*.45)),transparent 60%),var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;padding:18px 12px 40px;max-width:720px;margin:0 auto}\nheader{text-align:center;margin:6px 0 18px}.logo{font:900 56px/1 ui-monospace,\"SF Mono\",Menlo,Consolas,monospace;letter-spacing:.06em;color:var(--bl);text-shadow:0 0 14px var(--bl),0 0 38px rgba(0,217,255,calc(var(--gl)*.9)),4px 3px 0 rgba(255,47,185,.75)}\n.org{margin-top:6px;font:700 13px ui-monospace,Menlo,monospace;letter-spacing:.32em;color:var(--pk);text-shadow:0 0 12px rgba(255,47,185,calc(var(--gl)*1.2))}.tag{margin-top:4px;color:var(--mut);font-size:13px}\n.card{background:var(--cd);border:1px solid var(--ln);border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 0 22px rgba(0,217,255,calc(var(--gl)*.12))}\nh2{margin:0 0 8px;font:800 15px ui-monospace,Menlo,monospace;color:var(--bl);letter-spacing:.02em}\nlabel{display:block;color:var(--mut);font-size:12.5px;margin:10px 0 4px}\ninput,select{width:100%;min-width:0;background:var(--bg2);border:1px solid var(--ln);color:var(--fg);border-radius:10px;padding:11px 12px;font:600 16px ui-monospace,Menlo,monospace}\ninput:focus,select:focus,button:focus-visible{outline:none;border-color:var(--bl);box-shadow:0 0 0 2px rgba(0,217,255,.45),0 0 14px rgba(0,217,255,.5)}\ninput[type=checkbox]{width:20px;height:20px;padding:0;accent-color:var(--pk);flex:0 0 auto}\n.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}\n.dir{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px}.dir button{padding:12px;border-radius:12px;border:1px solid var(--ln);background:transparent;color:var(--mut);font:800 15px ui-monospace,monospace;cursor:pointer}\n.dir button.on.buy{color:var(--on);background:var(--bl);border-color:var(--bl);box-shadow:0 0 18px rgba(0,217,255,.45)}.dir button.on.sell{color:var(--on);background:var(--pk);border-color:var(--pk);box-shadow:0 0 18px rgba(255,47,185,.45)}\n.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}.kpi div{background:var(--cd);border:1px solid var(--ln);border-radius:14px;padding:12px 6px;text-align:center;min-width:0}.kpi small{display:block;color:var(--mut);font-size:12px}.kpi b{font:800 19px ui-monospace,monospace;color:var(--bl);overflow-wrap:anywhere}.kpi div:nth-child(2) b{color:var(--pk)}\n.tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:none;padding:10px 16px;border-radius:99px;border:1px solid var(--ln);background:transparent;color:var(--mut);font:700 14px system-ui,sans-serif;cursor:pointer}.tabs button.on{color:var(--pk);border-color:var(--pk);box-shadow:0 0 14px rgba(255,47,185,.35)}\n.r{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--ln);font-size:14px}.r:last-child{border:0}.r span:first-child{color:var(--mut)}.r span:last-child{font:700 14px ui-monospace,Menlo,monospace;text-align:right;overflow-wrap:anywhere}\n.bl{color:var(--bl)}.pk{color:var(--pk)}.mut{color:var(--mut)}.note{color:var(--mut);font-size:12.5px;line-height:1.6;margin-top:8px}.note b{color:var(--fg)}\n.msg{border:1px solid var(--pk);border-radius:12px;padding:10px 12px;color:var(--pk);font-size:14px;margin:8px 0}.warn{border:1px solid rgba(255,180,60,.7);border-radius:12px;padding:10px 12px;color:#d99a35;font-size:13px;margin:8px 0}\n.btn{padding:11px 14px;border-radius:12px;border:1px solid var(--bl);background:transparent;color:var(--bl);font:800 14px ui-monospace,monospace;cursor:pointer}.btn.f{background:var(--bl);color:var(--on);box-shadow:0 0 18px rgba(0,217,255,.4)}.btn.p{border-color:var(--pk);color:var(--pk)}\n.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}table{width:100%;border-collapse:collapse;font:600 13px ui-monospace,Menlo,monospace;margin-top:6px;table-layout:auto}td,th{padding:7px 4px;border-bottom:1px solid var(--ln);text-align:right}th{color:var(--mut);font-weight:600}td:first-child,th:first-child{text-align:left}\n.chk{display:flex;gap:10px;align-items:flex-start;padding:5px 0;font-size:14px}.chk i{font-style:normal;font-weight:800;width:18px;flex:0 0 18px}.ok{color:var(--bl)}.no{color:var(--pk)}\ndetails summary{cursor:pointer;font:700 13.5px ui-monospace,monospace;color:var(--bl)}.tip{cursor:pointer;color:var(--mut);font-size:13.5px;text-align:center;padding:14px 8px;border:1px dashed var(--ln);border-radius:14px}\n.checkline{display:flex;gap:10px;align-items:center;color:var(--fg);font-size:13px;margin:10px 0}.checkline label{margin:0;color:var(--fg);font-size:13px}\n@media(max-width:420px){body{padding-left:10px;padding-right:10px}.g3{gap:7px}.g3 input{padding:10px 8px;font-size:14px}.kpi{gap:6px}.kpi b{font-size:16px}.card{padding:12px}.org{letter-spacing:.2em}}\n</style>\n</head>\n<body>\n<header><div class=\"logo\">MPS</div><div class=\"org\">Market Psychology Society</div><div class=\"tag\">Trading Calculator · lot, risk to reward, biaya, margin, risiko akun</div></header>\n\n<section class=\"card\">\n<h2>Trade yang direncanakan</h2>\n<label for=\"inst\">Instrumen</label>\n<select id=\"inst\" data-k=\"inst\"><option value=\"XAUUSD\">XAUUSD</option><option value=\"EURUSD\">EURUSD</option><option value=\"GBPUSD\">GBPUSD</option><option value=\"USDJPY\">USDJPY</option><option value=\"CUSTOM\">Kustom</option></select>\n<label>Arah</label><div class=\"dir\"><button type=\"button\" class=\"buy\" data-d=\"BUY\" aria-pressed=\"true\">BUY</button><button type=\"button\" class=\"sell\" data-d=\"SELL\" aria-pressed=\"false\">SELL</button></div>\n<div class=\"g2\"><div><label for=\"bal\">Saldo akun (USD)</label><input id=\"bal\" data-k=\"bal\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"riskp\">Risiko per trade (%)</label><input id=\"riskp\" data-k=\"riskp\" inputmode=\"decimal\" autocomplete=\"off\"></div></div>\n<div class=\"g3\"><div><label for=\"entry\">Entry</label><input id=\"entry\" data-k=\"entry\" inputmode=\"decimal\" placeholder=\"harga\" autocomplete=\"off\"></div><div><label for=\"sl\">Stop loss</label><input id=\"sl\" data-k=\"sl\" inputmode=\"decimal\" placeholder=\"harga\" autocomplete=\"off\"></div><div><label for=\"tp\">Take profit</label><input id=\"tp\" data-k=\"tp\" inputmode=\"decimal\" placeholder=\"harga\" autocomplete=\"off\"></div></div>\n<details style=\"margin-top:12px\"><summary>Pengaturan lanjutan</summary>\n<div class=\"g2\"><div><label for=\"riskd\">Atau risiko tetap (USD)</label><input id=\"riskd\" data-k=\"riskd\" inputmode=\"decimal\" placeholder=\"kosong = pakai %\" autocomplete=\"off\"></div><div><label for=\"lotm\">Lot manual</label><input id=\"lotm\" data-k=\"lotm\" inputmode=\"decimal\" placeholder=\"kosong = otomatis\" autocomplete=\"off\"></div></div>\n<div class=\"g3\"><div><label for=\"tp2\">TP kedua</label><input id=\"tp2\" data-k=\"tp2\" inputmode=\"decimal\" placeholder=\"opsional\" autocomplete=\"off\"></div><div><label for=\"sh\">Porsi TP1 (%)</label><input id=\"sh\" data-k=\"sh\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"wr\">Win rate (%)</label><input id=\"wr\" data-k=\"wr\" inputmode=\"decimal\" autocomplete=\"off\"></div></div>\n<div class=\"g3\"><div><label for=\"spr\">Spread (pip)</label><input id=\"spr\" data-k=\"spr\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"com\">Komisi round-turn ($/lot)</label><input id=\"com\" data-k=\"com\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"swp\">Swap ($/lot/malam)</label><input id=\"swp\" data-k=\"swp\" inputmode=\"decimal\" autocomplete=\"off\"></div></div>\n<div class=\"g3\"><div><label for=\"ngt\">Lama tahan (malam)</label><input id=\"ngt\" data-k=\"ngt\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"lev\">Leverage 1:</label><input id=\"lev\" data-k=\"lev\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"so\">Stop-out (%)</label><input id=\"so\" data-k=\"so\" inputmode=\"decimal\" autocomplete=\"off\"></div></div>\n<div class=\"g3\"><div><label for=\"cs\">Ukuran kontrak</label><input id=\"cs\" data-k=\"cs\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"pip\">Ukuran 1 pip</label><input id=\"pip\" data-k=\"pip\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"cap\">Margin maks (% saldo)</label><input id=\"cap\" data-k=\"cap\" inputmode=\"decimal\" autocomplete=\"off\"></div></div>\n<div class=\"g2\"><div><label for=\"minLot\">Lot minimum broker</label><input id=\"minLot\" data-k=\"minLot\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"lotStep\">Langkah lot broker</label><input id=\"lotStep\" data-k=\"lotStep\" inputmode=\"decimal\" autocomplete=\"off\"></div></div>\n<div class=\"checkline\"><input type=\"checkbox\" id=\"incl\" data-k=\"incl\"><label for=\"incl\">Masukkan spread dan komisi ke anggaran sizing lot</label></div>\n<div class=\"checkline\"><input type=\"checkbox\" id=\"q\" data-k=\"q\"><label for=\"q\">Mata uang kuotasi = USD (nonaktifkan untuk USDJPY)</label></div>\n<div class=\"checkline\"><input type=\"checkbox\" id=\"b\" data-k=\"b\"><label for=\"b\">Mata uang dasar = USD (untuk hitung margin)</label></div>\n<div class=\"note\">Isi ukuran kontrak, spread, komisi, swap, leverage, minimum lot, dan langkah lot sesuai spesifikasi broker serta jenis akun. Komisi di atas dimasukkan sebagai total pulang-pergi (round-turn) per lot. Jika broker menampilkan komisi per sisi, jumlahkan biaya buka dan tutup.</div>\n<div class=\"g3\"><div><label for=\"dRisk\">Disiplin: risiko maks (%)</label><input id=\"dRisk\" data-k=\"dRisk\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"dRR\">Disiplin: RR min</label><input id=\"dRR\" data-k=\"dRR\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"dCost\">Disiplin: biaya maks (% SL)</label><input id=\"dCost\" data-k=\"dCost\" inputmode=\"decimal\" autocomplete=\"off\"></div></div>\n</details>\n</section>\n\n<div class=\"kpi\" id=\"kpi\" aria-live=\"polite\"></div>\n<section class=\"card\" id=\"disc\" aria-live=\"polite\"></section>\n<nav class=\"tabs\" id=\"tabs\" aria-label=\"Bagian kalkulator\"></nav>\n<section class=\"card\" id=\"res\" aria-live=\"polite\"></section>\n<div class=\"row\"><button type=\"button\" class=\"btn f\" id=\"copy\">Salin ringkasan</button><button type=\"button\" class=\"btn p\" id=\"reset\">Atur ulang</button></div>\n<div class=\"note\" id=\"cmsg\" role=\"status\" aria-live=\"polite\"></div>\n<div class=\"tip\" id=\"tip\" role=\"button\" tabindex=\"0\" aria-label=\"Tampilkan tips berikutnya\"></div>\n<div class=\"note\" style=\"text-align:center;margin-top:16px\">Alat hitung edukasi, bukan saran keuangan atau ajakan trading. Hasil bergantung pada data dan spesifikasi broker yang kamu masukkan. Perhitungan mengasumsikan akun dalam USD dan model kontrak linear. Forex/CFD berisiko tinggi; kerugian dapat melebihi estimasi karena slippage, gap, perubahan spread, konversi mata uang, dan aturan broker.</div>\n<div class=\"note\" style=\"text-align:center\">Data input disimpan lokal di browser perangkat ini. Hindari menyimpan data akun pada perangkat bersama dan gunakan tombol Atur ulang setelah selesai.</div>\n\n<script>\n'use strict';\nconst INST={\n XAUUSD:{cs:100,pip:.1,q:1,b:0,dec:2,spr:2.5},\n EURUSD:{cs:100000,pip:.0001,q:1,b:0,dec:5,spr:1.2},\n GBPUSD:{cs:100000,pip:.0001,q:1,b:0,dec:5,spr:1.5},\n USDJPY:{cs:100000,pip:.01,q:0,b:1,dec:3,spr:1.2},\n CUSTOM:{cs:100,pip:.1,q:1,b:0,dec:2,spr:2}\n};\nconst DEF={\n inst:'XAUUSD',cs:100,pip:.1,q:1,b:0,bal:1000,riskp:1,riskd:'',lotm:'',\n dir:'BUY',entry:'',sl:'',tp:'',tp2:'',sh:100,wr:50,spr:2.5,com:0,swp:0,ngt:0,\n lev:500,so:20,cap:20,minLot:.01,lotStep:.01,incl:1,dRisk:2,dRR:1.5,dCost:15,\n tab:'lot',nt:200,rd:30,sn:5\n};\nconst KEY='mps_calc_v2';\nconst TABS=[['lot','Lot'],['rr','Risk to reward'],['biaya','Biaya'],['margin','Margin'],['risiko','Risiko akun']];\nconst TIPS=[\n 'Rencanakan tradenya, lalu tradingkan rencananya.',\n 'SL ditentukan sebelum entry, bukan sesudah harga bergerak melawan.',\n 'Satu trade buruk tidak merusak akun. Menaikkan lot untuk membalas yang merusaknya.',\n 'Tidak masuk pasar juga sebuah keputusan trading.',\n 'Win rate bagus tidak berarti untung. Lihat hasil rata-rata setelah biaya.',\n 'Kalau lot terasa terlalu besar buat tidurmu, lot itu memang terlalu besar.',\n 'Catat alasan sebelum masuk, bukan sesudah hasilnya keluar.',\n 'Spread dan komisi dibayar di setiap trade, menang atau kalah.'\n];\nconst $=id=>document.getElementById(id);\nconst NUM_KEYS=['cs','pip','bal','riskp','riskd','lotm','entry','sl','tp','tp2','sh','wr','spr','com','swp','ngt','lev','so','cap','minLot','lotStep','dRisk','dRR','dCost','nt','rd','sn'];\nconst N=v=>{if(v===null||v===undefined||String(v).trim()==='')return NaN;const x=Number(String(v).trim().replace(',','.'));return Number.isFinite(x)?x:NaN};\nconst clamp=(x,a,b)=>Math.min(b,Math.max(a,x));\nconst usd=v=>(v<0?'-$':'$')+Math.abs(v).toFixed(2);\nconst pc=(v,d=1)=>Number.isFinite(v)?v.toFixed(d)+'%':'—';\nconst esc=v=>String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nlet G={...DEF},SIMR=null,SEED=7,tipIndex=0;\nconst EMBEDDED=window.parent!==window;\nlet bridgeReadResolve=null;\nconst BRIDGE_NONCE='__MPS_CALC_BRIDGE_NONCE__';\nwindow.addEventListener('message',e=>{\n if(e.source!==window.parent||!e.data||e.data.nonce!==BRIDGE_NONCE||e.data.type!=='mps-calc-storage-value'||!bridgeReadResolve)return;\n const resolve=bridgeReadResolve;bridgeReadResolve=null;resolve(e.data.value||null);\n});\nfunction loadSavedState(){\n if(!EMBEDDED){try{return Promise.resolve(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(_){return Promise.resolve(null)}}\n return new Promise(resolve=>{let settled=false;const finish=value=>{if(settled)return;settled=true;bridgeReadResolve=null;resolve(value)};bridgeReadResolve=finish;window.setTimeout(()=>finish(null),1200);try{window.parent.postMessage({type:'mps-calc-storage-get',nonce:BRIDGE_NONCE},'*')}catch(_){finish(null)}});\n}\nfunction applySavedState(saved){\n if(saved&&typeof saved==='object'&&!Array.isArray(saved))for(const k of Object.keys(DEF))if(Object.prototype.hasOwnProperty.call(saved,k))G[k]=saved[k];\n if(!INST[G.inst])G.inst=DEF.inst;\n if(!['BUY','SELL'].includes(G.dir))G.dir=DEF.dir;\n if(!TABS.some(t=>t[0]===G.tab))G.tab=DEF.tab;\n}\nfunction save(){\n const value=JSON.stringify(G);\n if(!EMBEDDED){try{localStorage.setItem(KEY,value)}catch(_){}return}\n try{window.parent.postMessage({type:'mps-calc-storage-set',value:value,nonce:BRIDGE_NONCE},'*')}catch(_){}\n}\nfunction num(g,k,fallback){const x=N(g[k]);return Number.isFinite(x)?x:fallback}\nfunction fmt(v,d){return Number.isFinite(v)?v.toFixed(d):'—'}\nfunction roundDownStep(value,step){if(!(value>0&&step>0))return 0;return Math.floor((value+step*1e-9)/step)*step}\nfunction validate(){\n const errors=[];\n const requiredPositive=['bal','cs','pip','lev','minLot','lotStep'];\n for(const k of requiredPositive){const v=N(G[k]);if(!(v>0))errors.push(`${({bal:'Saldo harus lebih dari 0.',cs:'Ukuran kontrak harus lebih dari 0.',pip:'Ukuran pip harus lebih dari 0.',lev:'Leverage harus lebih dari 0.',minLot:'Lot minimum broker harus lebih dari 0.',lotStep:'Langkah lot broker harus lebih dari 0.'})[k]}`)}\n const nonnegative=['spr','com','ngt','cap','so'];\n for(const k of nonnegative){const v=N(G[k]);if(!Number.isFinite(v)||v<0)errors.push(`${({spr:'Spread tidak boleh negatif.',com:'Komisi tidak boleh negatif.',ngt:'Lama tahan tidak boleh negatif.',cap:'Batas margin tidak boleh negatif.',so:'Stop-out tidak boleh negatif.'})[k]}`)}\n if(String(G.swp).trim()!==''&&!Number.isFinite(N(G.swp)))errors.push('Swap harus berupa angka; gunakan 0 jika tidak ada.');\n if(N(G.so)>100)errors.push('Stop-out tidak boleh lebih dari 100%.');\n if(N(G.cap)>100)errors.push('Batas margin tidak boleh lebih dari 100%.');\n const fixedRisk=N(G.riskd)>0;\n if(String(G.riskp).trim()!==''&&(!Number.isFinite(N(G.riskp))||N(G.riskp)<0))errors.push('Risiko persentase harus berupa angka 0 atau lebih.');\n if(!fixedRisk&&!(N(G.riskp)>0))errors.push('Isi risiko persentase atau risiko tetap yang lebih dari 0.');\n if(String(G.riskd).trim()!==''&&!Number.isFinite(N(G.riskd)))errors.push('Risiko tetap harus berupa angka.');\n if(Number.isFinite(N(G.riskd))&&N(G.riskd)<0)errors.push('Risiko tetap tidak boleh negatif.');\n if(String(G.lotm).trim()!==''&&!Number.isFinite(N(G.lotm)))errors.push('Lot manual harus berupa angka.');\n if(Number.isFinite(N(G.lotm))&&N(G.lotm)<0)errors.push('Lot manual tidak boleh negatif.');\n if(String(G.tp2).trim()!==''&&!Number.isFinite(N(G.tp2)))errors.push('TP kedua harus berupa angka.');\n if(!Number.isFinite(N(G.sh))||N(G.sh)<0||N(G.sh)>100)errors.push('Porsi TP1 harus berupa angka 0–100%.');\n if(!Number.isFinite(N(G.wr))||N(G.wr)<0||N(G.wr)>100)errors.push('Win rate harus berupa angka 0–100%.');\n if(!Number.isFinite(N(G.dRisk))||N(G.dRisk)<=0||!Number.isFinite(N(G.dRR))||N(G.dRR)<=0||!Number.isFinite(N(G.dCost))||N(G.dCost)<0)errors.push('Batas disiplin harus valid dan tidak negatif.');\n if(!Number.isFinite(N(G.nt))||N(G.nt)<10||N(G.nt)>1000)errors.push('Jumlah trade simulasi harus 10–1.000.');\n if(!Number.isFinite(N(G.sn))||N(G.sn)<1||N(G.sn)>50)errors.push('Panjang rentetan rugi harus 1–50.');\n if(!Number.isFinite(N(G.rd))||N(G.rd)<=0||N(G.rd)>=100)errors.push('Batas drawdown harus di atas 0% dan di bawah 100%.');\n return errors;\n}\nfunction calc(){\n const g=G,e=N(g.entry),sl=N(g.sl),tp=N(g.tp),tp2=N(g.tp2),bal=N(g.bal),cs=N(g.cs),pip=N(g.pip),lev=N(g.lev);\n const R={ok:false,errors:validate(),dec:(INST[g.inst]&&INST[g.inst].dec)||(pip>0&&pip<.001?5:2)};\n if(R.errors.length)return R;\n if(!(e>0&&sl>0))return R;\n const dist=Math.abs(e-sl),uv=cs*(+g.q?1:1/e),spp=N(g.spr)*pip,com=N(g.com),swp=String(g.swp).trim()===''?0:N(g.swp),ng=N(g.ngt);\n Object.assign(R,{e,sl,dist,uv,bal,spp,pip});\n R.dirOK=g.dir==='BUY'?sl<e:sl>e;\n if(!R.dirOK||dist===0)return R;\n const riskUSD=N(g.riskd)>0?N(g.riskd):bal*N(g.riskp)/100;\n const perLot=dist*uv+(+g.incl?spp*uv+com:0);\n if(!(riskUSD>0&&perLot>0&&Number.isFinite(perLot)))return R;\n const lotExact=riskUSD/perLot,lotMin=N(g.minLot),lotStep=N(g.lotStep);\n const lotAuto=roundDownStep(lotExact,lotStep);\n const manual=N(g.lotm)>0,lot=manual?N(g.lotm):Math.max(lotAuto,lotMin);\n const lossSL=lot*dist*uv,costSpread=lot*spp*uv,costCom=lot*com,costSwap=lot*swp*ng;\n const costOpen=costSpread+costCom,costAll=costOpen+costSwap,lossAll=lossSL+costAll;\n const budgetOver=lossAll>riskUSD+Math.max(.01,riskUSD*1e-6);\n const lotBelowMin=!manual&&lotAuto<lotMin;\n const stepMismatch=manual&&Math.abs(lot/lotStep-Math.round(lot/lotStep))>1e-7;\n Object.assign(R,{ok:true,riskUSD,lotExact,lotAuto,lotMin,lotStep,lot,manual,lotBelowMin,stepMismatch,budgetOver,lossSL,costSpread,costCom,costOpen,costSwap,costAll,lossAll,riskPct:lossAll/bal*100,baseRiskPct:lossSL/bal*100,costPct:costAll/lossSL*100,valPip:pip*uv,distPips:dist/pip});\n R.tpOK=tp>0&&(g.dir==='BUY'?tp>e:tp<e);\n if(R.tpOK){\n  const d1=Math.abs(tp-e),t2=tp2>0&&(g.dir==='BUY'?tp2>e:tp2<e);\n  const share=clamp(N(g.sh)/100,0,1);\n  const dWeighted=t2?share*d1+(1-share)*Math.abs(tp2-e):d1;\n  R.RR=dWeighted/dist;R.profitGross=lot*dWeighted*uv;R.profitNet=R.profitGross-costAll;\n  R.costR=costAll/lossSL;R.be=(1+R.costR)/(1+R.RR)*100;\n  const w=N(g.wr)/100;R.EVR=w*(R.RR+1)-1-R.costR;R.EV=R.EVR*lossSL;\n  R.tpCostPct=R.profitGross>0?costAll/R.profitGross*100:NaN;R.t2=t2;R.tp1Share=share;\n }\n const marginPerLot=(+g.b?cs:cs*e)/lev,margin=lot*marginPerLot;\n const stopOut=N(g.so),equityAtStopOut=stopOut/100*margin,lossCapacity=bal-equityAtStopOut;\n const distStop=lossCapacity/(lot*uv);\n Object.assign(R,{marginPerLot,margin,free:bal-margin,ml0:margin>0?bal/margin*100:Infinity,mlSL:margin>0?(bal-lossAll)/margin*100:Infinity,distStop,stopRatio:dist>0?distStop/dist:NaN,marginPct:margin/bal*100,maxLot:roundDownStep((bal*N(g.cap)/100)/marginPerLot,lotStep),beP:g.dir==='BUY'?e+costAll/(lot*uv):e-costAll/(lot*uv)});\n return R;\n}\nfunction streakProb(lossProb,trades,streak){\n let states=Array(streak).fill(0);states[0]=1;let hit=0;\n for(let t=0;t<trades;t++){\n  const next=Array(streak).fill(0);\n  for(let k=0;k<streak;k++){const p=states[k];if(!p)continue;next[0]+=p*(1-lossProb);if(k+1>=streak)hit+=p*lossProb;else next[k+1]+=p*lossProb}\n  states=next;\n }\n return clamp(hit,0,1);\n}\nfunction simulate(wr,rr,costR,baseRisk,trades,ddLimit,runs,seed){\n let s=seed|0;const rnd=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};\n let ddHit=0,prof=0,mdSum=0;const finals=[];\n for(let i=0;i<runs;i++){\n  let equity=1,peak=1,maxDD=0,hit=false;\n  for(let j=0;j<trades;j++){\n   const netR=rnd()<wr?rr-costR:-(1+costR);\n   equity*=Math.max(.0001,1+baseRisk*netR);\n   if(equity>peak)peak=equity;\n   const dd=1-equity/peak;if(dd>maxDD)maxDD=dd;\n   if(!hit&&dd>=ddLimit/100)hit=true;\n  }\n  if(hit)ddHit++;if(equity>1)prof++;mdSum+=maxDD;finals.push(equity);\n }\n finals.sort((a,b)=>a-b);\n const quantile=p=>finals[Math.min(runs-1,Math.floor(p*(runs-1)))];\n return{ddHit:ddHit/runs,prof:prof/runs,md:mdSum/runs,p5:quantile(.05),p50:quantile(.5),p95:quantile(.95)};\n}\nfunction msg(R){\n if(R.errors&&R.errors.length)return`<div class=\"msg\"><b>Periksa input:</b><ul>${R.errors.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;\n if(!R.e||!R.sl)return'<div class=\"note\">Isi saldo, entry, dan stop loss untuk mulai menghitung.</div>';\n if(!R.dirOK)return`<div class=\"msg\">Untuk ${esc(G.dir)}, stop loss harus ${G.dir==='BUY'?'di bawah':'di atas'} entry.</div>`;\n return'<div class=\"note\">Perhitungan belum tersedia. Periksa kembali nilai input.</div>';\n}\nfunction tLot(R){\n if(!R.ok)return msg(R);\n return`${R.lotBelowMin?'<div class=\"msg\">Lot hasil sizing berada di bawah minimum broker. Kalkulator menampilkan lot minimum, tetapi risikonya dapat melebihi anggaran.</div>':''}\n ${R.budgetOver?'<div class=\"warn\">Risiko aktual termasuk biaya melebihi anggaran risiko yang ditetapkan. Kurangi lot atau sesuaikan parameter.</div>':''}\n ${R.stepMismatch?'<div class=\"warn\">Lot manual tidak sesuai kelipatan langkah lot broker.</div>':''}\n <div class=\"r\"><span>Anggaran risiko</span><span class=\"pk\">${usd(R.riskUSD)}</span></div>\n <div class=\"r\"><span>Jarak SL</span><span>${fmt(R.dist,R.dec)} (${fmt(R.distPips,1)} pip)</span></div>\n <div class=\"r\"><span>Lot ideal sebelum pembulatan</span><span>${fmt(R.lotExact,4)}</span></div>\n <div class=\"r\"><span>Lot otomatis sesuai langkah</span><span>${fmt(R.lotAuto,3)}</span></div>\n <div class=\"r\"><span>Lot yang dihitung${R.manual?' (manual)':''}</span><span class=\"bl\">${fmt(R.lot,3)}</span></div>\n <div class=\"r\"><span>Rugi harga di SL</span><span>${usd(-R.lossSL)}</span></div>\n <div class=\"r\"><span>Biaya total termasuk swap</span><span>${usd(-R.costAll)}</span></div>\n <div class=\"r\"><span>Total estimasi rugi di SL</span><span class=\"pk\">${usd(-R.lossAll)} (${pc(R.riskPct,2)} saldo)</span></div>\n <div class=\"r\"><span>Nilai 1 pip per 1 lot</span><span>${usd(R.valPip)}</span></div>\n <div class=\"note\">Sizing otomatis membulatkan lot ke bawah sesuai langkah broker. Jika lot minimum lebih besar dari hasil sizing, angka minimum ditampilkan dengan peringatan risiko.</div>`;\n}\nfunction rrButtons(){return[1,2,3].map(x=>`<button type=\"button\" class=\"btn\" data-qrr=\"${x}\">TP 1:${x}</button>`).join('')}\nfunction tRR(R){\n if(!R.ok)return msg(R);\n if(!R.tpOK)return`<div class=\"note\">Isi take profit atau pilih rasio target di bawah untuk menghitung risk-to-reward.</div><div class=\"row\">${rrButtons()}</div>`;\n return`<div class=\"r\"><span>Risk-to-reward kotor${R.t2?' (gabungan TP1 + TP2)':''}</span><span class=\"bl\">1 : ${fmt(R.RR,2)}</span></div>\n <div class=\"r\"><span>Untung kotor di target</span><span>${usd(R.profitGross)}</span></div>\n <div class=\"r\"><span>Untung bersih estimasi setelah biaya</span><span class=\"bl\">${usd(R.profitNet)}</span></div>\n <div class=\"r\"><span>Rugi estimasi jika SL kena</span><span class=\"pk\">${usd(-R.lossAll)}</span></div>\n <div class=\"r\"><span>Win rate impas setelah biaya</span><span>${pc(R.be,2)}</span></div>\n <div class=\"r\"><span>Ekspektasi per trade pada win rate ${fmt(N(G.wr),1)}%</span><span class=\"${R.EVR>=0?'bl':'pk'}\">${R.EVR>=0?'+':''}${fmt(R.EVR,2)}R (${usd(R.EV)})</span></div>\n <div class=\"note\">1R di sini adalah rugi harga pada SL sebelum biaya (${usd(R.lossSL)}). Ekspektasi memakai biaya sebagai bagian dari hasil menang maupun kalah. Angka win rate harus berasal dari catatan trading yang representatif.</div>\n <div class=\"row\">${rrButtons()}</div>`;\n}\nfunction tBiaya(R){\n if(!R.ok)return msg(R);\n const cl=R.costPct<=10?'bl':R.costPct<=20?'':'pk';\n return`<div class=\"r\"><span>Spread (${fmt(N(G.spr),2)} pip)</span><span>${usd(R.costSpread)}</span></div>\n <div class=\"r\"><span>Komisi round-turn</span><span>${usd(R.costCom)}</span></div>\n <div class=\"r\"><span>Swap (${fmt(N(G.ngt),1)} malam)</span><span>${usd(R.costSwap)}</span></div>\n <div class=\"r\"><span>Total biaya estimasi</span><span class=\"pk\">${usd(R.costAll)}</span></div>\n <div class=\"r\"><span>Biaya sebagai % dari rugi harga SL</span><span class=\"${cl}\">${pc(R.costPct,2)}</span></div>\n ${R.tpOK?`<div class=\"r\"><span>Biaya sebagai % dari target kotor</span><span>${pc(R.tpCostPct,2)}</span></div>`:''}\n <div class=\"r\"><span>Harga impas estimasi setelah biaya</span><span>${fmt(R.beP,R.dec)}</span></div>\n <div class=\"note\">Spread/komisi/swap adalah estimasi berdasarkan input. Swap aktual dapat berbeda menurut arah, hari rollover, simbol, dan kebijakan broker. Swap negatif berarti biaya; swap positif berarti kredit.</div>`;\n}\nfunction tMargin(R){\n if(!R.ok)return msg(R);\n const ratio=R.stopRatio;\n return`<div class=\"r\"><span>Margin terpakai</span><span>${usd(R.margin)} (${pc(R.marginPct,2)} saldo)</span></div>\n <div class=\"r\"><span>Margin bebas estimasi</span><span>${usd(R.free)}</span></div>\n <div class=\"r\"><span>Margin level saat entry</span><span>${fmt(R.ml0,1)}%</span></div>\n <div class=\"r\"><span>Margin level jika SL kena</span><span class=\"${R.mlSL<N(G.so)*2?'pk':''}\">${fmt(R.mlSL,1)}%</span></div>\n <div class=\"r\"><span>Jarak harga teoritis ke stop-out</span><span>${fmt(R.distStop,R.dec)} (${fmt(R.distStop/R.pip,1)} pip)</span></div>\n <div class=\"r\"><span>Jarak stop-out dibanding jarak SL</span><span class=\"${ratio>=3?'bl':'pk'}\">${fmt(ratio,2)}×</span></div>\n <div class=\"r\"><span>Lot maksimum pada batas margin ${fmt(N(G.cap),1)}%</span><span>${fmt(R.maxLot,3)}</span></div>\n <div class=\"note\">Estimasi margin memakai leverage dan nilai kontrak yang dimasukkan, dengan asumsi mata uang akun USD. Jarak stop-out mengabaikan posisi lain, perubahan margin, spread yang melebar, komisi, swap, slippage, dan aturan broker. Ini bukan prediksi harga likuidasi.</div>`;\n}\nfunction tRisiko(R){\n const baseRisk=R.ok?R.baseRiskPct/100:(Number.isFinite(N(G.riskp))?N(G.riskp)/100:0);\n const wr=clamp(Number.isFinite(N(G.wr))?N(G.wr)/100:0.5,0,1),n=clamp(Math.round(Number.isFinite(N(G.sn))?N(G.sn):5),1,50),M=clamp(Math.round(Number.isFinite(N(G.nt))?N(G.nt):200),10,1000);\n const recovery=[5,10,20,30,40,50].map(d=>`<tr><td>-${d}%</td><td>+${(d/(100-d)*100).toFixed(1)}%</td></tr>`).join('');\n const streak=[3,5,8,10,15,20].map(k=>`<tr><td>${k} rugi beruntun</td><td>${pc(Math.pow(1-baseRisk,k)*100,2)}</td></tr>`).join('');\n const probability=streakProb(1-wr,M,n);\n const sim=SIMR?`<div class=\"r\"><span>Peluang drawdown menyentuh ${fmt(N(G.rd),1)}%</span><span class=\"pk\">${pc(SIMR.ddHit*100,2)}</span></div>\n <div class=\"r\"><span>Peluang modal akhir di atas awal</span><span>${pc(SIMR.prof*100,2)}</span></div>\n <div class=\"r\"><span>Rata-rata drawdown maksimum</span><span>${pc(SIMR.md*100,2)}</span></div>\n <div class=\"r\"><span>Modal akhir (persentil 5 / 50 / 95)</span><span>${fmt(SIMR.p5*100,1)}% / ${fmt(SIMR.p50*100,1)}% / ${fmt(SIMR.p95*100,1)}%</span></div>`:'';\n return`<h2>Pemulihan drawdown</h2><table><tr><th>Penurunan</th><th>Kenaikan untuk pulih</th></tr>${recovery}</table>\n <h2 style=\"margin-top:16px\">Dampak rugi beruntun (risiko harga ${pc(baseRisk*100,2)} per trade)</h2><table><tr><th>Kejadian</th><th>Sisa saldo</th></tr>${streak}</table>\n <h2 style=\"margin-top:16px\">Peluang rentetan rugi</h2><div class=\"g2\"><div><label for=\"sn\">Panjang rentetan</label><input id=\"sn\" data-k=\"sn\" inputmode=\"numeric\" value=\"${esc(G.sn)}\"></div><div><label for=\"nt\">Jumlah trade</label><input id=\"nt\" data-k=\"nt\" inputmode=\"numeric\" value=\"${esc(G.nt)}\"></div></div>\n <div class=\"r\"><span>Peluang minimal sekali ${n} rugi beruntun dalam ${M} trade (win rate ${fmt(wr*100,1)}%)</span><span class=\"pk\">${pc(probability*100,2)}</span></div>\n <h2 style=\"margin-top:16px\">Simulasi Monte Carlo · 5.000 jalur</h2><div class=\"g2\"><div><label for=\"rd\">Ambang drawdown (%)</label><input id=\"rd\" data-k=\"rd\" inputmode=\"decimal\" value=\"${esc(G.rd)}\"></div><div><label>RR yang dipakai</label><input value=\"${R&&R.tpOK?'1 : '+fmt(R.RR,2):'isi TP dulu'}\" readonly></div></div>\n <div class=\"row\"><button type=\"button\" class=\"btn f\" id=\"runsim\">Jalankan simulasi</button></div>${sim}\n <div class=\"note\">Simulasi menggunakan persentase risiko harga terhadap ekuitas berjalan, RR kotor, biaya relatif terhadap risiko harga, dan hasil trade independen. Ini model matematis sederhana, bukan ramalan; tidak memodelkan perubahan win rate, korelasi, slippage, gap, atau perubahan kondisi pasar.</div>`;\n}\nfunction discipline(R){\n if(!R.ok)return'<h2>Cek disiplin</h2><div class=\"note\">Lengkapi input yang diperlukan untuk melihat pemeriksaan disiplin.</div>';\n const riskLimit=N(G.dRisk),rrLimit=N(G.dRR),costLimit=N(G.dCost),cap=N(G.cap);\n const checks=[\n  [R.riskPct<=riskLimit,`Risiko aktual ${pc(R.riskPct,2)} (batas ${fmt(riskLimit,2)}%)`],\n  [R.tpOK&&R.RR>=rrLimit,R.tpOK?`Risk-to-reward 1:${fmt(R.RR,2)} (minimal 1:${fmt(rrLimit,2)})`:'Take profit belum valid'],\n  [R.costPct<=costLimit,`Biaya ${pc(R.costPct,2)} dari rugi harga SL (batas ${fmt(costLimit,2)}%)`],\n  [R.marginPct<=cap,`Margin ${pc(R.marginPct,2)} saldo (batas ${fmt(cap,2)}%)`],\n  [!R.budgetOver,'Risiko aktual tidak melebihi anggaran risiko'],\n  [!R.lotBelowMin&&!R.stepMismatch,'Lot memenuhi minimum dan langkah broker'],\n  [R.stopRatio>=3,`Jarak stop-out teoritis ${fmt(R.stopRatio,2)}× jarak SL (acuan 3×)`]\n ];\n const passed=checks.filter(x=>x[0]).length;\n return`<h2>Cek disiplin · lolos ${passed} dari ${checks.length}</h2>${checks.map(x=>`<div class=\"chk\"><i class=\"${x[0]?'ok':'no'}\">${x[0]?'✓':'✗'}</i><span>${esc(x[1])}</span></div>`).join('')}<div class=\"note\">Lolos seluruh pemeriksaan bukan jaminan profit atau keamanan akun. Ini hanya checklist berdasarkan batas yang kamu masukkan.</div>`;\n}\nfunction render(){\n const R=calc();\n $('kpi').innerHTML=`<div><small>Lot</small><b>${R.ok?fmt(R.lot,3):'–'}</b></div><div><small>Estimasi rugi di SL</small><b>${R.ok?usd(-R.lossAll):'–'}</b></div><div><small>Risk-to-reward</small><b>${R.ok&&R.tpOK?'1:'+fmt(R.RR,1):'–'}</b></div>`;\n $('disc').innerHTML=discipline(R);\n $('tabs').innerHTML=TABS.map(t=>`<button type=\"button\" data-t=\"${t[0]}\" class=\"${G.tab===t[0]?'on':''}\" aria-pressed=\"${G.tab===t[0]}\">${t[1]}</button>`).join('');\n renderRes(R);\n document.querySelectorAll('[data-d]').forEach(b=>{const active=b.dataset.d===G.dir;b.classList.toggle('on',active);b.setAttribute('aria-pressed',String(active))});\n}\nfunction renderRes(R=calc()){\n const views={lot:tLot,rr:tRR,biaya:tBiaya,margin:tMargin,risiko:tRisiko};\n $('res').innerHTML=views[G.tab](R);\n}\nfunction runSim(){\n const R=calc();\n if(!(R.ok&&R.tpOK)){$('cmsg').textContent='Lengkapi trade dan take profit yang valid sebelum menjalankan simulasi.';return}\n $('cmsg').textContent='Simulasi sedang dihitung…';\n const trades=clamp(Math.round(N(G.nt)),10,1000);\n SIMR=simulate(N(G.wr)/100,R.RR,R.costR,R.lossSL/R.bal,trades,N(G.rd),5000,++SEED);\n $('cmsg').textContent='Simulasi selesai. Hasil bersifat ilustratif.';\n renderRes(R);\n}\nfunction fill(){\n document.querySelectorAll('[data-k]').forEach(el=>{\n  if(el.closest('#res'))return;\n  const v=G[el.dataset.k];\n  if(el.type==='checkbox')el.checked=!!Number(v);\n  else el.value=v??'';\n });\n}\nfunction resetAll(){\n G={...DEF};SIMR=null;save();fill();$('cmsg').textContent='Pengaturan dikembalikan ke nilai awal.';render();\n}\ndocument.addEventListener('input',e=>{\n const el=e.target;if(!el.dataset||!el.dataset.k)return;\n G[el.dataset.k]=el.type==='checkbox'?(el.checked?1:0):el.value;\n if(el.dataset.k==='inst'){\n  const p=INST[el.value]||INST.CUSTOM;\n  Object.assign(G,{cs:p.cs,pip:p.pip,q:p.q,b:p.b,spr:p.spr});\n  fill();\n }\n save();SIMR=null;render();\n});\ndocument.addEventListener('click',e=>{\n const target=e.target.closest('button');\n if(!target)return;\n if(target.dataset.d){G.dir=target.dataset.d;save();SIMR=null;render();return}\n if(target.dataset.t){G.tab=target.dataset.t;save();render();return}\n if(target.dataset.qrr){\n  const R=calc();if(!R.ok)return;\n  const multiple=Number(target.dataset.qrr),targetPrice=G.dir==='BUY'?R.e+multiple*R.dist:R.e-multiple*R.dist;\n  G.tp=targetPrice.toFixed(R.dec);$('tp').value=G.tp;save();SIMR=null;render();return;\n }\n if(target.id==='runsim'){runSim();return}\n});\n$('copy').addEventListener('click',async()=>{\n const R=calc();if(!R.ok){$('cmsg').textContent='Lengkapi input trade sebelum menyalin.';return}\n const summary=`MPS Trading Calculator\\n${G.inst} ${G.dir}\\nEntry ${R.e} · SL ${R.sl}${R.tpOK?' · TP '+G.tp:''}\\nLot ${fmt(R.lot,3)} · Estimasi rugi di SL ${usd(R.lossAll)} (${fmt(R.riskPct,2)}%)${R.tpOK?'\\nRR 1:'+fmt(R.RR,2)+' · Untung bersih estimasi '+usd(R.profitNet):''}\\nBiaya ${usd(R.costAll)} · Margin estimasi ${usd(R.margin)}\\nCatatan: estimasi edukasi; hasil aktual tergantung broker dan eksekusi.`;\n try{if(!navigator.clipboard||!window.isSecureContext)throw new Error('clipboard unavailable');await navigator.clipboard.writeText(summary);$('cmsg').textContent='Ringkasan tersalin.'}\n catch(_){$('cmsg').textContent='Clipboard tidak tersedia. Buka melalui HTTPS dan izinkan akses clipboard.'}\n});\n$('reset').addEventListener('click',resetAll);\nfunction nextTip(){tipIndex=(tipIndex+1)%TIPS.length;$('tip').textContent=TIPS[tipIndex]}\n$('tip').addEventListener('click',nextTip);\n$('tip').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();nextTip()}});\n(async()=>{applySavedState(await loadSavedState());fill();$('tip').textContent=TIPS[0];render()})();\n</script>\n</body>\n</html>";
+const MPS_VIP_CALCULATOR_HTML = "<!DOCTYPE html>\n<html lang=\"id\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"theme-color\" content=\"#050b14\">\n<meta name=\"description\" content=\"MPS Trading Calculator untuk perencanaan lot, risiko, risk-to-reward, biaya, margin, dan risiko akun.\">\n<title>MPS Trading Calculator · Market Psychology Society</title>\n<style>\n:root{--bg:#050b14;--bg2:#08111d;--cd:#0b1626;--ln:rgba(0,217,255,.22);--fg:#f4f1e8;--mut:#a9b4c2;--bl:#00d9ff;--pk:#ff2fb9;--on:#04050d;--gl:.55;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}\n:root[data-theme=\"dark\"]{--bg:#050b14;--bg2:#08111d;--cd:#0b1626;--ln:rgba(0,217,255,.22);--fg:#f4f1e8;--mut:#a9b4c2;--bl:#00d9ff;--pk:#ff2fb9;--on:#04050d;--gl:.55}\n*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}\nbody{margin:0;background:radial-gradient(90% 40% at 15% -5%,rgba(255,47,185,calc(var(--gl)*.5)),transparent 60%),radial-gradient(90% 40% at 90% 0,rgba(0,217,255,calc(var(--gl)*.45)),transparent 60%),var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;padding:18px 12px 40px;max-width:720px;margin:0 auto}\nheader{text-align:center;margin:6px 0 18px}.logo{font:900 56px/1 ui-monospace,\"SF Mono\",Menlo,Consolas,monospace;letter-spacing:.06em;color:var(--bl);text-shadow:0 0 14px var(--bl),0 0 38px rgba(0,217,255,calc(var(--gl)*.9)),4px 3px 0 rgba(255,47,185,.75)}\n.org{margin-top:6px;font:700 13px ui-monospace,Menlo,monospace;letter-spacing:.32em;color:var(--pk);text-shadow:0 0 12px rgba(255,47,185,calc(var(--gl)*1.2))}.tag{margin-top:4px;color:var(--mut);font-size:13px}\n.card{background:var(--cd);border:1px solid var(--ln);border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 0 22px rgba(0,217,255,calc(var(--gl)*.12))}\nh2{margin:0 0 8px;font:800 15px ui-monospace,Menlo,monospace;color:var(--bl);letter-spacing:.02em}\nlabel{display:block;color:var(--mut);font-size:12.5px;margin:10px 0 4px}\ninput,select{width:100%;min-width:0;background:var(--bg2);border:1px solid var(--ln);color:var(--fg);border-radius:10px;padding:11px 12px;font:600 16px ui-monospace,Menlo,monospace}\ninput:focus,select:focus,button:focus-visible{outline:none;border-color:var(--bl);box-shadow:0 0 0 2px rgba(0,217,255,.45),0 0 14px rgba(0,217,255,.5)}\ninput[type=checkbox]{width:20px;height:20px;padding:0;accent-color:var(--pk);flex:0 0 auto}\n.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}\n.dir{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px}.dir button{padding:12px;border-radius:12px;border:1px solid var(--ln);background:transparent;color:var(--mut);font:800 15px ui-monospace,monospace;cursor:pointer}\n.dir button.on.buy{color:var(--on);background:var(--bl);border-color:var(--bl);box-shadow:0 0 18px rgba(0,217,255,.45)}.dir button.on.sell{color:var(--on);background:var(--pk);border-color:var(--pk);box-shadow:0 0 18px rgba(255,47,185,.45)}\n.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}.kpi div{background:var(--cd);border:1px solid var(--ln);border-radius:14px;padding:12px 6px;text-align:center;min-width:0}.kpi small{display:block;color:var(--mut);font-size:12px}.kpi b{font:800 19px ui-monospace,monospace;color:var(--bl);overflow-wrap:anywhere}.kpi div:nth-child(2) b{color:var(--pk)}\n.tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:none;padding:10px 16px;border-radius:99px;border:1px solid var(--ln);background:transparent;color:var(--mut);font:700 14px system-ui,sans-serif;cursor:pointer}.tabs button.on{color:var(--pk);border-color:var(--pk);box-shadow:0 0 14px rgba(255,47,185,.35)}\n.r{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--ln);font-size:14px}.r:last-child{border:0}.r span:first-child{color:var(--mut)}.r span:last-child{font:700 14px ui-monospace,Menlo,monospace;text-align:right;overflow-wrap:anywhere}\n.bl{color:var(--bl)}.pk{color:var(--pk)}.mut{color:var(--mut)}.note{color:var(--mut);font-size:12.5px;line-height:1.6;margin-top:8px}.note b{color:var(--fg)}\n.msg{border:1px solid var(--pk);border-radius:12px;padding:10px 12px;color:var(--pk);font-size:14px;margin:8px 0}.warn{border:1px solid rgba(255,180,60,.7);border-radius:12px;padding:10px 12px;color:#d99a35;font-size:13px;margin:8px 0}\n.btn{padding:11px 14px;border-radius:12px;border:1px solid var(--bl);background:transparent;color:var(--bl);font:800 14px ui-monospace,monospace;cursor:pointer}.btn.f{background:var(--bl);color:var(--on);box-shadow:0 0 18px rgba(0,217,255,.4)}.btn.p{border-color:var(--pk);color:var(--pk)}\n.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}table{width:100%;border-collapse:collapse;font:600 13px ui-monospace,Menlo,monospace;margin-top:6px;table-layout:auto}td,th{padding:7px 4px;border-bottom:1px solid var(--ln);text-align:right}th{color:var(--mut);font-weight:600}td:first-child,th:first-child{text-align:left}\n.chk{display:flex;gap:10px;align-items:flex-start;padding:5px 0;font-size:14px}.chk i{font-style:normal;font-weight:800;width:18px;flex:0 0 18px}.ok{color:var(--bl)}.no{color:var(--pk)}\ndetails.howto{background:var(--cd);border:1px solid var(--ln);border-radius:14px;padding:10px 14px;margin:0 0 12px}details summary{cursor:pointer;font:700 13.5px ui-monospace,monospace;color:var(--bl)}.tip{cursor:pointer;color:var(--mut);font-size:13.5px;text-align:center;padding:14px 8px;border:1px dashed var(--ln);border-radius:14px}\n.checkline{display:flex;gap:10px;align-items:center;color:var(--fg);font-size:13px;margin:10px 0}.checkline label{margin:0;color:var(--fg);font-size:13px}\n@media(max-width:420px){body{padding-left:10px;padding-right:10px}.g3{gap:7px}.g3 input{padding:10px 8px;font-size:14px}.kpi{gap:6px}.kpi b{font-size:16px}.card{padding:12px}.org{letter-spacing:.2em}}\n</style>\n</head>\n<body>\n<header><div class=\"logo\">MPS</div><div class=\"org\">Market Psychology Society</div><div class=\"tag\">Trading Calculator · lot, risk to reward, biaya, margin, risiko akun</div></header>\n\n<details class=\"howto\" open><summary>ℹ CARA PAKAI &amp; CARA MEMBACA</summary>\n<div class=\"note\"><b>Cara pakai:</b><br>1. Pilih instrumen dan arah (BUY/SELL).<br>2. Isi saldo akun dalam Rupiah. Titik ribuan muncul otomatis, contoh 15.000.000.<br>3. Isi risiko per trade (%), umumnya 0,5% sampai 2%.<br>4. Isi harga Entry dan Stop Loss (wajib), Take Profit (opsional).<br>5. Lot yang aman langsung muncul di kotak ringkasan. Buka \"Pengaturan lanjutan\" untuk spread, komisi, leverage, dan lot broker.<br><br><b>Cara membaca hasil:</b><br>• <b>Lot</b>: ukuran posisi agar rugi di Stop Loss tidak melebihi risiko yang kamu tetapkan.<br>• <b>Estimasi rugi di SL</b>: uang (Rp) yang hilang bila harga menyentuh Stop Loss, sudah termasuk biaya.<br>• <b>Risk-to-reward 1:2</b>: potensi untung dua kali lipat risikonya.<br>• <b>Cek disiplin</b>: tanda ✓ berarti lolos batas yang kamu atur, ✗ berarti perlu diperbaiki.<br>• Tab Lot, Risk to reward, Biaya, Margin, dan Risiko akun menampilkan detail tiap bagian.<br><br>Semua angka uang memakai titik pemisah ribuan. Ini alat edukasi, bukan saran trading.</div></details>\n<section class=\"card\">\n<h2>Trade yang direncanakan</h2>\n<label for=\"inst\">Instrumen</label>\n<select id=\"inst\" data-k=\"inst\"><option value=\"XAUUSD\">XAUUSD</option><option value=\"EURUSD\">EURUSD</option><option value=\"GBPUSD\">GBPUSD</option><option value=\"USDJPY\">USDJPY</option><option value=\"CUSTOM\">Kustom</option></select>\n<label>Arah</label><div class=\"dir\"><button type=\"button\" class=\"buy\" data-d=\"BUY\" aria-pressed=\"true\">BUY</button><button type=\"button\" class=\"sell\" data-d=\"SELL\" aria-pressed=\"false\">SELL</button></div>\n<div class=\"g2\"><div><label for=\"bal\">Saldo akun (Rp)</label><input id=\"bal\" data-k=\"bal\" data-rp=\"1\" inputmode=\"numeric\" autocomplete=\"off\"></div><div><label for=\"riskp\">Risiko per trade (%)</label><input id=\"riskp\" data-k=\"riskp\" inputmode=\"decimal\" autocomplete=\"off\"></div></div>\n<div class=\"g2\"><div><label for=\"kurs\">Kurs konversi (Rp per 1 USD)</label><input id=\"kurs\" data-k=\"kurs\" data-rp=\"1\" inputmode=\"numeric\" autocomplete=\"off\"></div><div class=\"note\" style=\"margin:0;align-self:end\">Harga pasar (emas, forex) dihitung dalam USD, jadi kalkulator memakai kurs ini untuk menampilkan semua hasil dalam Rupiah. Samakan dengan kurs di akun broker kamu.</div></div>\n<div class=\"g3\"><div><label for=\"entry\">Entry</label><input id=\"entry\" data-k=\"entry\" inputmode=\"decimal\" placeholder=\"harga\" autocomplete=\"off\"></div><div><label for=\"sl\">Stop loss</label><input id=\"sl\" data-k=\"sl\" inputmode=\"decimal\" placeholder=\"harga\" autocomplete=\"off\"></div><div><label for=\"tp\">Take profit</label><input id=\"tp\" data-k=\"tp\" inputmode=\"decimal\" placeholder=\"harga\" autocomplete=\"off\"></div></div>\n<details style=\"margin-top:12px\"><summary>Pengaturan lanjutan</summary>\n<div class=\"g2\"><div><label for=\"riskd\">Atau risiko tetap (Rp)</label><input id=\"riskd\" data-k=\"riskd\" data-rp=\"1\" inputmode=\"numeric\" placeholder=\"kosong = pakai %\" autocomplete=\"off\"></div><div><label for=\"lotm\">Lot manual</label><input id=\"lotm\" data-k=\"lotm\" inputmode=\"decimal\" placeholder=\"kosong = otomatis\" autocomplete=\"off\"></div></div>\n<div class=\"g3\"><div><label for=\"tp2\">TP kedua</label><input id=\"tp2\" data-k=\"tp2\" inputmode=\"decimal\" placeholder=\"opsional\" autocomplete=\"off\"></div><div><label for=\"sh\">Porsi TP1 (%)</label><input id=\"sh\" data-k=\"sh\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"wr\">Win rate (%)</label><input id=\"wr\" data-k=\"wr\" inputmode=\"decimal\" autocomplete=\"off\"></div></div>\n<div class=\"g3\"><div><label for=\"spr\">Spread (pip)</label><input id=\"spr\" data-k=\"spr\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"com\">Komisi round-turn (Rp/lot)</label><input id=\"com\" data-k=\"com\" data-rp=\"1\" inputmode=\"numeric\" autocomplete=\"off\"></div><div><label for=\"swp\">Swap (Rp/lot/malam)</label><input id=\"swp\" data-k=\"swp\" data-rp=\"1\" inputmode=\"numeric\" autocomplete=\"off\"></div></div>\n<div class=\"g3\"><div><label for=\"ngt\">Lama tahan (malam)</label><input id=\"ngt\" data-k=\"ngt\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"lev\">Leverage 1:</label><input id=\"lev\" data-k=\"lev\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"so\">Stop-out (%)</label><input id=\"so\" data-k=\"so\" inputmode=\"decimal\" autocomplete=\"off\"></div></div>\n<div class=\"g3\"><div><label for=\"cs\">Ukuran kontrak</label><input id=\"cs\" data-k=\"cs\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"pip\">Ukuran 1 pip</label><input id=\"pip\" data-k=\"pip\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"cap\">Margin maks (% saldo)</label><input id=\"cap\" data-k=\"cap\" inputmode=\"decimal\" autocomplete=\"off\"></div></div>\n<div class=\"g2\"><div><label for=\"minLot\">Lot minimum broker</label><input id=\"minLot\" data-k=\"minLot\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"lotStep\">Langkah lot broker</label><input id=\"lotStep\" data-k=\"lotStep\" inputmode=\"decimal\" autocomplete=\"off\"></div></div>\n<div class=\"checkline\"><input type=\"checkbox\" id=\"incl\" data-k=\"incl\"><label for=\"incl\">Masukkan spread dan komisi ke anggaran sizing lot</label></div>\n<div class=\"checkline\"><input type=\"checkbox\" id=\"q\" data-k=\"q\"><label for=\"q\">Mata uang kuotasi = USD (nonaktifkan untuk USDJPY)</label></div>\n<div class=\"checkline\"><input type=\"checkbox\" id=\"b\" data-k=\"b\"><label for=\"b\">Mata uang dasar = USD (untuk hitung margin)</label></div>\n<div class=\"note\">Isi ukuran kontrak, spread, komisi, swap, leverage, minimum lot, dan langkah lot sesuai spesifikasi broker serta jenis akun. Komisi di atas dimasukkan sebagai total pulang-pergi (round-turn) per lot. Jika broker menampilkan komisi per sisi, jumlahkan biaya buka dan tutup.</div>\n<div class=\"g3\"><div><label for=\"dRisk\">Disiplin: risiko maks (%)</label><input id=\"dRisk\" data-k=\"dRisk\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"dRR\">Disiplin: RR min</label><input id=\"dRR\" data-k=\"dRR\" inputmode=\"decimal\" autocomplete=\"off\"></div><div><label for=\"dCost\">Disiplin: biaya maks (% SL)</label><input id=\"dCost\" data-k=\"dCost\" inputmode=\"decimal\" autocomplete=\"off\"></div></div>\n</details>\n</section>\n\n<div class=\"kpi\" id=\"kpi\" aria-live=\"polite\"></div>\n<section class=\"card\" id=\"disc\" aria-live=\"polite\"></section>\n<nav class=\"tabs\" id=\"tabs\" aria-label=\"Bagian kalkulator\"></nav>\n<section class=\"card\" id=\"res\" aria-live=\"polite\"></section>\n<div class=\"row\"><button type=\"button\" class=\"btn f\" id=\"copy\">Salin ringkasan</button><button type=\"button\" class=\"btn p\" id=\"reset\">Atur ulang</button></div>\n<div class=\"note\" id=\"cmsg\" role=\"status\" aria-live=\"polite\"></div>\n<div class=\"tip\" id=\"tip\" role=\"button\" tabindex=\"0\" aria-label=\"Tampilkan tips berikutnya\"></div>\n<div class=\"note\" style=\"text-align:center;margin-top:16px\">Alat hitung edukasi, bukan saran keuangan atau ajakan trading. Hasil bergantung pada data dan spesifikasi broker yang kamu masukkan. Semua nilai uang ditampilkan dalam Rupiah (Rp) dengan titik pemisah ribuan, dikonversi memakai kurs yang kamu isi, dengan model kontrak linear. Forex/CFD berisiko tinggi; kerugian dapat melebihi estimasi karena slippage, gap, perubahan spread, konversi mata uang, dan aturan broker.</div>\n<div class=\"note\" style=\"text-align:center\">Data input disimpan lokal di browser perangkat ini. Hindari menyimpan data akun pada perangkat bersama dan gunakan tombol Atur ulang setelah selesai.</div>\n\n<script>\n'use strict';\nconst INST={\n XAUUSD:{cs:100,pip:.1,q:1,b:0,dec:2,spr:2.5},\n EURUSD:{cs:100000,pip:.0001,q:1,b:0,dec:5,spr:1.2},\n GBPUSD:{cs:100000,pip:.0001,q:1,b:0,dec:5,spr:1.5},\n USDJPY:{cs:100000,pip:.01,q:0,b:1,dec:3,spr:1.2},\n CUSTOM:{cs:100,pip:.1,q:1,b:0,dec:2,spr:2}\n};\nconst DEF={\n inst:'XAUUSD',cs:100,pip:.1,q:1,b:0,bal:15000000,kurs:16500,cur:'IDR',riskp:1,riskd:'',lotm:'',\n dir:'BUY',entry:'',sl:'',tp:'',tp2:'',sh:100,wr:50,spr:2.5,com:0,swp:0,ngt:0,\n lev:500,so:20,cap:20,minLot:.01,lotStep:.01,incl:1,dRisk:2,dRR:1.5,dCost:15,\n tab:'lot',nt:200,rd:30,sn:5\n};\nconst KEY='mps_calc_v2';\nconst TABS=[['lot','Lot'],['rr','Risk to reward'],['biaya','Biaya'],['margin','Margin'],['risiko','Risiko akun']];\nconst TIPS=[\n 'Rencanakan tradenya, lalu tradingkan rencananya.',\n 'SL ditentukan sebelum entry, bukan sesudah harga bergerak melawan.',\n 'Satu trade buruk tidak merusak akun. Menaikkan lot untuk membalas yang merusaknya.',\n 'Tidak masuk pasar juga sebuah keputusan trading.',\n 'Win rate bagus tidak berarti untung. Lihat hasil rata-rata setelah biaya.',\n 'Kalau lot terasa terlalu besar buat tidurmu, lot itu memang terlalu besar.',\n 'Catat alasan sebelum masuk, bukan sesudah hasilnya keluar.',\n 'Spread dan komisi dibayar di setiap trade, menang atau kalah.'\n];\nconst $=id=>document.getElementById(id);\nconst NUM_KEYS=['cs','pip','kurs','bal','riskp','riskd','lotm','entry','sl','tp','tp2','sh','wr','spr','com','swp','ngt','lev','so','cap','minLot','lotStep','dRisk','dRR','dCost','nt','rd','sn'];\nconst N=v=>{if(v===null||v===undefined||String(v).trim()==='')return NaN;const x=Number(String(v).trim().replace(',','.'));return Number.isFinite(x)?x:NaN};\nconst clamp=(x,a,b)=>Math.min(b,Math.max(a,x));\nconst dotRp=v=>String(v==null?'':v).replace(/\\D/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,'.');\nconst KURS=()=>{const x=N(G.kurs);return x>0?x:16500};\nconst usd=v=>{const x=Math.round(Math.abs(v)*KURS());return(v<0&&x>0?'-Rp ':'Rp ')+dotRp(x)};\nconst toUsdG=()=>{const k=KURS(),c=v=>{const x=N(v);return Number.isFinite(x)?String(x/k):v};return{bal:c(G.bal),riskd:c(G.riskd),com:c(G.com),swp:c(G.swp)}};\nconst pc=(v,d=1)=>Number.isFinite(v)?v.toFixed(d)+'%':'—';\nconst esc=v=>String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nlet G={...DEF},SIMR=null,SEED=7,tipIndex=0;\nconst EMBEDDED=window.parent!==window;\nlet bridgeReadResolve=null;\nconst BRIDGE_NONCE='__MPS_CALC_BRIDGE_NONCE__';\nwindow.addEventListener('message',e=>{\n if(e.source!==window.parent||!e.data||e.data.nonce!==BRIDGE_NONCE||e.data.type!=='mps-calc-storage-value'||!bridgeReadResolve)return;\n const resolve=bridgeReadResolve;bridgeReadResolve=null;resolve(e.data.value||null);\n});\nfunction loadSavedState(){\n if(!EMBEDDED){try{return Promise.resolve(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(_){return Promise.resolve(null)}}\n return new Promise(resolve=>{let settled=false;const finish=value=>{if(settled)return;settled=true;bridgeReadResolve=null;resolve(value)};bridgeReadResolve=finish;window.setTimeout(()=>finish(null),1200);try{window.parent.postMessage({type:'mps-calc-storage-get',nonce:BRIDGE_NONCE},'*')}catch(_){finish(null)}});\n}\nfunction applySavedState(saved){\n if(saved&&typeof saved==='object'&&!Array.isArray(saved)){const legacy=saved.cur!=='IDR';for(const k of Object.keys(DEF)){if(legacy&&['bal','riskd','com','swp','kurs'].includes(k))continue;if(Object.prototype.hasOwnProperty.call(saved,k))G[k]=saved[k]}}\n if(!INST[G.inst])G.inst=DEF.inst;\n if(!['BUY','SELL'].includes(G.dir))G.dir=DEF.dir;\n if(!TABS.some(t=>t[0]===G.tab))G.tab=DEF.tab;\n}\nfunction save(){\n const value=JSON.stringify(G);\n if(!EMBEDDED){try{localStorage.setItem(KEY,value)}catch(_){}return}\n try{window.parent.postMessage({type:'mps-calc-storage-set',value:value,nonce:BRIDGE_NONCE},'*')}catch(_){}\n}\nfunction num(g,k,fallback){const x=N(g[k]);return Number.isFinite(x)?x:fallback}\nfunction fmt(v,d){return Number.isFinite(v)?v.toFixed(d):'—'}\nfunction roundDownStep(value,step){if(!(value>0&&step>0))return 0;return Math.floor((value+step*1e-9)/step)*step}\nfunction validate(){\n const errors=[];\n const requiredPositive=['bal','kurs','cs','pip','lev','minLot','lotStep'];\n for(const k of requiredPositive){const v=N(G[k]);if(!(v>0))errors.push(`${({kurs:'Kurs Rupiah harus lebih dari 0.',bal:'Saldo harus lebih dari 0.',cs:'Ukuran kontrak harus lebih dari 0.',pip:'Ukuran pip harus lebih dari 0.',lev:'Leverage harus lebih dari 0.',minLot:'Lot minimum broker harus lebih dari 0.',lotStep:'Langkah lot broker harus lebih dari 0.'})[k]}`)}\n const nonnegative=['spr','com','ngt','cap','so'];\n for(const k of nonnegative){const v=N(G[k]);if(!Number.isFinite(v)||v<0)errors.push(`${({spr:'Spread tidak boleh negatif.',com:'Komisi tidak boleh negatif.',ngt:'Lama tahan tidak boleh negatif.',cap:'Batas margin tidak boleh negatif.',so:'Stop-out tidak boleh negatif.'})[k]}`)}\n if(String(G.swp).trim()!==''&&!Number.isFinite(N(G.swp)))errors.push('Swap harus berupa angka; gunakan 0 jika tidak ada.');\n if(N(G.so)>100)errors.push('Stop-out tidak boleh lebih dari 100%.');\n if(N(G.cap)>100)errors.push('Batas margin tidak boleh lebih dari 100%.');\n const fixedRisk=N(G.riskd)>0;\n if(String(G.riskp).trim()!==''&&(!Number.isFinite(N(G.riskp))||N(G.riskp)<0))errors.push('Risiko persentase harus berupa angka 0 atau lebih.');\n if(!fixedRisk&&!(N(G.riskp)>0))errors.push('Isi risiko persentase atau risiko tetap yang lebih dari 0.');\n if(String(G.riskd).trim()!==''&&!Number.isFinite(N(G.riskd)))errors.push('Risiko tetap harus berupa angka.');\n if(Number.isFinite(N(G.riskd))&&N(G.riskd)<0)errors.push('Risiko tetap tidak boleh negatif.');\n if(String(G.lotm).trim()!==''&&!Number.isFinite(N(G.lotm)))errors.push('Lot manual harus berupa angka.');\n if(Number.isFinite(N(G.lotm))&&N(G.lotm)<0)errors.push('Lot manual tidak boleh negatif.');\n if(String(G.tp2).trim()!==''&&!Number.isFinite(N(G.tp2)))errors.push('TP kedua harus berupa angka.');\n if(!Number.isFinite(N(G.sh))||N(G.sh)<0||N(G.sh)>100)errors.push('Porsi TP1 harus berupa angka 0–100%.');\n if(!Number.isFinite(N(G.wr))||N(G.wr)<0||N(G.wr)>100)errors.push('Win rate harus berupa angka 0–100%.');\n if(!Number.isFinite(N(G.dRisk))||N(G.dRisk)<=0||!Number.isFinite(N(G.dRR))||N(G.dRR)<=0||!Number.isFinite(N(G.dCost))||N(G.dCost)<0)errors.push('Batas disiplin harus valid dan tidak negatif.');\n if(!Number.isFinite(N(G.nt))||N(G.nt)<10||N(G.nt)>1000)errors.push('Jumlah trade simulasi harus 10–1.000.');\n if(!Number.isFinite(N(G.sn))||N(G.sn)<1||N(G.sn)>50)errors.push('Panjang rentetan rugi harus 1–50.');\n if(!Number.isFinite(N(G.rd))||N(G.rd)<=0||N(G.rd)>=100)errors.push('Batas drawdown harus di atas 0% dan di bawah 100%.');\n return errors;\n}\nfunction calc(){\n const g=Object.assign({},G,toUsdG()),e=N(g.entry),sl=N(g.sl),tp=N(g.tp),tp2=N(g.tp2),bal=N(g.bal),cs=N(g.cs),pip=N(g.pip),lev=N(g.lev);\n const R={ok:false,errors:validate(),dec:(INST[g.inst]&&INST[g.inst].dec)||(pip>0&&pip<.001?5:2)};\n if(R.errors.length)return R;\n if(!(e>0&&sl>0))return R;\n const dist=Math.abs(e-sl),uv=cs*(+g.q?1:1/e),spp=N(g.spr)*pip,com=N(g.com),swp=String(g.swp).trim()===''?0:N(g.swp),ng=N(g.ngt);\n Object.assign(R,{e,sl,dist,uv,bal,spp,pip});\n R.dirOK=g.dir==='BUY'?sl<e:sl>e;\n if(!R.dirOK||dist===0)return R;\n const riskUSD=N(g.riskd)>0?N(g.riskd):bal*N(g.riskp)/100;\n const perLot=dist*uv+(+g.incl?spp*uv+com:0);\n if(!(riskUSD>0&&perLot>0&&Number.isFinite(perLot)))return R;\n const lotExact=riskUSD/perLot,lotMin=N(g.minLot),lotStep=N(g.lotStep);\n const lotAuto=roundDownStep(lotExact,lotStep);\n const manual=N(g.lotm)>0,lot=manual?N(g.lotm):Math.max(lotAuto,lotMin);\n const lossSL=lot*dist*uv,costSpread=lot*spp*uv,costCom=lot*com,costSwap=lot*swp*ng;\n const costOpen=costSpread+costCom,costAll=costOpen+costSwap,lossAll=lossSL+costAll;\n const budgetOver=lossAll>riskUSD+Math.max(.01,riskUSD*1e-6);\n const lotBelowMin=!manual&&lotAuto<lotMin;\n const stepMismatch=manual&&Math.abs(lot/lotStep-Math.round(lot/lotStep))>1e-7;\n Object.assign(R,{ok:true,riskUSD,lotExact,lotAuto,lotMin,lotStep,lot,manual,lotBelowMin,stepMismatch,budgetOver,lossSL,costSpread,costCom,costOpen,costSwap,costAll,lossAll,riskPct:lossAll/bal*100,baseRiskPct:lossSL/bal*100,costPct:costAll/lossSL*100,valPip:pip*uv,distPips:dist/pip});\n R.tpOK=tp>0&&(g.dir==='BUY'?tp>e:tp<e);\n if(R.tpOK){\n  const d1=Math.abs(tp-e),t2=tp2>0&&(g.dir==='BUY'?tp2>e:tp2<e);\n  const share=clamp(N(g.sh)/100,0,1);\n  const dWeighted=t2?share*d1+(1-share)*Math.abs(tp2-e):d1;\n  R.RR=dWeighted/dist;R.profitGross=lot*dWeighted*uv;R.profitNet=R.profitGross-costAll;\n  R.costR=costAll/lossSL;R.be=(1+R.costR)/(1+R.RR)*100;\n  const w=N(g.wr)/100;R.EVR=w*(R.RR+1)-1-R.costR;R.EV=R.EVR*lossSL;\n  R.tpCostPct=R.profitGross>0?costAll/R.profitGross*100:NaN;R.t2=t2;R.tp1Share=share;\n }\n const marginPerLot=(+g.b?cs:cs*e)/lev,margin=lot*marginPerLot;\n const stopOut=N(g.so),equityAtStopOut=stopOut/100*margin,lossCapacity=bal-equityAtStopOut;\n const distStop=lossCapacity/(lot*uv);\n Object.assign(R,{marginPerLot,margin,free:bal-margin,ml0:margin>0?bal/margin*100:Infinity,mlSL:margin>0?(bal-lossAll)/margin*100:Infinity,distStop,stopRatio:dist>0?distStop/dist:NaN,marginPct:margin/bal*100,maxLot:roundDownStep((bal*N(g.cap)/100)/marginPerLot,lotStep),beP:g.dir==='BUY'?e+costAll/(lot*uv):e-costAll/(lot*uv)});\n return R;\n}\nfunction streakProb(lossProb,trades,streak){\n let states=Array(streak).fill(0);states[0]=1;let hit=0;\n for(let t=0;t<trades;t++){\n  const next=Array(streak).fill(0);\n  for(let k=0;k<streak;k++){const p=states[k];if(!p)continue;next[0]+=p*(1-lossProb);if(k+1>=streak)hit+=p*lossProb;else next[k+1]+=p*lossProb}\n  states=next;\n }\n return clamp(hit,0,1);\n}\nfunction simulate(wr,rr,costR,baseRisk,trades,ddLimit,runs,seed){\n let s=seed|0;const rnd=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};\n let ddHit=0,prof=0,mdSum=0;const finals=[];\n for(let i=0;i<runs;i++){\n  let equity=1,peak=1,maxDD=0,hit=false;\n  for(let j=0;j<trades;j++){\n   const netR=rnd()<wr?rr-costR:-(1+costR);\n   equity*=Math.max(.0001,1+baseRisk*netR);\n   if(equity>peak)peak=equity;\n   const dd=1-equity/peak;if(dd>maxDD)maxDD=dd;\n   if(!hit&&dd>=ddLimit/100)hit=true;\n  }\n  if(hit)ddHit++;if(equity>1)prof++;mdSum+=maxDD;finals.push(equity);\n }\n finals.sort((a,b)=>a-b);\n const quantile=p=>finals[Math.min(runs-1,Math.floor(p*(runs-1)))];\n return{ddHit:ddHit/runs,prof:prof/runs,md:mdSum/runs,p5:quantile(.05),p50:quantile(.5),p95:quantile(.95)};\n}\nfunction msg(R){\n if(R.errors&&R.errors.length)return`<div class=\"msg\"><b>Periksa input:</b><ul>${R.errors.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;\n if(!R.e||!R.sl)return'<div class=\"note\">Isi saldo, entry, dan stop loss untuk mulai menghitung.</div>';\n if(!R.dirOK)return`<div class=\"msg\">Untuk ${esc(G.dir)}, stop loss harus ${G.dir==='BUY'?'di bawah':'di atas'} entry.</div>`;\n return'<div class=\"note\">Perhitungan belum tersedia. Periksa kembali nilai input.</div>';\n}\nfunction tLot(R){\n if(!R.ok)return msg(R);\n return`${R.lotBelowMin?'<div class=\"msg\">Lot hasil sizing berada di bawah minimum broker. Kalkulator menampilkan lot minimum, tetapi risikonya dapat melebihi anggaran.</div>':''}\n ${R.budgetOver?'<div class=\"warn\">Risiko aktual termasuk biaya melebihi anggaran risiko yang ditetapkan. Kurangi lot atau sesuaikan parameter.</div>':''}\n ${R.stepMismatch?'<div class=\"warn\">Lot manual tidak sesuai kelipatan langkah lot broker.</div>':''}\n <div class=\"r\"><span>Anggaran risiko</span><span class=\"pk\">${usd(R.riskUSD)}</span></div>\n <div class=\"r\"><span>Jarak SL</span><span>${fmt(R.dist,R.dec)} (${fmt(R.distPips,1)} pip)</span></div>\n <div class=\"r\"><span>Lot ideal sebelum pembulatan</span><span>${fmt(R.lotExact,4)}</span></div>\n <div class=\"r\"><span>Lot otomatis sesuai langkah</span><span>${fmt(R.lotAuto,3)}</span></div>\n <div class=\"r\"><span>Lot yang dihitung${R.manual?' (manual)':''}</span><span class=\"bl\">${fmt(R.lot,3)}</span></div>\n <div class=\"r\"><span>Rugi harga di SL</span><span>${usd(-R.lossSL)}</span></div>\n <div class=\"r\"><span>Biaya total termasuk swap</span><span>${usd(-R.costAll)}</span></div>\n <div class=\"r\"><span>Total estimasi rugi di SL</span><span class=\"pk\">${usd(-R.lossAll)} (${pc(R.riskPct,2)} saldo)</span></div>\n <div class=\"r\"><span>Nilai 1 pip per 1 lot</span><span>${usd(R.valPip)}</span></div>\n <div class=\"note\">Sizing otomatis membulatkan lot ke bawah sesuai langkah broker. Jika lot minimum lebih besar dari hasil sizing, angka minimum ditampilkan dengan peringatan risiko.</div>`;\n}\nfunction rrButtons(){return[1,2,3].map(x=>`<button type=\"button\" class=\"btn\" data-qrr=\"${x}\">TP 1:${x}</button>`).join('')}\nfunction tRR(R){\n if(!R.ok)return msg(R);\n if(!R.tpOK)return`<div class=\"note\">Isi take profit atau pilih rasio target di bawah untuk menghitung risk-to-reward.</div><div class=\"row\">${rrButtons()}</div>`;\n return`<div class=\"r\"><span>Risk-to-reward kotor${R.t2?' (gabungan TP1 + TP2)':''}</span><span class=\"bl\">1 : ${fmt(R.RR,2)}</span></div>\n <div class=\"r\"><span>Untung kotor di target</span><span>${usd(R.profitGross)}</span></div>\n <div class=\"r\"><span>Untung bersih estimasi setelah biaya</span><span class=\"bl\">${usd(R.profitNet)}</span></div>\n <div class=\"r\"><span>Rugi estimasi jika SL kena</span><span class=\"pk\">${usd(-R.lossAll)}</span></div>\n <div class=\"r\"><span>Win rate impas setelah biaya</span><span>${pc(R.be,2)}</span></div>\n <div class=\"r\"><span>Ekspektasi per trade pada win rate ${fmt(N(G.wr),1)}%</span><span class=\"${R.EVR>=0?'bl':'pk'}\">${R.EVR>=0?'+':''}${fmt(R.EVR,2)}R (${usd(R.EV)})</span></div>\n <div class=\"note\">1R di sini adalah rugi harga pada SL sebelum biaya (${usd(R.lossSL)}). Ekspektasi memakai biaya sebagai bagian dari hasil menang maupun kalah. Angka win rate harus berasal dari catatan trading yang representatif.</div>\n <div class=\"row\">${rrButtons()}</div>`;\n}\nfunction tBiaya(R){\n if(!R.ok)return msg(R);\n const cl=R.costPct<=10?'bl':R.costPct<=20?'':'pk';\n return`<div class=\"r\"><span>Spread (${fmt(N(G.spr),2)} pip)</span><span>${usd(R.costSpread)}</span></div>\n <div class=\"r\"><span>Komisi round-turn</span><span>${usd(R.costCom)}</span></div>\n <div class=\"r\"><span>Swap (${fmt(N(G.ngt),1)} malam)</span><span>${usd(R.costSwap)}</span></div>\n <div class=\"r\"><span>Total biaya estimasi</span><span class=\"pk\">${usd(R.costAll)}</span></div>\n <div class=\"r\"><span>Biaya sebagai % dari rugi harga SL</span><span class=\"${cl}\">${pc(R.costPct,2)}</span></div>\n ${R.tpOK?`<div class=\"r\"><span>Biaya sebagai % dari target kotor</span><span>${pc(R.tpCostPct,2)}</span></div>`:''}\n <div class=\"r\"><span>Harga impas estimasi setelah biaya</span><span>${fmt(R.beP,R.dec)}</span></div>\n <div class=\"note\">Spread/komisi/swap adalah estimasi berdasarkan input. Swap aktual dapat berbeda menurut arah, hari rollover, simbol, dan kebijakan broker. Swap negatif berarti biaya; swap positif berarti kredit.</div>`;\n}\nfunction tMargin(R){\n if(!R.ok)return msg(R);\n const ratio=R.stopRatio;\n return`<div class=\"r\"><span>Margin terpakai</span><span>${usd(R.margin)} (${pc(R.marginPct,2)} saldo)</span></div>\n <div class=\"r\"><span>Margin bebas estimasi</span><span>${usd(R.free)}</span></div>\n <div class=\"r\"><span>Margin level saat entry</span><span>${fmt(R.ml0,1)}%</span></div>\n <div class=\"r\"><span>Margin level jika SL kena</span><span class=\"${R.mlSL<N(G.so)*2?'pk':''}\">${fmt(R.mlSL,1)}%</span></div>\n <div class=\"r\"><span>Jarak harga teoritis ke stop-out</span><span>${fmt(R.distStop,R.dec)} (${fmt(R.distStop/R.pip,1)} pip)</span></div>\n <div class=\"r\"><span>Jarak stop-out dibanding jarak SL</span><span class=\"${ratio>=3?'bl':'pk'}\">${fmt(ratio,2)}×</span></div>\n <div class=\"r\"><span>Lot maksimum pada batas margin ${fmt(N(G.cap),1)}%</span><span>${fmt(R.maxLot,3)}</span></div>\n <div class=\"note\">Estimasi margin memakai leverage dan nilai kontrak yang dimasukkan, dengan nilai uang dikonversi memakai kurs Rupiah yang diisi. Jarak stop-out mengabaikan posisi lain, perubahan margin, spread yang melebar, komisi, swap, slippage, dan aturan broker. Ini bukan prediksi harga likuidasi.</div>`;\n}\nfunction tRisiko(R){\n const baseRisk=R.ok?R.baseRiskPct/100:(Number.isFinite(N(G.riskp))?N(G.riskp)/100:0);\n const wr=clamp(Number.isFinite(N(G.wr))?N(G.wr)/100:0.5,0,1),n=clamp(Math.round(Number.isFinite(N(G.sn))?N(G.sn):5),1,50),M=clamp(Math.round(Number.isFinite(N(G.nt))?N(G.nt):200),10,1000);\n const recovery=[5,10,20,30,40,50].map(d=>`<tr><td>-${d}%</td><td>+${(d/(100-d)*100).toFixed(1)}%</td></tr>`).join('');\n const streak=[3,5,8,10,15,20].map(k=>`<tr><td>${k} rugi beruntun</td><td>${pc(Math.pow(1-baseRisk,k)*100,2)}</td></tr>`).join('');\n const probability=streakProb(1-wr,M,n);\n const sim=SIMR?`<div class=\"r\"><span>Peluang drawdown menyentuh ${fmt(N(G.rd),1)}%</span><span class=\"pk\">${pc(SIMR.ddHit*100,2)}</span></div>\n <div class=\"r\"><span>Peluang modal akhir di atas awal</span><span>${pc(SIMR.prof*100,2)}</span></div>\n <div class=\"r\"><span>Rata-rata drawdown maksimum</span><span>${pc(SIMR.md*100,2)}</span></div>\n <div class=\"r\"><span>Modal akhir (persentil 5 / 50 / 95)</span><span>${fmt(SIMR.p5*100,1)}% / ${fmt(SIMR.p50*100,1)}% / ${fmt(SIMR.p95*100,1)}%</span></div>`:'';\n return`<h2>Pemulihan drawdown</h2><table><tr><th>Penurunan</th><th>Kenaikan untuk pulih</th></tr>${recovery}</table>\n <h2 style=\"margin-top:16px\">Dampak rugi beruntun (risiko harga ${pc(baseRisk*100,2)} per trade)</h2><table><tr><th>Kejadian</th><th>Sisa saldo</th></tr>${streak}</table>\n <h2 style=\"margin-top:16px\">Peluang rentetan rugi</h2><div class=\"g2\"><div><label for=\"sn\">Panjang rentetan</label><input id=\"sn\" data-k=\"sn\" inputmode=\"numeric\" value=\"${esc(G.sn)}\"></div><div><label for=\"nt\">Jumlah trade</label><input id=\"nt\" data-k=\"nt\" inputmode=\"numeric\" value=\"${esc(G.nt)}\"></div></div>\n <div class=\"r\"><span>Peluang minimal sekali ${n} rugi beruntun dalam ${M} trade (win rate ${fmt(wr*100,1)}%)</span><span class=\"pk\">${pc(probability*100,2)}</span></div>\n <h2 style=\"margin-top:16px\">Simulasi Monte Carlo · 5.000 jalur</h2><div class=\"g2\"><div><label for=\"rd\">Ambang drawdown (%)</label><input id=\"rd\" data-k=\"rd\" inputmode=\"decimal\" value=\"${esc(G.rd)}\"></div><div><label>RR yang dipakai</label><input value=\"${R&&R.tpOK?'1 : '+fmt(R.RR,2):'isi TP dulu'}\" readonly></div></div>\n <div class=\"row\"><button type=\"button\" class=\"btn f\" id=\"runsim\">Jalankan simulasi</button></div>${sim}\n <div class=\"note\">Simulasi menggunakan persentase risiko harga terhadap ekuitas berjalan, RR kotor, biaya relatif terhadap risiko harga, dan hasil trade independen. Ini model matematis sederhana, bukan ramalan; tidak memodelkan perubahan win rate, korelasi, slippage, gap, atau perubahan kondisi pasar.</div>`;\n}\nfunction discipline(R){\n if(!R.ok)return'<h2>Cek disiplin</h2><div class=\"note\">Lengkapi input yang diperlukan untuk melihat pemeriksaan disiplin.</div>';\n const riskLimit=N(G.dRisk),rrLimit=N(G.dRR),costLimit=N(G.dCost),cap=N(G.cap);\n const checks=[\n  [R.riskPct<=riskLimit,`Risiko aktual ${pc(R.riskPct,2)} (batas ${fmt(riskLimit,2)}%)`],\n  [R.tpOK&&R.RR>=rrLimit,R.tpOK?`Risk-to-reward 1:${fmt(R.RR,2)} (minimal 1:${fmt(rrLimit,2)})`:'Take profit belum valid'],\n  [R.costPct<=costLimit,`Biaya ${pc(R.costPct,2)} dari rugi harga SL (batas ${fmt(costLimit,2)}%)`],\n  [R.marginPct<=cap,`Margin ${pc(R.marginPct,2)} saldo (batas ${fmt(cap,2)}%)`],\n  [!R.budgetOver,'Risiko aktual tidak melebihi anggaran risiko'],\n  [!R.lotBelowMin&&!R.stepMismatch,'Lot memenuhi minimum dan langkah broker'],\n  [R.stopRatio>=3,`Jarak stop-out teoritis ${fmt(R.stopRatio,2)}× jarak SL (acuan 3×)`]\n ];\n const passed=checks.filter(x=>x[0]).length;\n return`<h2>Cek disiplin · lolos ${passed} dari ${checks.length}</h2>${checks.map(x=>`<div class=\"chk\"><i class=\"${x[0]?'ok':'no'}\">${x[0]?'✓':'✗'}</i><span>${esc(x[1])}</span></div>`).join('')}<div class=\"note\">Lolos seluruh pemeriksaan bukan jaminan profit atau keamanan akun. Ini hanya checklist berdasarkan batas yang kamu masukkan.</div>`;\n}\nfunction render(){\n const R=calc();\n $('kpi').innerHTML=`<div><small>Lot</small><b>${R.ok?fmt(R.lot,3):'–'}</b></div><div><small>Estimasi rugi di SL</small><b>${R.ok?usd(-R.lossAll):'–'}</b></div><div><small>Risk-to-reward</small><b>${R.ok&&R.tpOK?'1:'+fmt(R.RR,1):'–'}</b></div>`;\n $('disc').innerHTML=discipline(R);\n $('tabs').innerHTML=TABS.map(t=>`<button type=\"button\" data-t=\"${t[0]}\" class=\"${G.tab===t[0]?'on':''}\" aria-pressed=\"${G.tab===t[0]}\">${t[1]}</button>`).join('');\n renderRes(R);\n document.querySelectorAll('[data-d]').forEach(b=>{const active=b.dataset.d===G.dir;b.classList.toggle('on',active);b.setAttribute('aria-pressed',String(active))});\n}\nfunction renderRes(R=calc()){\n const views={lot:tLot,rr:tRR,biaya:tBiaya,margin:tMargin,risiko:tRisiko};\n $('res').innerHTML=views[G.tab](R);\n}\nfunction runSim(){\n const R=calc();\n if(!(R.ok&&R.tpOK)){$('cmsg').textContent='Lengkapi trade dan take profit yang valid sebelum menjalankan simulasi.';return}\n $('cmsg').textContent='Simulasi sedang dihitung…';\n const trades=clamp(Math.round(N(G.nt)),10,1000);\n SIMR=simulate(N(G.wr)/100,R.RR,R.costR,R.lossSL/R.bal,trades,N(G.rd),5000,++SEED);\n $('cmsg').textContent='Simulasi selesai. Hasil bersifat ilustratif.';\n renderRes(R);\n}\nfunction fill(){\n document.querySelectorAll('[data-k]').forEach(el=>{\n  if(el.closest('#res'))return;\n  const v=G[el.dataset.k];\n  if(el.type==='checkbox')el.checked=!!Number(v);\n  else el.value=el.dataset.rp?dotRp(v):(v??'');\n });\n}\nfunction resetAll(){\n G={...DEF};SIMR=null;save();fill();$('cmsg').textContent='Pengaturan dikembalikan ke nilai awal.';render();\n}\ndocument.addEventListener('input',e=>{\n const el=e.target;if(!el.dataset||!el.dataset.k)return;\n if(el.dataset.rp){const d=el.value.replace(/\\D/g,'');el.value=dotRp(d);G[el.dataset.k]=d}else G[el.dataset.k]=el.type==='checkbox'?(el.checked?1:0):el.value;\n if(el.dataset.k==='inst'){\n  const p=INST[el.value]||INST.CUSTOM;\n  Object.assign(G,{cs:p.cs,pip:p.pip,q:p.q,b:p.b,spr:p.spr});\n  fill();\n }\n save();SIMR=null;render();\n});\ndocument.addEventListener('click',e=>{\n const target=e.target.closest('button');\n if(!target)return;\n if(target.dataset.d){G.dir=target.dataset.d;save();SIMR=null;render();return}\n if(target.dataset.t){G.tab=target.dataset.t;save();render();return}\n if(target.dataset.qrr){\n  const R=calc();if(!R.ok)return;\n  const multiple=Number(target.dataset.qrr),targetPrice=G.dir==='BUY'?R.e+multiple*R.dist:R.e-multiple*R.dist;\n  G.tp=targetPrice.toFixed(R.dec);$('tp').value=G.tp;save();SIMR=null;render();return;\n }\n if(target.id==='runsim'){runSim();return}\n});\n$('copy').addEventListener('click',async()=>{\n const R=calc();if(!R.ok){$('cmsg').textContent='Lengkapi input trade sebelum menyalin.';return}\n const summary=`MPS Trading Calculator\\n${G.inst} ${G.dir}\\nEntry ${R.e} · SL ${R.sl}${R.tpOK?' · TP '+G.tp:''}\\nLot ${fmt(R.lot,3)} · Estimasi rugi di SL ${usd(R.lossAll)} (${fmt(R.riskPct,2)}%)${R.tpOK?'\\nRR 1:'+fmt(R.RR,2)+' · Untung bersih estimasi '+usd(R.profitNet):''}\\nBiaya ${usd(R.costAll)} · Margin estimasi ${usd(R.margin)}\\nCatatan: estimasi edukasi; hasil aktual tergantung broker dan eksekusi.`;\n try{if(!navigator.clipboard||!window.isSecureContext)throw new Error('clipboard unavailable');await navigator.clipboard.writeText(summary);$('cmsg').textContent='Ringkasan tersalin.'}\n catch(_){$('cmsg').textContent='Clipboard tidak tersedia. Buka melalui HTTPS dan izinkan akses clipboard.'}\n});\n$('reset').addEventListener('click',resetAll);\nfunction nextTip(){tipIndex=(tipIndex+1)%TIPS.length;$('tip').textContent=TIPS[tipIndex]}\n$('tip').addEventListener('click',nextTip);\n$('tip').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();nextTip()}});\n(async()=>{applySavedState(await loadSavedState());fill();$('tip').textContent=TIPS[0];render()})();\n</script>\n</body>\n</html>";
 
 
 
@@ -5397,7 +5476,7 @@ function ingestTradingSignal_(input) {
 }
 
 function apiGetTradingSignals(session,filters) {
-  const member=requireMember_(session);
+  const member=requireVipPortal_(session,'Trading Signals');
   consumeRateLimit_('mps_signal_read_'+sha256_(member.memberId).slice(0,24),30,60,'Permintaan Trading Signals terlalu sering.');
   const sheets=getTradingSignalsSheets_(),last=sheets.signals.getLastRow(),rows=last>1?sheets.signals.getRange(2,1,last-1,MPS_TRADING_SIGNALS.headers.signals.length).getValues():[];
   const f=filters||{},botFilter=String(f.botId||'').toUpperCase(),instrumentFilter=String(f.instrument||'').toUpperCase(),statusFilter=String(f.status||'').toUpperCase(),tfFilter=String(f.timeframe||'').toUpperCase();
@@ -5411,7 +5490,7 @@ function apiGetTradingSignals(session,filters) {
 }
 
 function apiGetTradingSignalHistory(session,signalId) {
-  const member=requireMember_(session);
+  const member=requireVipPortal_(session,'Trading Signals');
   consumeRateLimit_('mps_signal_history_'+sha256_(member.memberId).slice(0,24),30,60,'Permintaan riwayat signal terlalu sering.');
   const id=String(signalId||'').trim();
   if(!/^[A-Za-z0-9_-]{8,80}$/.test(id))throw new Error('SIGNAL_ID_TIDAK_VALID.');
@@ -5822,4 +5901,331 @@ function apiAdminReviewRegularRenewal(session,renewalRef,decision,note){
   let notification={ok:false};try{notification=enqueueMpsRegularRenewalDecisionNotices_(key,memberId,action,String(memberBefore&&memberBefore[18]||''),periodEnd);runMpsVipFollowupQueue_(5);}catch(queueErr){console.error('Regular renewal notice queue deferred: '+safeErrorMessage_(queueErr));}
   const notificationWarning=notification&&notification.ok?'':'Pemberitahuan Telegram masuk antrean atau perlu diperiksa Admin.';
   return {ok:true,status:action==='approve'?'Perpanjangan disetujui. Masa aktif Regular diperbarui sampai '+formatDateForClient_(periodEnd)+'.':'Bukti perpanjangan ditolak.',notificationWarning:notificationWarning,auditWarning:audit?'':'Audit log perlu diperiksa.'};
+}
+
+
+/* ======================================================================
+ * TAMBAHAN v4.9 — PREVIEW VIP 1x (maksimal 2 jatah per orang)
+ * Jatah 1: pengunjung publik. Jatah 2: calon member yang sudah mendaftar tetapi belum disetujui.
+ * Jatah dicatat di tab "MPS Request Ledger" yang sudah ada (tanpa tab baru, tanpa migrasi).
+ * Paket preview hanya berisi contoh/ringkasan: tanpa file PDF, tanpa data Pulse/Signals, tanpa
+ * isi analisis berita, tanpa kode Calculator. Semua menu VIP tetap dikunci requireVipPortal_.
+ * ====================================================================== */
+const MPS_PREVIEW = Object.freeze({
+  seconds: 600,                 // lama tampil preview
+  hourlyGlobalCap: 200,         // total percobaan klaim per jam (semua pengunjung)
+  perDeviceHourly: 6,           // percobaan per perangkat per jam
+  blockedApplicantStatus: ['Ditolak', 'Disetujui', 'Aktif', 'Menunggu Aktivasi', 'Menunggu Undangan'],
+  applicantNeedsSubmission: false  // true = calon member wajib sudah kirim deposit/bukti QRIS
+});
+
+function previewNormUser_(value) {
+  const v = String(value || '').trim().replace(/^@/, '').toLowerCase();
+  return /^[a-z0-9_]{5,32}$/.test(v) ? v : '';
+}
+function previewKey_(prefix, value) { return 'PV-' + prefix + '-' + sha256_(prefix + '|' + String(value)).slice(0, 40); }
+
+function previewLedgerHas_(ledger, ids) {
+  for (let i = 0; i < ids.length; i++) if (findMpsRequestLedgerRow_(ledger, ids[i])) return true;
+  return false;
+}
+
+/** Endpoint publik. Mengembalikan paket preview satu kali, atau penolakan yang ramah. */
+function apiClaimPreview(payload) {
+  payload = payload && typeof payload === 'object' ? payload : {};
+  if (payload.website) return { ok: false, error: 'Permintaan tidak valid.' };
+  const device = String(payload.device || '').toLowerCase();
+  const username = previewNormUser_(payload.telegram);
+  const appRef = String(payload.applicationRef || '').trim().toUpperCase();
+  if (!/^[a-f0-9]{32,64}$/.test(device)) return { ok: false, error: 'Perangkat tidak dikenali. Muat ulang halaman lalu coba lagi.' };
+  if (!username) return { ok: false, error: 'Isi username Telegram yang valid (5-32 karakter huruf, angka, atau garis bawah).' };
+  const tier = appRef ? 'APPLICANT' : 'PUBLIC';
+  consumeRateLimit_('mps_preview_global_' + Math.floor(Date.now() / 3600000), MPS_PREVIEW.hourlyGlobalCap, 3600, 'Preview sedang ramai. Coba lagi sebentar lagi.');
+  consumeRateLimit_('mps_preview_dev_' + sha256_(device).slice(0, 24), MPS_PREVIEW.perDeviceHourly, 3600, 'Terlalu banyak percobaan dari perangkat ini. Coba lagi satu jam lagi.');
+
+  const ledger = getMpsRequestLedgerSheet_();
+  let ids, usedMsg, appRow = null;
+  if (tier === 'PUBLIC') {
+    ids = [previewKey_('D', device), previewKey_('U', username)];
+    usedMsg = 'Jatah preview publik untuk perangkat atau username ini sudah dipakai. Daftar sebagai calon member untuk mendapat satu preview lagi.';
+  } else {
+    if (!/^MPS-APP-[A-F0-9]{20}$/.test(appRef)) return { ok: false, error: 'Application Ref tidak valid.' };
+    const apps = getMpsApplicationsSheet_(), row = findMpsApplicationRow_(apps, appRef);
+    if (!row) return { ok: false, error: 'Application Ref tidak ditemukan.' };
+    appRow = apps.getRange(row, 1, 1, MPS_APPLICATIONS.headers.length).getValues()[0];
+    if (previewNormUser_(appRow[3]) && previewNormUser_(appRow[3]) !== username) return { ok: false, error: 'Username Telegram tidak cocok dengan pendaftaran.' };
+    const status = String(appRow[7] || '').trim();
+    if (MPS_PREVIEW.blockedApplicantStatus.indexOf(status) >= 0) return { ok: false, error: 'Pendaftaran ini sudah diproses. Masuk memakai ID Member dan PIN.' };
+    if (MPS_PREVIEW.applicantNeedsSubmission && ['Menunggu Deposit', 'Menunggu Pembayaran'].indexOf(status) >= 0) return { ok: false, error: 'Kirim deposit atau bukti pembayaran terlebih dahulu untuk membuka preview ini.' };
+    ids = [previewKey_('A', appRef), previewKey_('T', username)];
+    usedMsg = 'Jatah preview calon member untuk pendaftaran ini sudah dipakai. Selesaikan pendaftaran untuk membuka seluruh menu VIP.';
+  }
+  if (previewLedgerHas_(ledger, ids)) return { ok: false, error: usedMsg };
+
+  const pack = buildMpsPreviewPack_(tier);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    if (previewLedgerHas_(ledger, ids)) return { ok: false, error: usedMsg };
+    const now = new Date(), action = tier === 'PUBLIC' ? 'PREVIEW_PUBLIC' : 'PREVIEW_APPLICANT';
+    ids.forEach(function (id) { ledger.appendRow([id, sha256_(id), 'COMPLETED', now, now, action, tier === 'APPLICANT' ? appRef : '', '', 'Preview 1x digunakan']); });
+  } finally { try { lock.releaseLock(); } catch (e) {} }
+  recordMpsAudit_('PUBLIC', sha256_(device).slice(0, 12), 'PREVIEW_CLAIM', tier, 'SUCCESS', 'Preview VIP 1x diberikan (' + tier + ').');
+  pack.expiresAt = new Date(Date.now() + MPS_PREVIEW.seconds * 1000).toISOString();
+  pack.seconds = MPS_PREVIEW.seconds;
+  return pack;
+}
+
+function previewCut_(value, max) { const s = String(value == null ? '' : value).replace(/\s+/g, ' ').trim(); return s.length > max ? s.slice(0, max - 1) + '…' : s; }
+
+function buildMpsPreviewPack_(tier) {
+  const menus = [];
+  // Dashboard: hanya agregat yang memang sudah publik.
+  let dash = { samples: [], stats: [] };
+  try {
+    const d = buildMpsDashboard_();
+    dash.stats = [{ label: 'Member terverifikasi', value: String(d.totalMembers || 0) }, { label: 'Negara', value: String((d.countries || []).length) }];
+    dash.samples = (d.countries || []).slice(0, 3).map(function (c) { return { title: previewCut_(c.country, 40), meta: String(c.count) + ' member', text: '' }; });
+  } catch (e) {}
+  menus.push({ id: 'dashboard', title: 'Dashboard', tagline: 'Statistik komunitas terverifikasi, tanpa data pribadi.', stats: dash.stats, samples: dash.samples, locked: ['Grafik penuh per negara dan per bulan'] });
+  // Learning: judul, kategori, level; tanpa ID/file.
+  let learn = [], learnTotal = 0;
+  try {
+    const rows = readMpsContentRows_(MPS_LEARNING_CATALOG.sheet, MPS_LEARNING_CATALOG.headers).filter(function (r) { return r.Status === 'Published'; });
+    learnTotal = rows.length;
+    learn = rows.sort(function (a, b) { return Number(a['Sort Order'] || 0) - Number(b['Sort Order'] || 0); }).slice(0, 5)
+      .map(function (r) { return { title: previewCut_(r.Title, 80), meta: previewCut_(r.Category, 30) + ' · ' + previewCut_(r.Level, 20), text: previewCut_(r.Description, 110) }; });
+  } catch (e) {}
+  menus.push({ id: 'learning', title: 'Learning Room', tagline: 'Materi PDF terstruktur dengan penanda progres belajar.', stats: [{ label: 'Materi tersedia', value: String(learnTotal) }], samples: learn, locked: ['Buka dan unduh materi PDF', 'Progres belajar pribadi'] });
+  // News & Review = PUBLIK (keputusan produk). Ditampilkan sebagai menu terbuka, bukan fasilitas VIP.
+  let news = [];
+  try {
+    news = readMpsContentRows_(MPS_CONTENT.newsSheet, MPS_CONTENT.newsHeaders)
+      .filter(function (r) { return r.Status === 'Published'; })
+      .sort(function (a, b) { return dateMs_(b['Published At']) - dateMs_(a['Published At']); }).slice(0, 3)
+      .map(function (r) { return { title: previewCut_(r.Title, 100), meta: previewCut_(r.Category, 30), text: '' }; });
+  } catch (e) {}
+  menus.push({ id: 'news', title: 'News & Review', tagline: 'TERBUKA UNTUK PUBLIK: berita dan ulasan makro bisa dibaca semua pengunjung tanpa login.', stats: [], samples: news, locked: [] });
+  menus.push({ id: 'pulse', title: 'Market Pulse', tagline: 'Pembacaan pulse pasar dari data historis MPS.', stats: [], samples: [], locked: ['Data dan grafik Market Pulse', 'Heatmap pasar'] });
+  menus.push({ id: 'signals', title: 'Trading Signals', tagline: 'Sinyal bot dengan filter instrumen, timeframe, dan status.', stats: [], samples: [], locked: ['Daftar sinyal dan statusnya'] });
+  menus.push({ id: 'calculator', title: 'Calculator VIP', tagline: 'Kalkulator trading dalam Rupiah dengan kurs per 1 USD yang bisa diatur.', stats: [], samples: [], locked: ['Seluruh kalkulator dan penyimpanan pengaturan pribadi'] });
+  menus.push({ id: 'journal', title: 'Jurnal & Disiplin', tagline: 'Catat trade dan evaluasi disiplin secara rutin.', stats: [], samples: [], locked: ['Jurnal pribadi'] });
+  return { ok: true, tier: tier, menus: menus };
+}
+
+
+/* ======================================================================
+ * TAMBAHAN v4.9 — RODA UNDIAN MEMBER VIP
+ * Tanpa tab baru: hasil undian dicatat di tab "MPS Request Ledger" yang sudah ada (id WHEEL-YYYY-MM).
+ * Tiket = 1 dasar per Member VIP aktif + 1 per materi Learning selesai (maksimal +5).
+ * Pemenang dipilih backend (acak aman, tanpa pengembalian, berbobot tiket). Roda di layar hanya animasi.
+ * Satu periode hanya bisa diundi satu kali dan tidak bisa diulang.
+ * ====================================================================== */
+const MPS_WHEEL = Object.freeze({ maxPrizes: 12, learningBonusCap: 5, prefix: 'WHEEL-' });
+
+function wheelSecureInt_(max) {
+  max = Math.floor(Number(max));
+  if (!(max >= 1)) throw new Error('Rentang pengacak tidak valid.');
+  const limit = Math.floor(4294967296 / max) * max;
+  for (let i = 0; i < 60; i++) {
+    const n = parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 8), 16);
+    if (n < limit) return n % max;
+  }
+  throw new Error('Pengacak aman tidak tersedia. Coba lagi.');
+}
+
+function wheelMask_(id) { const s = String(id || ''); return s.length > 8 ? s.slice(0, 6) + '••••' + s.slice(-2) : '••••'; }
+
+/** Mengembalikan {memberId: jumlahTiket} untuk Member VIP aktif. Read-only. */
+function wheelBuildTickets_() {
+  const sheet = getMemberSheet_(), last = sheet.getLastRow();
+  const access = openDatabase_().getSheetByName('VIP Access');
+  if (!access || access.getLastRow() < 2) throw new Error('Data verifikasi VIP tidak ditemukan. Hubungi admin MPS.');
+  const vipOk = {};
+  access.getRange(2, 1, access.getLastRow() - 1, 7).getDisplayValues().forEach(function (r) {
+    if (String(r[6] || '') === 'Aktif') vipOk[String(r[0] || '').toUpperCase()] = true;
+  });
+  const tickets = {};
+  if (last >= 2) {
+    sheet.getRange(2, 1, last - 1, MPS.headers.length).getValues().forEach(function (r) {
+      const id = String(r[0] || '').trim().toUpperCase();
+      if (!/^MPS-(?:[A-F0-9]{8}|[A-F0-9]{10})$/.test(id)) return;
+      if (String(r[29] || '').trim() !== 'Aktif' || !vipOk[id]) return;
+      tickets[id] = 1;
+    });
+  }
+  const done = {};
+  readMpsContentRows_(MPS_LEARNING_PROGRESS.sheet, MPS_LEARNING_PROGRESS.headers).forEach(function (r) {
+    if (r.Completed === true || String(r.Completed).toLowerCase() === 'true') {
+      const id = String(r['Member ID'] || '').toUpperCase();
+      if (tickets[id]) { done[id] = done[id] || {}; done[id][String(r['File ID'])] = 1; }
+    }
+  });
+  Object.keys(done).forEach(function (id) { tickets[id] += Math.min(MPS_WHEEL.learningBonusCap, Object.keys(done[id]).length); });
+  return tickets;
+}
+
+function wheelReadDraws_(ledger) {
+  const last = ledger.getLastRow();
+  if (last < 2) return [];
+  const ids = ledger.getRange(2, 1, last - 1, 1).getDisplayValues(), found = [];
+  for (let i = 0; i < ids.length; i++) if (String(ids[i][0]).indexOf(MPS_WHEEL.prefix) === 0) found.push({ id: String(ids[i][0]), row: i + 2 });
+  found.sort(function (a, b) { return a.id < b.id ? 1 : -1; });
+  return found.slice(0, 5).map(function (f) {
+    const d = safeParseJson_(String(ledger.getRange(f.row, 9).getDisplayValue() || ''), null);
+    return d && d.period && Array.isArray(d.winners) ? d : null;
+  }).filter(function (d) { return d; });
+}
+
+function wheelView_(draw, full, memberId) {
+  return {
+    period: draw.period, drawnAt: draw.drawnAt, prizes: draw.prizes, eligible: draw.eligible, totalTickets: draw.totalTickets,
+    winners: draw.winners.map(function (w) { return { member: full ? w.id : wheelMask_(w.id), prize: w.prize, mine: !!memberId && String(w.id) === String(memberId) }; })
+  };
+}
+
+/** Member VIP: tiket sendiri dan hasil undian terbaru. */
+function apiGetWheelInfo(session) {
+  const member = requireVipPortal_(session, 'Roda Undian');
+  consumeRateLimit_('mps_wheel_info_' + sha256_(member.memberId).slice(0, 24), 20, 60, 'Permintaan Roda Undian terlalu sering. Tunggu satu menit lalu coba kembali.');
+  const tickets = wheelBuildTickets_(), memberId = String(member.memberId).toUpperCase();
+  let total = 0, count = 0;
+  Object.keys(tickets).forEach(function (k) { total += tickets[k]; count++; });
+  const draws = wheelReadDraws_(getMpsRequestLedgerSheet_()).map(function (d) { return wheelView_(d, false, memberId); });
+  return { ok: true, myTickets: tickets[memberId] || 0, eligible: count, totalTickets: total, draws: draws,
+    rule: '1 tiket untuk setiap Member VIP aktif, ditambah 1 tiket per materi Learning yang selesai (maksimal tambahan ' + MPS_WHEEL.learningBonusCap + ').' };
+}
+
+/** Super Admin: ringkasan peserta dan riwayat lengkap. */
+function apiAdminGetWheelInfo(session) {
+  const admin = requireSuperAdmin_(session);
+  consumeRateLimit_('mps_admin_wheel_info_' + sha256_(String(admin.actorId || admin.role)).slice(0, 20), 20, 60, 'Permintaan terlalu sering. Coba lagi sebentar.');
+  const tickets = wheelBuildTickets_();
+  let total = 0, count = 0;
+  Object.keys(tickets).forEach(function (k) { total += tickets[k]; count++; });
+  return { ok: true, eligible: count, totalTickets: total, suggestedWinners: Math.max(1, Math.floor(count / 20)),
+    draws: wheelReadDraws_(getMpsRequestLedgerSheet_()).map(function (d) { return wheelView_(d, true, ''); }) };
+}
+
+/** Super Admin: jalankan undian satu periode. Tidak bisa diulang untuk periode yang sama. */
+function apiAdminRunWheelDraw(session, payload) {
+  const admin = requireSuperAdmin_(session);
+  payload = payload && typeof payload === 'object' ? payload : {};
+  consumeRateLimit_('mps_admin_wheel_run_' + sha256_(String(admin.actorId || admin.role)).slice(0, 20), 5, 900, 'Undian terlalu sering dijalankan. Coba lagi 15 menit.');
+  const period = String(payload.period || '').trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) throw new Error('Periode harus berformat YYYY-MM, misalnya 2026-12.');
+  const prizes = (Array.isArray(payload.prizes) ? payload.prizes : []).map(function (p) { return clean_(p, 60); }).filter(function (p) { return p; });
+  if (prizes.length < 1 || prizes.length > MPS_WHEEL.maxPrizes) throw new Error('Isi 1 sampai ' + MPS_WHEEL.maxPrizes + ' hadiah.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  let draw;
+  try {
+    const ledger = getMpsRequestLedgerSheet_(), id = MPS_WHEEL.prefix + period;
+    if (findMpsRequestLedgerRow_(ledger, id)) throw new Error('Undian periode ' + period + ' sudah pernah dijalankan dan tidak bisa diulang.');
+    const tickets = wheelBuildTickets_(), ids = Object.keys(tickets);
+    if (ids.length < prizes.length) throw new Error('Peserta VIP aktif (' + ids.length + ') lebih sedikit daripada jumlah hadiah (' + prizes.length + ').');
+    let totalAll = 0;
+    ids.forEach(function (k) { totalAll += tickets[k]; });
+    const pool = Object.assign({}, tickets), winners = [];
+    prizes.forEach(function (prize) {
+      let total = 0;
+      Object.keys(pool).forEach(function (k) { total += pool[k]; });
+      let r = wheelSecureInt_(total), pick = '';
+      const keys = Object.keys(pool).sort();
+      for (let i = 0; i < keys.length; i++) { if (r < pool[keys[i]]) { pick = keys[i]; break; } r -= pool[keys[i]]; }
+      winners.push({ id: pick, prize: prize });
+      delete pool[pick];
+    });
+    draw = { period: period, drawnAt: new Date().toISOString(), prizes: prizes, winners: winners, eligible: ids.length, totalTickets: totalAll };
+    const json = JSON.stringify(draw), now = new Date();
+    ledger.appendRow([id, sha256_(json), 'COMPLETED', now, now, 'WHEEL_DRAW', '', '', json]);
+  } finally { try { lock.releaseLock(); } catch (e) {} }
+  recordMpsAudit_('ADMIN', String(admin.actorId || admin.role), 'WHEEL_DRAW', period, 'SUCCESS', 'Undian ' + period + ': ' + draw.winners.length + ' pemenang dari ' + draw.eligible + ' peserta.');
+  return { ok: true, draw: wheelView_(draw, true, '') };
+}
+
+
+/* ======================================================================
+ * TAMBAHAN v4.9 — NEWS & REVIEW PUBLIK
+ * Endpoint baru tanpa login dan tanpa VIP gate. Hanya berita berstatus Published (kolom Access
+ * diabaikan karena keputusan produk: News & Review publik) dan ulasan analisis berstatus Published.
+ * TIDAK memuat: VIP Briefings, pengumuman VIP, iklan VIP, kalender ekonomi, data member.
+ * apiGetPublicCenter dan apiGetMemberIntelligence tidak diubah.
+ * ====================================================================== */
+const MPS_PUBLIC_NEWS = Object.freeze({ includeAnalysis: true, maxItems: 50, cacheKey: 'mps_public_news_v49' });
+
+function publicNewsUrl_(value) { const u = String(value || '').trim(); return /^https:\/\//i.test(u) && u.length <= 500 ? u : ''; }
+
+function apiGetPublicNews() {
+  consumeRateLimit_('mps_public_news_global', 1200, 60, 'Terlalu banyak permintaan berita. Coba lagi sebentar.');
+  const cache = CacheService.getScriptCache();
+  const cached = safeParseJson_(cache.get(MPS_PUBLIC_NEWS.cacheKey) || '', null);
+  if (cached && cached.ok === true && Array.isArray(cached.news)) return cached;
+  const analysisByNews = {};
+  if (MPS_PUBLIC_NEWS.includeAnalysis) {
+    readMpsContentRows_(MPS_NEWS_ANALYSIS.sheet, MPS_NEWS_ANALYSIS.headers)
+      .filter(function (r) { return r.Status === 'Published'; })
+      .forEach(function (r) { analysisByNews[String(r['News ID'])] = r; });
+  }
+  const news = readMpsContentRows_(MPS_CONTENT.newsSheet, MPS_CONTENT.newsHeaders)
+    .filter(function (r) { return r.Status === 'Published'; })
+    .sort(function (a, b) { return (Number(!!b.Pinned) - Number(!!a.Pinned)) || (dateMs_(b['Published At']) - dateMs_(a['Published At'])); })
+    .slice(0, MPS_PUBLIC_NEWS.maxItems)
+    .map(function (r) {
+      const a = analysisByNews[String(r.ID)];
+      return {
+        ID: String(r.ID || ''), PublishedAt: String(r['Published At'] || ''), Source: String(r.Source || ''), Category: String(r.Category || ''),
+        Title: String(r.Title || ''), Summary: String(r.Summary || ''), SourceURL: publicNewsUrl_(r['Source URL']),
+        Verification: String(r.Verification || ''), Pinned: !!r.Pinned,
+        Analysis: a ? { ImpactSummary: String(a['Impact Summary'] || ''), USDImpact: String(a['USD Impact'] || ''), XAUUSDBias: String(a['XAUUSD Bias'] || ''),
+          Bullish: String(a['Bullish Scenario'] || ''), Bearish: String(a['Bearish Scenario'] || ''), Neutral: String(a['Neutral Scenario'] || ''),
+          VolatilityRisk: String(a['Volatility & Risk'] || ''), AnalystContext: String(a['Analyst Context'] || '') } : null
+      };
+    });
+  const out = { ok: true, news: news, updatedAt: PropertiesService.getScriptProperties().getProperty('MPS_CONTENT_LAST_SYNC') || '' };
+  try { cache.put(MPS_PUBLIC_NEWS.cacheKey, JSON.stringify(out), 120); } catch (e) {}
+  return out;
+}
+
+
+/* ======================================================================
+ * TAMBAHAN v4.9 — SELF-TEST GERBANG PREMIUM (read-only)
+ * Jalankan dari editor Apps Script: pilih mpsSelfTestPremiumGates lalu Run, lalu buka Executions/Logs.
+ * Memakai sesi PALSU: membuktikan bahwa setiap endpoint premium menolak sesi tidak valid di backend.
+ * Tidak mengubah data (hanya menaikkan penghitung rate limit). Uji akun VIP/non-VIP tetap manual.
+ * ====================================================================== */
+function mpsSelfTestPremiumGates() {
+  consumeRateLimit_('mps_selftest_gate', 3, 60, 'Self-test terlalu sering. Tunggu satu menit.');
+  const fake = 'INVALID-' + Utilities.getUuid();
+  const mustReject = [
+    ['apiGetLearningList', function () { return apiGetLearningList(fake); }],
+    ['apiGetLearningFile', function () { return apiGetLearningFile(fake, 'x'); }],
+    ['apiMemberSetLearningProgress', function () { return apiMemberSetLearningProgress(fake, 'x', true); }],
+    ['apiGetMarketPulse', function () { return apiGetMarketPulse(fake); }],
+    ['apiGetDashboard', function () { return apiGetDashboard(fake); }],
+    ['apiGetHeatmap', function () { return apiGetHeatmap(fake); }],
+    ['apiGetTradingSignals', function () { return apiGetTradingSignals(fake, {}); }],
+    ['apiGetTradingSignalHistory', function () { return apiGetTradingSignalHistory(fake, 'abcdefgh'); }],
+    ['apiGetVipCalculatorHtml', function () { return apiGetVipCalculatorHtml(fake); }],
+    ['apiCheckVipCalculatorAccess', function () { return apiCheckVipCalculatorAccess(fake); }],
+    ['apiGetWheelInfo', function () { return apiGetWheelInfo(fake); }],
+    ['apiAdminGetLearningList (admin)', function () { return apiAdminGetLearningList(fake); }],
+    ['apiAdminRunWheelDraw (admin)', function () { return apiAdminRunWheelDraw(fake, {}); }]
+  ];
+  const results = [];
+  mustReject.forEach(function (t) {
+    let rejected = false, detail = '';
+    try { t[1](); detail = 'TIDAK DITOLAK'; } catch (e) { rejected = true; detail = safeErrorMessage_(e).slice(0, 90); }
+    results.push({ endpoint: t[0], expected: 'ditolak', pass: rejected, detail: detail });
+  });
+  let publicNewsOk = false, publicDetail = '';
+  try { const n = apiGetPublicNews(); publicNewsOk = n && n.ok === true && Array.isArray(n.news); publicDetail = publicNewsOk ? (n.news.length + ' berita publik') : 'respons tidak sesuai'; } catch (e) { publicDetail = safeErrorMessage_(e).slice(0, 90); }
+  results.push({ endpoint: 'apiGetPublicNews (publik)', expected: 'terbuka tanpa login', pass: publicNewsOk, detail: publicDetail });
+  let previewOk = false, previewDetail = '';
+  try { const p = apiClaimPreview({}); previewOk = !!p && p.ok === false; previewDetail = previewOk ? 'ditolak ramah tanpa identitas' : 'seharusnya ditolak'; } catch (e) { previewDetail = safeErrorMessage_(e).slice(0, 90); }
+  results.push({ endpoint: 'apiClaimPreview tanpa identitas', expected: 'ditolak', pass: previewOk, detail: previewDetail });
+  const failed = results.filter(function (r) { return !r.pass; }).length;
+  const report = { ok: failed === 0, total: results.length, failed: failed, version: MPS.version, results: results };
+  console.log(JSON.stringify(report, null, 2));
+  return report;
 }

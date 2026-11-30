@@ -47,6 +47,29 @@
     @media(min-width:851px){.panel:hover{border-color:rgba(216,180,90,.3)}.btn:hover{box-shadow:0 8px 26px rgba(216,180,90,.2)}}
     @media(max-width:560px){.dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.cta-glow{animation-duration:4s}.panel{border-radius:15px}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+    /* MPS Trading Journal + Kata-Kata Menampar: Neon Cyan/Pink member workspace. */
+    .journal-hero{position:relative;isolation:isolate;overflow:hidden;margin:14px 0 20px;padding:20px;border:1px solid rgba(255,113,141,.62);border-radius:18px;background:linear-gradient(145deg,#351b30 0%,#1c2035 68%,#10283b 100%);box-shadow:0 12px 32px rgba(0,0,0,.25),0 0 24px rgba(255,82,119,.12)}
+    .journal-hero:before{content:"";position:absolute;z-index:-1;top:-45%;bottom:-45%;left:-42%;width:28%;transform:rotate(22deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.19),transparent);animation:mpsJournalSweep 5.5s ease-in-out infinite;pointer-events:none}
+    .journal-kicker{font-size:10px;font-weight:900;letter-spacing:.16em;color:#ff9bab}.journal-quote{min-height:125px;transition:opacity .25s ease,transform .25s ease}.journal-quote.switching{opacity:0;transform:translateY(7px)}
+    .journal-hero h2{margin:10px 0 8px;color:#fff;font-size:clamp(19px,3vw,25px);line-height:1.3}.journal-hero p{margin:7px 0;color:#f1d5df;font-size:13px;line-height:1.65}.journal-sting{color:#ffdc91!important;font-size:14px!important;font-weight:800!important}
+    .journal-hero-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,190,205,.18)}
+    .journal-hero-foot button{border:1px solid rgba(255,220,145,.62);border-radius:999px;padding:9px 15px;background:rgba(244,189,69,.12);color:#ffe2a5;font:700 12px Arial,sans-serif}
+    .journal-workspace{border-color:rgba(56,225,255,.32);background:linear-gradient(145deg,#101b2e 0%,#111126 56%,#21142b 100%)}
+    .journal-workspace h2{color:#62eaff}.journal-workspace .eyebrow{color:#ff9ce9}
+    .journal-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:15px}
+    .journal-form-grid .field.full{grid-column:1/-1}.journal-form-grid .field label{color:#d7e6f7}
+    .journal-form-grid input,.journal-form-grid select,.journal-form-grid textarea{border-color:rgba(98,234,255,.28);background:rgba(4,10,22,.78)}
+    .journal-block-title{margin:25px 0 4px;color:#ff9ce9;font-size:11px;font-weight:900;letter-spacing:.14em}
+    .journal-list{display:grid;gap:12px;margin-top:16px}.journal-entry{padding:16px;border:1px solid rgba(98,234,255,.22);border-radius:14px;background:rgba(4,10,22,.58)}
+    .journal-entry h3{margin:0 0 7px;color:#8deeff;font-size:14px}.journal-entry p{margin:5px 0;color:#b9c8d9;font-size:12px;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere}
+    .journal-entry-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.journal-entry-actions button{font-size:10px;padding:8px 12px}
+    .journal-lock{padding:16px;border:1px solid rgba(255,122,230,.35);border-radius:13px;background:rgba(255,47,209,.055);color:#f0dced}
+    .journal-lock strong{color:#ffb3ed}.journal-meta{color:#ffb3ed;font-size:10px;font-weight:800;letter-spacing:.08em}
+    @keyframes mpsJournalSweep{0%,62%{left:-42%;opacity:0}72%{opacity:1}100%{left:130%;opacity:0}}
+    @media(max-width:620px){.journal-form-grid{grid-template-columns:1fr}.journal-form-grid .field.full{grid-column:auto}.journal-workspace{padding:17px}.journal-hero{padding:17px}}
+    @media(prefers-reduced-motion:reduce){.journal-hero:before{animation:none}.journal-quote{transition:none}}
+
   </style>
 </head>
 <body>
@@ -56,7 +79,7 @@
     <nav class="nav" id="mainNav">
       <button class="active" data-page="home">Beranda</button><button data-page="register">Daftar</button>
       <button data-page="deposit">Deposit</button>
-      <button data-page="dashboard">Dashboard</button><button data-page="learning">Learning</button><button data-page="pulse">Market Pulse</button><button data-page="calculator">Calculator VIP</button><button data-page="news">News &amp; Review</button><button data-page="advertise">Advertise</button><button data-page="admin">Admin</button><a class="official-link" href="https://marketpsychologysociety.github.io/mps-website/index.html" target="_top">Situs Resmi</a>
+      <button data-page="dashboard">Dashboard</button><button data-page="learning">Learning</button><button data-page="journal">Jurnal &amp; Disiplin</button><button data-page="pulse">Market Pulse</button><button data-page="calculator">Calculator VIP</button><button data-page="news">News &amp; Review</button><button data-page="advertise">Advertise</button><button data-page="admin">Admin</button><a class="official-link" href="https://marketpsychologysociety.github.io/mps-website/index.html" target="_top">Situs Resmi</a>
     </nav>
   </div></header>
   <div class="vip-ticker" id="vipTicker" aria-label="Aktivitas member VIP"><span class="vip-label" id="vipTickerLabel">VIP LIVE</span><div class="vip-track" id="vipTickerTrack"><span class="vip-item">MPS VIP Community · Discipline over impulse</span></div></div>
@@ -160,6 +183,49 @@
       <div class="panel hidden" id="learningPanel"><div class="item-top"><div><h3 id="memberWelcome">Learning library</h3><p class="muted" style="font-size:12px">Materi PDF yang tersedia di folder Learning MPS.</p></div><div class="actions" style="margin:0"><button class="btn secondary hidden" id="openRegularRenewal" type="button">PERPANJANG REGULAR</button><button class="btn secondary" id="memberLogout">KELUAR</button></div></div><div id="learningFiles" class="list" style="margin-top:15px"></div></div>
     </section>
 
+    <section class="page" id="page-journal">
+      <div class="section-head"><div><div class="eyebrow">MPS DISCIPLINE WORKSPACE</div><h2>Kata-Kata Menampar &amp; Jurnal Perdagangan</h2></div><p>Catat proses · Jaga risiko · Evaluasi diri</p></div>
+      <div class="panel hidden" id="journalLockedPanel"><div class="journal-lock"><strong>🔒 Fasilitas khusus member aktif.</strong><p>Masuk menggunakan ID Member dan PIN. Setiap permintaan jurnal diperiksa ulang oleh backend; catatan hanya dapat dibaca dan diubah oleh pemiliknya.</p><div class="actions"><button class="btn" type="button" data-go="learning">MASUK MEMBER</button></div></div></div>
+      <div id="journalMemberPanel" class="hidden">
+        <div class="journal-hero" id="mpsJournalHardTruth" aria-label="Kata-kata menampar untuk disiplin trading">
+          <div class="journal-kicker">PENGINGAT TANPA BASA-BASI</div>
+          <div class="journal-quote" id="mpsJournalQuote" aria-live="polite" aria-atomic="true"><h2 id="mpsJournalTruthTitle">Market tidak peduli kamu sedang butuh uang.</h2><p id="mpsJournalTruthBody">Market tidak tahu kamu punya cicilan, keluarga, target, atau baru saja rugi. Ia tidak punya kewajiban mengembalikan uangmu.</p><p class="journal-sting" id="mpsJournalTruthSting">Jangan paksa market membayar kebutuhan hidupmu. Trading tanpa rencana bukan jalan keluar.</p></div>
+          <div class="journal-hero-foot"><span class="journal-meta">● PENGINGAT BERGANTI OTOMATIS</span><button type="button" id="mpsJournalNextTruth">BACA PENGINGAT BERIKUTNYA</button></div>
+        </div>
+        <div class="panel journal-workspace">
+          <div class="item-top"><div><div class="eyebrow">TRADE PROCESS RECORD</div><h2 id="journalMemberHeading">Jurnal Perdagangan</h2><p class="muted" style="font-size:12px">Satu keputusan, satu catatan. Hasil profit tidak otomatis berarti proses sudah benar.</p></div><div class="actions" style="margin:0"><button class="btn secondary" id="journalRefresh" type="button">REFRESH</button><button class="btn secondary" id="journalLogout" type="button">KELUAR</button></div></div>
+          <div class="journal-block-title">01 · IDENTITAS TRANSAKSI</div>
+          <form id="mpsTradingJournalForm" autocomplete="off">
+            <input type="hidden" name="journalId" value="">
+            <div class="journal-form-grid">
+              <div class="field"><label for="jTradeDate">Tanggal transaksi *</label><input id="jTradeDate" name="tradeDate" type="date" required></div>
+              <div class="field"><label for="jInstrument">Instrumen *</label><input id="jInstrument" name="instrument" maxlength="20" required placeholder="XAUUSD"></div>
+              <div class="field"><label for="jDirection">Arah posisi *</label><select id="jDirection" name="direction" required><option value="">Pilih arah</option><option>BUY</option><option>SELL</option></select></div>
+              <div class="field"><label for="jSession">Sesi pasar *</label><select id="jSession" name="session" required><option value="">Pilih sesi</option><option>Asia</option><option>London</option><option>New York</option><option>Overlap</option><option>Lainnya</option></select></div>
+            </div>
+            <div class="journal-block-title">02 · RENCANA DAN RISIKO</div>
+            <div class="journal-form-grid">
+              <div class="field"><label for="jEntry">Harga masuk *</label><input id="jEntry" name="entryPrice" inputmode="decimal" required placeholder="Harga entry"></div>
+              <div class="field"><label for="jStop">Stop Loss</label><input id="jStop" name="stopLoss" inputmode="decimal" placeholder="Batas risiko"></div>
+              <div class="field"><label for="jTarget">Take Profit</label><input id="jTarget" name="takeProfit" inputmode="decimal" placeholder="Target harga"></div>
+              <div class="field"><label for="jRisk">Risiko rencana (%) *</label><input id="jRisk" name="riskPercent" type="number" min="0.01" max="100" step="0.01" required placeholder="Contoh: 1"></div>
+              <div class="field full"><label for="jReason">Alasan dan konfirmasi setup *</label><textarea id="jReason" name="setupReason" maxlength="2000" required placeholder="Tuliskan alasan objektif sebelum membuka posisi..."></textarea></div>
+            </div>
+            <div class="journal-block-title">03 · PSIKOLOGI DAN EVALUASI</div>
+            <div class="journal-form-grid">
+              <div class="field"><label for="jEmotion">Kondisi emosi sebelum entry *</label><select id="jEmotion" name="emotion" required><option value="">Pilih kondisi</option><option>Tenang dan fokus</option><option>Ragu</option><option>Takut tertinggal (FOMO)</option><option>Ingin balas kerugian</option><option>Lelah atau terganggu</option></select></div>
+              <div class="field"><label for="jResult">Hasil transaksi *</label><select id="jResult" name="result" required><option value="">Pilih hasil</option><option>Profit</option><option>Loss</option><option>Break Even</option><option>Belum ditutup</option></select></div>
+              <div class="field full"><label for="jLesson">Evaluasi: apa yang berjalan baik dan apa yang harus diperbaiki?</label><textarea id="jLesson" name="lesson" maxlength="3000" placeholder="Evaluasi proses, kepatuhan pada rencana, dan pelajaran..."></textarea></div>
+            </div>
+            <div class="actions"><button class="btn" type="submit" id="journalSaveButton">SIMPAN JURNAL</button><button class="btn secondary hidden" type="button" id="journalCancelEdit">BATAL EDIT</button></div>
+          </form>
+          <div id="journalFormNotice" class="notice hidden" role="status" aria-live="polite"></div>
+          <div class="journal-block-title">RIWAYAT JURNAL SAYA</div>
+          <div id="mpsJournalEntries" class="journal-list"><div class="muted">Memuat catatan jurnal...</div></div>
+          <p class="hint" id="journalCountNote">Catatan jurnal bersifat pribadi dan hanya dapat diakses melalui sesi member aktif.</p>
+        </div>
+      </div>
+    </section>
 
     <section class="page" id="page-pulse">
       <div class="section-head"><div><div class="eyebrow">MPS MARKET INTELLIGENCE</div><h2>MPS MARKET PULSE</h2></div><p>XAUUSD · M5 · WIB (UTC+7)<br><span class="muted">Sumber: Binance Spot PAXGUSDT (gold-market proxy; bukan feed XAUUSD broker forex).</span></p></div>
@@ -359,9 +425,9 @@
   <script>
     'use strict';
     const INITIAL_PAGE = '<?= initialPage ?>';
-    const state = { adminSession: '', adminRole: '', memberSession: '', memberId: '', memberName: '', proofDataUrl: '', proofMime: '', proofName: '', pdfUrls: [], pulseData: null, intelligence: null, pulseAccessMode: '', pendingPulseUpload: null, vipCalculatorLoaded: false, vipCalculatorTimer: null, vipCalculatorLastCheck: 0, vipCalculatorBridgeNonce: '', memberSchemaPreflight: null };
+    const state = { adminSession: '', adminRole: '', memberSession: '', memberId: '', memberName: '', proofDataUrl: '', proofMime: '', proofName: '', pdfUrls: [], pulseData: null, intelligence: null, pulseAccessMode: '', pendingPulseUpload: null, vipCalculatorLoaded: false, vipCalculatorTimer: null, vipCalculatorLastCheck: 0, vipCalculatorBridgeNonce: '', memberSchemaPreflight: null, editingJournalId: '' };
     const $ = (id) => document.getElementById(id);
-    function showToast(message){const t=$('toast');t.textContent=message;t.classList.add('show');clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>t.classList.remove('show'),30000)}
+    function showToast(message){const t=$('toast');t.textContent=message;t.classList.add('show');t.style.pointerEvents='auto';t.onclick=()=>t.classList.remove('show');clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>t.classList.remove('show'),30000)}
     function showNotice(el,message,type){el.textContent=message;el.className='notice '+(type||'');el.classList.remove('hidden')}
     function requestId(){if(!window.crypto||!window.crypto.getRandomValues)throw new Error('Browser tidak mendukung pembangkit ID permintaan yang aman. Perbarui browser atau aplikasi MPS.');const bytes=new Uint8Array(24);window.crypto.getRandomValues(bytes);return 'mps'+Array.from(bytes).map(b=>b.toString(16).padStart(2,'0')).join('')}
     const stableRequestMemory={};
@@ -387,7 +453,7 @@
       return Array.from(bytes).map(b=>b.toString(16).padStart(2,'0')).join('');
     }
     function setBusy(button,busy,label){if(!button)return;button.disabled=busy;if(busy){button.dataset.oldLabel=button.textContent;button.textContent='MEMPROSES...'}else{button.textContent=label||button.dataset.oldLabel||'KIRIM'}}
-    function go(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('mainNav').classList.remove('open');window.scrollTo({top:0,behavior:'smooth'});if(page==='dashboard')loadDashboard();if(page==='admin'&&state.adminSession){loadAdminQueue();if(state.adminRole==='SUPER_ADMIN')loadAdminContent();}if(page==='learning'&&(state.memberSession||state.adminSession))loadLearning();if(page==='pulse'&&(state.memberSession||state.adminSession))loadPulse();if(page==='calculator')loadVipCalculator();if(page==='news')loadNews()}
+    function go(page){if(page==='journal'&&!state.memberSession){showToast('Jurnal khusus member aktif. Silakan login terlebih dahulu.');go('learning');return}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('mainNav').classList.remove('open');window.scrollTo({top:0,behavior:'smooth'});if(page==='dashboard')loadDashboard();if(page==='admin'&&state.adminSession){loadAdminQueue();if(state.adminRole==='SUPER_ADMIN')loadAdminContent();}if(page==='learning'&&(state.memberSession||state.adminSession))loadLearning();if(page==='journal')loadTradingJournal();if(page==='pulse'&&(state.memberSession||state.adminSession))loadPulse();if(page==='calculator')loadVipCalculator();if(page==='news')loadNews()}
     document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
     document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
     $('menuToggle').addEventListener('click',()=>$('mainNav').classList.toggle('open'));
@@ -395,7 +461,7 @@
     $('registerForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget;const b=$('registerSubmit');setBusy(b,true);$('registerResult').classList.add('hidden');const d=Object.fromEntries(new FormData(f).entries());d.action='register';d.requestId=stableRequestId('register',d);try{const r=await api('apiSubmit',d);if(!r.ok)throw new Error(r.error||'Pendaftaran gagal.');clearStableRequestId('register');showNotice($('registerResult'),'Pendaftaran berhasil. Application Ref: '+r.applicationRef+'. Simpan kode ini. ID Member sementara baru diterbitkan setelah bukti pembayaran/deposit dikirim.','success');const next=document.createElement('button');next.type='button';next.className='btn';next.textContent=d.membershipPlan==='REGULAR'?'LANJUT BAYAR QRIS REGULAR':'LANJUT KONFIRMASI DEPOSIT ACTIVE IB';next.addEventListener('click',()=>{if(d.membershipPlan==='REGULAR'){$('regularPaymentForm').elements.applicationRef.value=r.applicationRef;go('regular-payment')}else{$('depositForm').elements.applicationRef.value=r.applicationRef;go('deposit')}});$('registerResult').append(document.createTextNode(' '),next);f.reset();showToast('Pendaftaran MPS berhasil disimpan.')}catch(err){showNotice($('registerResult'),err.message,'error')}finally{setBusy(b,false,'KIRIM PENDAFTARAN')}});
 
     $('proofFile').addEventListener('change',e=>{const file=e.target.files&&e.target.files[0];state.proofDataUrl='';if(!file){$('proofPreview').classList.add('hidden');return}if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){e.target.value='';showToast('Pilih JPG, PNG, atau WEBP maksimal 5 MB.');$('proofPreview').classList.add('hidden');return}const reader=new FileReader();reader.onload=()=>{state.proofDataUrl=String(reader.result||'');state.proofMime=file.type;state.proofName=file.name;$('proofPreview').src=state.proofDataUrl;$('proofPreview').classList.remove('hidden')};reader.onerror=()=>showToast('File tidak dapat dibaca.');reader.readAsDataURL(file)});
-    $('depositForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget;const b=$('depositSubmit');if(!state.proofDataUrl){showToast('Pilih bukti deposit terlebih dahulu.');return}const d=Object.fromEntries(new FormData(f).entries());d.action='deposit';d.proofBase64=state.proofDataUrl;d.proofMimeType=state.proofMime;d.proofName=state.proofName;d.requestId=stableRequestId('deposit',d);setBusy(b,true);$('depositResult').classList.add('hidden');try{const r=await api('apiSubmit',d);if(!r.ok)throw new Error(r.error||'Konfirmasi gagal.');clearStableRequestId('deposit');showNotice($('depositResult'),r.status+' Application Ref: '+r.applicationRef+'. ID Member sementara: '+(r.memberId||'menunggu sinkronisasi')+'. PIN dan aktivasi tetap menunggu verifikasi Telegram serta keputusan admin.','success');if(r.telegramUrl){const link=document.createElement('a');link.href=r.telegramUrl;link.target='_blank';link.rel='noopener noreferrer';link.className='btn';link.style.display='inline-block';link.style.marginTop='10px';link.textContent='HUBUNGKAN TELEGRAM SEKARANG';$('depositResult').append(document.createElement('br'),link);const expiry=document.createElement('div');expiry.className='hint';expiry.textContent='Tautan berlaku 15 menit. Buka bot dan tekan Start menggunakan akun Telegram yang akan dipakai untuk VIP.';$('depositResult').append(expiry)}f.reset();state.proofDataUrl='';$('proofPreview').classList.add('hidden');showToast('Konfirmasi deposit berhasil dikirim.')}catch(err){showNotice($('depositResult'),err.message,'error')}finally{setBusy(b,false,'KIRIM KONFIRMASI')}});
+    $('depositForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget;const b=$('depositSubmit');if(!state.proofDataUrl){showToast('Pilih bukti deposit terlebih dahulu.');return}const d=Object.fromEntries(new FormData(f).entries());d.action='deposit';d.proofBase64=state.proofDataUrl;d.proofMimeType=state.proofMime;d.proofName=state.proofName;d.requestId=stableRequestId('deposit',d);setBusy(b,true);$('depositResult').classList.add('hidden');try{const r=await api('apiSubmit',d);if(!r.ok)throw new Error(r.error||'Konfirmasi gagal.');clearStableRequestId('deposit');showNotice($('depositResult'),r.status+' Application Ref: '+r.applicationRef+'. ID Member sementara: '+(r.memberId||'menunggu sinkronisasi')+'. PIN dan aktivasi tetap menunggu verifikasi Telegram serta keputusan admin.','success');if(r.telegramUrl){const link=document.createElement('a');link.href=r.telegramUrl;link.target='_blank';link.rel='noopener noreferrer';link.className='btn';link.style.display='inline-block';link.style.marginTop='10px';link.textContent='HUBUNGKAN TELEGRAM SEKARANG';$('depositResult').append(document.createElement('br'),link);const expiry=document.createElement('div');expiry.className='hint';expiry.textContent='Tautan berlaku 24 jam. Buka bot dan tekan Start menggunakan akun Telegram yang akan dipakai untuk VIP.';$('depositResult').append(expiry)}f.reset();state.proofDataUrl='';$('proofPreview').classList.add('hidden');showToast('Konfirmasi deposit berhasil dikirim.')}catch(err){showNotice($('depositResult'),err.message,'error')}finally{setBusy(b,false,'KIRIM KONFIRMASI')}});
     let regularProofDataUrl='',regularProofMime='';
     $('regularProofFile').addEventListener('change',e=>{const file=e.target.files&&e.target.files[0];regularProofDataUrl='';if(!file){$('regularProofPreview').classList.add('hidden');return}if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){e.target.value='';showToast('Pilih JPG, PNG, atau WEBP maksimal 5 MB.');return}const reader=new FileReader();reader.onload=()=>{regularProofDataUrl=String(reader.result||'');regularProofMime=file.type;$('regularProofPreview').src=regularProofDataUrl;$('regularProofPreview').classList.remove('hidden')};reader.onerror=()=>showToast('File bukti QRIS tidak dapat dibaca.');reader.readAsDataURL(file)});
     $('regularPaymentForm').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,button=$('regularPaymentSubmit');if(!regularProofDataUrl){showNotice($('regularPaymentResult'),'Pilih bukti QRIS terlebih dahulu.','error');return}const data=Object.fromEntries(new FormData(form).entries());data.amount=100000;data.proofBase64=regularProofDataUrl;data.proofMimeType=regularProofMime;setBusy(button,true);$('regularPaymentResult').classList.add('hidden');try{const result=await api('apiSubmitRegularPayment',data);if(!result||result.ok!==true)throw new Error((result&&result.error)||'Bukti pembayaran belum tersimpan.');showNotice($('regularPaymentResult'),result.status+' Application Ref: '+result.applicationRef+' · ID Member sementara: '+result.memberId+(result.telegramWarning?' '+result.telegramWarning:''),'success');if(result.telegramUrl){const link=document.createElement('a');link.href=result.telegramUrl;link.target='_blank';link.rel='noopener noreferrer';link.className='btn';link.textContent='HUBUNGKAN TELEGRAM SEKARANG';link.style.display='inline-block';link.style.marginTop='10px';$('regularPaymentResult').append(document.createElement('br'),link)}form.reset();regularProofDataUrl='';$('regularProofPreview').classList.add('hidden')}catch(err){showNotice($('regularPaymentResult'),err.message,'error')}finally{setBusy(button,false,'KIRIM BUKTI QRIS')}});
@@ -405,6 +471,30 @@
     function renderAdCards(el,items){el.replaceChildren();const panel=el.closest('.panel');if(!items||!items.length){if(panel)panel.classList.add('hidden');return}if(panel)panel.classList.remove('hidden');items.forEach(ad=>{const card=document.createElement('article');card.className='item';const tag=document.createElement('div');tag.className='sponsored-label';tag.textContent='ADVERTISEMENT · MPS PARTNER';const h=document.createElement('h3');h.textContent=ad.Title||ad.Brand||'MPS Partner';const p=document.createElement('p');p.textContent=ad.Description||'';card.append(tag,h,p);if(ad.ImageURL&&/^https:\/\//i.test(ad.ImageURL)){const img=document.createElement('img');img.src=ad.ImageURL;img.alt=ad.Brand||'MPS Partner';img.loading='lazy';img.style.cssText='width:100%;max-height:150px;object-fit:cover;border-radius:10px;margin:8px 0';card.append(img)}if(ad.TargetURL&&/^https:\/\//i.test(ad.TargetURL)){const a=document.createElement('a');a.href=ad.TargetURL;a.target='_blank';a.rel='noopener noreferrer';a.className='btn secondary';a.textContent='KUNJUNGI PARTNER';a.addEventListener('click',()=>api('apiTrackPartnerClick',ad.ID,state.adminSession||state.memberSession).catch(()=>{}));card.append(a)}el.append(card)})}
     async function loadDashboard(){try{if(!state.memberSession&&!state.adminSession){$('dashAll').textContent='Member Only';$('dashCountries').textContent='—';$('dashboardAds').replaceChildren();$('dashboardAdsPanel').classList.add('hidden');$('countryChart').textContent='Dashboard komunitas tersedia setelah login member.';$('monthlyChart').textContent='Gabung MPS untuk melihat statistik komunitas.';return}const d=state.adminSession?await api('apiAdminGetDashboard',state.adminSession):await api('apiGetDashboard',state.memberSession);if(!d.ok)throw new Error(d.error||'Dashboard tidak tersedia.');if(!state.intelligence)state.intelligence=await api(state.adminSession?'apiAdminGetMemberIntelligence':'apiGetMemberIntelligence',state.adminSession||state.memberSession);renderAdCards($('dashboardAds'),state.intelligence.memberAds||[]);$('dashAll').textContent=d.totalSuccessful||0;$('dashCountries').textContent=(d.countries||[]).length;renderBars('countryChart',d.countries||[],'country','count');renderBars('monthlyChart',(d.monthly||[]).slice(-8),'month','count')}catch(err){showToast(err.message)}}
     $('refreshDash').addEventListener('click',loadDashboard);
+
+    const mpsJournalTruths=[
+      {title:'Market tidak peduli kamu sedang butuh uang.',body:'Market tidak tahu kamu punya cicilan, keluarga, target, atau baru saja rugi. Ia tidak punya kewajiban mengembalikan uangmu.',sting:'Jangan paksa market membayar kebutuhan hidupmu. Trading tanpa rencana bukan jalan keluar.'},
+      {title:'Uang yang kamu pertaruhkan adalah hasil kerja nyata.',body:'Bagi pedagang kecil, buruh, petugas kebersihan, pengemudi, dan pemulung, uang dikumpulkan lewat waktu dan tenaga.',sting:'Sebelum klik, bayangkan berapa jam atau hari orang harus bekerja untuk mendapatkan nominal itu.'},
+      {title:'Kamu boleh kehilangan peluang. Jangan kehilangan kendali.',body:'Tidak semua candle harus dikejar. Tidak semua pergerakan adalah kesempatan yang layak diambil.',sting:'Peluang berikutnya masih ada. Modal yang habis tidak otomatis kembali.'},
+      {title:'Stop Loss adalah batas perlindungan, bukan musuh.',body:'Menggeser batas rugi hanya karena tidak rela salah dapat mengubah kerugian terukur menjadi kerusakan besar.',sting:'Jika batas rugi tersentuh, hormati rencanamu. Jangan bernegosiasi dengan ego.'},
+      {title:'Jangan balas kerugian dengan lot lebih besar.',body:'Dorongan untuk segera mengembalikan uang sering menyamar sebagai keyakinan atau strategi baru.',sting:'Itu alarm emosi. Berhenti, menjauh dari layar, dan jangan tambah risiko.'},
+      {title:'Bosan bukan alasan untuk membuka posisi.',body:'Trading bukan hiburan dan kamu tidak dibayar untuk menekan tombol setiap hari.',sting:'Tidak ada setup yang jelas? Tidak perlu masuk. Tidak trading juga keputusan.'},
+      {title:'Jangan remehkan nominal kecil.',body:'Rp50.000, Rp100.000, atau Rp500.000 bisa berarti kebutuhan makan, ongkos, dan hasil kerja seseorang.',sting:'Apakah analisismu benar-benar layak mempertaruhkan uang itu?'},
+      {title:'Margin call bukan kejutan tanpa sebab.',body:'Ukuran posisi berlebihan, batas rugi yang diabaikan, dan keputusan emosional dapat memperbesar risiko akun.',sting:'Pahami risikonya sebelum masuk. Jangan menunggu akun memberi pelajaran dengan cara paling mahal.'},
+      {title:'Uang kebutuhan hidup bukan modal spekulasi.',body:'Uang makan, sewa, sekolah, cicilan, dan dana darurat punya tujuan yang tidak boleh dikorbankan untuk trading.',sting:'Pisahkan kebutuhan hidup dari modal berisiko. Jika tidak bisa, jangan trading.'},
+      {title:'Kalau rencana batal, batalkan posisi.',body:'Jangan mengubah aturan di tengah jalan hanya karena kamu tidak mau mengakui analisis yang salah.',sting:'Menjaga modal dan keluar sesuai rencana lebih penting daripada membuktikan ego.'}
+    ];
+    let mpsJournalTruthIndex=0,mpsJournalTruthTimer=null;
+    function showMpsJournalTruth(next){const card=$('mpsJournalQuote');if(!card)return;if(next)mpsJournalTruthIndex=(mpsJournalTruthIndex+1)%mpsJournalTruths.length;const item=mpsJournalTruths[mpsJournalTruthIndex];card.classList.add('switching');window.setTimeout(()=>{$('mpsJournalTruthTitle').textContent=item.title;$('mpsJournalTruthBody').textContent=item.body;$('mpsJournalTruthSting').textContent=item.sting;card.classList.remove('switching')},180)}
+    function startMpsJournalTruth(){if(mpsJournalTruthTimer)window.clearInterval(mpsJournalTruthTimer);showMpsJournalTruth(false);mpsJournalTruthTimer=window.setInterval(()=>showMpsJournalTruth(true),6500)}
+    function journalMoney(value){return value===''||value==null?'—':String(value)}
+    function renderTradingJournal(entries,total,truncated){const host=$('mpsJournalEntries');host.replaceChildren();if(!entries||!entries.length){host.textContent='Belum ada catatan. Isi form di atas untuk membuat jurnal pertama.'}else{entries.forEach(entry=>{const card=document.createElement('article');card.className='journal-entry';const title=document.createElement('h3');title.textContent=entry.tradeDate+' · '+entry.instrument+' · '+entry.direction;const meta=document.createElement('p');meta.textContent=entry.session+' · '+entry.result+' · Risiko '+entry.riskPercent+'%';const plan=document.createElement('p');plan.textContent='Entry: '+journalMoney(entry.entryPrice)+' · SL: '+journalMoney(entry.stopLoss)+' · TP: '+journalMoney(entry.takeProfit);const reason=document.createElement('p');reason.textContent='Setup: '+entry.setupReason;const emotion=document.createElement('p');emotion.textContent='Emosi: '+entry.emotion;const lesson=document.createElement('p');lesson.textContent='Evaluasi: '+(entry.lesson||'—');const actions=document.createElement('div');actions.className='journal-entry-actions';const edit=document.createElement('button');edit.className='btn secondary';edit.type='button';edit.textContent='EDIT';edit.addEventListener('click',()=>editTradingJournal(entry));const del=document.createElement('button');del.className='btn danger';del.type='button';del.textContent='HAPUS';del.addEventListener('click',()=>deleteTradingJournal(entry.journalId,del));actions.append(edit,del);card.append(title,meta,plan,reason,emotion,lesson,actions);host.append(card)})}$('journalCountNote').textContent='Total catatan aktif: '+(total||0)+(truncated?' · Daftar menampilkan 200 catatan terbaru.':'')+' · Catatan hanya dapat diakses oleh akun member ini.'}
+    async function loadTradingJournal(){if(!state.memberSession){$('journalMemberPanel').classList.add('hidden');$('journalLockedPanel').classList.remove('hidden');return}$('journalLockedPanel').classList.add('hidden');$('journalMemberPanel').classList.remove('hidden');$('journalMemberHeading').textContent='Jurnal Perdagangan · '+(state.memberName||state.memberId);$('mpsJournalEntries').textContent='Memuat catatan jurnal...';startMpsJournalTruth();try{const result=await api('apiGetTradingJournal',state.memberSession);if(!result||result.ok!==true)throw new Error('Jurnal belum dapat dimuat.');renderTradingJournal(result.entries||[],result.total||0,!!result.truncated)}catch(err){$('mpsJournalEntries').textContent=err.message;if(/sesi|akses|keanggotaan|PIN/i.test(err.message)){state.memberSession='';state.memberId='';$('journalMemberPanel').classList.add('hidden');$('journalLockedPanel').classList.remove('hidden')}}}
+    function editTradingJournal(entry){const form=$('mpsTradingJournalForm');state.editingJournalId=entry.journalId;form.elements.journalId.value=entry.journalId;['tradeDate','instrument','direction','session','entryPrice','stopLoss','takeProfit','riskPercent','setupReason','emotion','result','lesson'].forEach(key=>{form.elements[key].value=entry[key]||''});$('journalSaveButton').textContent='SIMPAN PERUBAHAN';$('journalCancelEdit').classList.remove('hidden');form.scrollIntoView({behavior:'smooth',block:'start'});}
+    function resetTradingJournalForm(){const form=$('mpsTradingJournalForm');form.reset();form.elements.journalId.value='';state.editingJournalId='';$('journalSaveButton').textContent='SIMPAN JURNAL';$('journalCancelEdit').classList.add('hidden');const date=new Date(),local=new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,10);form.elements.tradeDate.value=local}
+    async function deleteTradingJournal(id,button){if(!confirm('Hapus catatan jurnal ini? Catatan akan disembunyikan dari daftar Anda.'))return;setBusy(button,true,'MENGHAPUS');try{const result=await api('apiDeleteTradingJournal',state.memberSession,id);if(!result||result.ok!==true)throw new Error('Jurnal belum berhasil dihapus.');showNotice($('journalFormNotice'),result.message||'Jurnal dihapus.','success');await loadTradingJournal()}catch(err){showNotice($('journalFormNotice'),err.message,'error')}finally{setBusy(button,false,'HAPUS')}}
+    $('mpsTradingJournalForm').addEventListener('submit',async e=>{e.preventDefault();if(!state.memberSession){showToast('Sesi member berakhir. Login kembali.');go('learning');return}const form=e.currentTarget,button=$('journalSaveButton'),data=Object.fromEntries(new FormData(form).entries());data.journalId=state.editingJournalId||'';if(!data.journalId){if(!window.crypto||!window.crypto.getRandomValues){showNotice($('journalFormNotice'),'Browser tidak mendukung kunci permintaan yang aman. Perbarui browser.','error');return}const bytes=new Uint8Array(16);window.crypto.getRandomValues(bytes);data.clientRequestId=Array.from(bytes).map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()}setBusy(button,true);$('journalFormNotice').classList.add('hidden');try{const result=await api('apiSaveTradingJournal',state.memberSession,data);if(!result||result.ok!==true)throw new Error('Jurnal belum terkonfirmasi tersimpan.');showNotice($('journalFormNotice'),result.message||'Jurnal tersimpan.','success');resetTradingJournalForm();await loadTradingJournal()}catch(err){showNotice($('journalFormNotice'),err.message,'error')}finally{setBusy(button,false,state.editingJournalId?'SIMPAN PERUBAHAN':'SIMPAN JURNAL')}});
+    $('journalRefresh').addEventListener('click',loadTradingJournal);$('journalCancelEdit').addEventListener('click',resetTradingJournalForm);$('mpsJournalNextTruth').addEventListener('click',()=>showMpsJournalTruth(true));$('journalLogout').addEventListener('click',logoutMember);
 
     async function loginMemberForm(form,buttonId,sourcePage){form.addEventListener('submit',async e=>{e.preventDefault();const b=$(buttonId);const d=Object.fromEntries(new FormData(e.currentTarget).entries());setBusy(b,true);try{const r=await api('apiMemberLogin',d.memberId,d.pin);state.memberSession=r.session;state.memberId=r.member.memberId;state.memberPlan=r.member.membershipPlan||'';state.intelligence=null;state.pulseAccessMode='member';state.memberName=r.member.nickname||r.member.memberId;$('openRegularRenewal').classList.toggle('hidden',state.memberPlan!=='REGULAR');$('learningPublicPreview').classList.add('hidden');$('pulsePublicPreview').classList.add('hidden');$('memberLoginPanel').classList.add('hidden');$('pulseLoginPanel').classList.add('hidden');if(r.member.renewalOnly){$('learningPanel').classList.add('hidden');$('pulsePanel').classList.add('hidden');go('regular-renewal');await loadRegularRenewalInfo();showToast('Masa aktif Regular telah berakhir. Konten member terkunci sampai perpanjangan disetujui Admin.');return}$('learningPanel').classList.remove('hidden');$('pulsePanel').classList.remove('hidden');$('memberWelcome').textContent='Halo, '+state.memberName+' · '+r.member.memberId;$('pulseWelcome').textContent='Market Pulse · '+state.memberName+' · '+r.member.memberId;if(sourcePage==='pulse'){await loadPulse()}else{await loadLearning()}showToast('Login member berhasil.')}catch(err){showToast(err.message)}finally{setBusy(b,false,sourcePage==='pulse'?'MASUK MARKET PULSE':'MASUK LEARNING')}})}
 
@@ -561,7 +651,7 @@
     $('refreshNews').addEventListener('click',async()=>{state.intelligence=null;await loadNews()});
     $('advertiseForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,b=$('advertiseSubmit');const d=Object.fromEntries(new FormData(f).entries());setBusy(b,true);$('advertiseResult').classList.add('hidden');try{const r=await api('apiSubmitAdvertisingRequest',d);if(!r.ok)throw new Error(r.error||'Proposal gagal dikirim.');showNotice($('advertiseResult'),'Proposal diterima. Nomor pengajuan: '+r.requestId+'. Admin MPS akan meninjau proposal sebelum ada penawaran atau penayangan.','success');f.reset()}catch(err){showNotice($('advertiseResult'),err.message,'error')}finally{setBusy(b,false,'KIRIM PROPOSAL')}});
 
-    async function logoutMember(){stopVipCalculatorMonitor();state.vipCalculatorBridgeNonce='';try{await api('apiMemberLogout',state.memberSession)}catch(e){}state.memberSession='';state.memberId='';state.memberPlan='';$('openRegularRenewal').classList.add('hidden');state.intelligence=null;state.pulseData=null;state.pulseAccessMode='';state.vipCalculatorLoaded=false;$('vipCalculatorFrame').srcdoc='';$('calculatorPanel').classList.add('hidden');$('calculatorAccessNotice').classList.add('hidden');$('calculatorLoginPanel').classList.remove('hidden');state.pdfUrls.forEach(u=>URL.revokeObjectURL(u));state.pdfUrls=[];$('learningFiles').replaceChildren();$('learningPanel').classList.add('hidden');$('pulsePanel').classList.add('hidden');$('learningPublicPreview').classList.remove('hidden');$('pulsePublicPreview').classList.remove('hidden');$('memberLoginPanel').classList.remove('hidden');$('pulseLoginPanel').classList.remove('hidden');$('dashAll').textContent='Member Only';$('dashCountries').textContent='—';$('dashboardAds').replaceChildren();$('dashboardAdsPanel').classList.add('hidden');$('countryChart').textContent='Dashboard komunitas tersedia setelah login member.';$('monthlyChart').textContent='Gabung MPS untuk melihat statistik komunitas.';if(!state.adminSession){$('newsMemberPanel').classList.add('hidden');$('newsPublicPreview').classList.remove('hidden');$('newsItems').replaceChildren();$('calendarItems').replaceChildren();$('briefingItems').replaceChildren();$('memberAds').replaceChildren()}$('memberLoginForm').reset();$('pulseLoginForm').reset();$('calculatorLoginForm').reset();$('regularRenewalForm').reset();$('regularRenewalInfo').textContent='Login member diperlukan untuk perpanjangan.';$('regularRenewalResult').classList.add('hidden');go('learning');showToast('Sesi member ditutup.')}
+    async function logoutMember(){stopVipCalculatorMonitor();state.vipCalculatorBridgeNonce='';try{await api('apiMemberLogout',state.memberSession)}catch(e){}state.memberSession='';state.memberId='';state.memberPlan='';state.editingJournalId='';$('mpsJournalEntries').replaceChildren();$('journalMemberPanel').classList.add('hidden');$('journalLockedPanel').classList.remove('hidden');$('mpsTradingJournalForm').reset();$('openRegularRenewal').classList.add('hidden');state.intelligence=null;state.pulseData=null;state.pulseAccessMode='';state.vipCalculatorLoaded=false;$('vipCalculatorFrame').srcdoc='';$('calculatorPanel').classList.add('hidden');$('calculatorAccessNotice').classList.add('hidden');$('calculatorLoginPanel').classList.remove('hidden');state.pdfUrls.forEach(u=>URL.revokeObjectURL(u));state.pdfUrls=[];$('learningFiles').replaceChildren();$('learningPanel').classList.add('hidden');$('pulsePanel').classList.add('hidden');$('learningPublicPreview').classList.remove('hidden');$('pulsePublicPreview').classList.remove('hidden');$('memberLoginPanel').classList.remove('hidden');$('pulseLoginPanel').classList.remove('hidden');$('dashAll').textContent='Member Only';$('dashCountries').textContent='—';$('dashboardAds').replaceChildren();$('dashboardAdsPanel').classList.add('hidden');$('countryChart').textContent='Dashboard komunitas tersedia setelah login member.';$('monthlyChart').textContent='Gabung MPS untuk melihat statistik komunitas.';if(!state.adminSession){$('newsMemberPanel').classList.add('hidden');$('newsPublicPreview').classList.remove('hidden');$('newsItems').replaceChildren();$('calendarItems').replaceChildren();$('briefingItems').replaceChildren();$('memberAds').replaceChildren()}$('memberLoginForm').reset();$('pulseLoginForm').reset();$('calculatorLoginForm').reset();$('regularRenewalForm').reset();$('regularRenewalInfo').textContent='Login member diperlukan untuk perpanjangan.';$('regularRenewalResult').classList.add('hidden');go('learning');showToast('Sesi member ditutup.')}
     $('memberLogout').addEventListener('click',logoutMember);
     $('pulseLogout').addEventListener('click',async()=>{if(state.pulseAccessMode==='admin'){state.pulseData=null;state.pulseAccessMode='';$('pulsePanel').classList.add('hidden');$('pulseLoginPanel').classList.remove('hidden');showToast('Preview admin ditutup.')}else{await logoutMember()}});
     $('adminPulsePreview').addEventListener('click',async()=>{if(!state.adminSession){showToast('Login admin terlebih dahulu melalui menu Admin.');go('admin');return}state.pulseAccessMode='admin';state.pulseData=null;$('pulsePublicPreview').classList.add('hidden');$('pulseLoginPanel').classList.add('hidden');$('pulsePanel').classList.remove('hidden');$('pulseWelcome').textContent='MPS Market Pulse · PREVIEW ADMIN';await loadPulse()});
@@ -818,7 +908,267 @@
     const today=new Date();const localDate=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);const dateInput=document.querySelector('[name="depositDate"]');if(dateInput)dateInput.value=localDate;
     loadDashboard();
     loadPublicCenter();
-    if(['register','deposit','dashboard','learning','pulse','calculator','news','advertise','admin'].includes(INITIAL_PAGE))go(INITIAL_PAGE);
+    if(window.location.hash==='#journal')go('journal');else if(['register','deposit','dashboard','learning','pulse','calculator','news','advertise','admin'].includes(INITIAL_PAGE))go(INITIAL_PAGE);
+  </script>
+  <style id="mps-preview-style">
+    .pv-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+    .pv-tabs button{border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);padding:9px 13px;border-radius:999px;font:inherit;font-size:13px;cursor:pointer}
+    .pv-tabs button.on{background:var(--gold);color:#07101c;font-weight:700}
+    .pv-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    .pv-timer{font-weight:800;letter-spacing:.06em;color:var(--gold2)}
+    .pv-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+    .pv-stat{border:1px solid var(--line);border-radius:12px;padding:12px}.pv-stat small{display:block;color:var(--muted)}.pv-stat strong{font-size:22px}
+    .pv-item{border-top:1px solid var(--line);padding:10px 0}.pv-item b{display:block}.pv-item small{color:var(--muted)}.pv-item p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+    .pv-lock{margin-top:12px;padding:12px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:13px}.pv-lock div{margin:3px 0}
+    .pv-wm{position:relative;overflow:hidden}.pv-wm:after{content:attr(data-wm);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;color:rgba(255,255,255,.05);transform:rotate(-18deg);pointer-events:none;text-align:center}
+    .pv-viewer.hidden,.pv-claim.hidden{display:none}
+  </style>
+  <script id="mps-preview-v49">
+  (function(){
+    'use strict';
+    const PACK='mps_pv_pack',DEV='mps_pv_device';
+    const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+    const rnd=()=>{const b=new Uint8Array(24);crypto.getRandomValues(b);return Array.from(b).map(v=>v.toString(16).padStart(2,'0')).join('')};
+    function device(){try{let t=localStorage.getItem(DEV);if(t&&/^[a-f0-9]{32,64}$/.test(t))return t;t=rnd();localStorage.setItem(DEV,t);return t}catch(e){return window.__mpsPvDev||(window.__mpsPvDev=rnd())}}
+    const main=document.querySelector('main.wrap'),nav=document.getElementById('mainNav');
+    if(!main||!nav||!window.crypto||!crypto.getRandomValues)return;
+    const btn=el('button',null,'Preview VIP');btn.dataset.page='preview';btn.addEventListener('click',()=>go('preview'));nav.appendChild(btn);
+
+    const sec=el('section','page');sec.id='page-preview';
+    const head=el('div','section-head'),hl=el('div');hl.append(el('div','eyebrow','Preview VIP'),el('h2',null,'Lihat isi menu VIP satu kali'));head.append(hl,el('p',null,'Cuplikan contoh · tanpa data pribadi member'));
+    const claim=el('div','panel pv-claim');
+    claim.append(el('p','muted','Dapatkan satu kali preview semua menu VIP selama 10 menit. Pengunjung umum mendapat 1 jatah. Calon member yang sudah mendaftar tetapi belum disetujui mendapat 1 jatah tambahan. Preview hanya berisi cuplikan contoh.'));
+    const grid=el('div','form-grid');
+    const f1=el('div','field'),tg=el('input');tg.maxLength=40;tg.placeholder='@username';tg.autocomplete='off';f1.append(el('label',null,'Username Telegram *'),tg);
+    const f2=el('div','field'),ar=el('input');ar.maxLength=40;ar.placeholder='MPS-APP-… (hanya jika sudah mendaftar)';ar.autocomplete='off';f2.append(el('label',null,'Application Ref (opsional)'),ar);
+    const f3=el('div','field hidden'),hp=el('input');hp.tabIndex=-1;hp.autocomplete='off';f3.append(hp);
+    grid.append(f1,f2,f3);
+    const go1=el('button','btn','BUKA PREVIEW 1x');go1.type='button';
+    const note=el('div','notice hidden');
+    const actions=el('div','actions');actions.append(go1,el('span','hint','Kosongkan Application Ref untuk jatah pengunjung umum. Jatah dicatat dan tidak bisa diulang.'));
+    claim.append(grid,actions,note);
+
+    const view=el('div','panel pv-viewer hidden');
+    const bar=el('div','pv-bar'),timer=el('span','pv-timer','');bar.append(el('strong',null,'Mode Preview'),timer);
+    const tabs=el('div','pv-tabs'),body=el('div');
+    const cta=el('div','actions');const reg=el('button','btn','DAFTAR JADI MEMBER');reg.type='button';reg.addEventListener('click',()=>go('register'));cta.append(reg);
+    view.append(bar,tabs,body,cta);
+    sec.append(head,claim,view);main.appendChild(sec);
+
+    let pack=null,tick=null;
+    function msg(t,type){note.textContent=t;note.className='notice '+(type||'');note.classList.remove('hidden')}
+    function show(menu){
+      tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.id===menu.id));
+      body.replaceChildren();
+      const card=el('div','pv-wm');card.dataset.wm='MPS PREVIEW';
+      card.append(el('h3',null,menu.title),el('p','muted',menu.tagline));
+      if(menu.stats&&menu.stats.length){const g=el('div','pv-stats');menu.stats.forEach(s=>{const c=el('div','pv-stat');c.append(el('small',null,s.label),el('strong',null,s.value));g.appendChild(c)});card.appendChild(g)}
+      (menu.samples||[]).forEach(s=>{const i=el('div','pv-item');i.append(el('b',null,s.title));if(s.meta)i.appendChild(el('small',null,s.meta));if(s.text)i.appendChild(el('p',null,s.text));card.appendChild(i)});
+      if(menu.locked&&menu.locked.length){const l=el('div','pv-lock');l.appendChild(el('div',null,'Terkunci untuk Member VIP:'));menu.locked.forEach(t=>l.appendChild(el('div',null,'🔒 '+t)));card.appendChild(l)}
+      body.appendChild(card);
+    }
+    function end(text){
+      clearInterval(tick);pack=null;try{sessionStorage.removeItem(PACK)}catch(e){}
+      view.classList.add('hidden');claim.classList.remove('hidden');body.replaceChildren();tabs.replaceChildren();
+      if(text)msg(text,'');
+    }
+    function start(p){
+      pack=p;claim.classList.add('hidden');view.classList.remove('hidden');tabs.replaceChildren();
+      p.menus.forEach(m=>{const b=el('button',null,m.title);b.type='button';b.dataset.id=m.id;b.addEventListener('click',()=>show(m));tabs.appendChild(b)});
+      show(p.menus[0]);
+      clearInterval(tick);
+      const run=()=>{const left=Math.floor((new Date(p.expiresAt).getTime()-Date.now())/1000);if(!(left>0)){end('Waktu preview habis. Daftar untuk membuka seluruh menu VIP.');return}timer.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0')};
+      run();tick=setInterval(run,1000);
+    }
+    go1.addEventListener('click',async()=>{
+      note.classList.add('hidden');
+      if(!tg.value.trim()){msg('Isi username Telegram terlebih dahulu.','error');return}
+      go1.disabled=true;const old=go1.textContent;go1.textContent='MEMPROSES...';
+      try{
+        const r=await api('apiClaimPreview',{device:device(),telegram:tg.value,applicationRef:ar.value,website:hp.value});
+        if(!r||!r.ok){msg((r&&r.error)||'Preview tidak dapat dibuka.','error');return}
+        try{sessionStorage.setItem(PACK,JSON.stringify(r))}catch(e){}
+        start(r);
+      }catch(e){msg(e&&e.message?e.message:'Preview tidak dapat dibuka.','error')}
+      finally{go1.disabled=false;go1.textContent=old}
+    });
+    try{const saved=JSON.parse(sessionStorage.getItem(PACK)||'null');if(saved&&saved.ok&&Array.isArray(saved.menus)&&new Date(saved.expiresAt).getTime()>Date.now())start(saved);else sessionStorage.removeItem(PACK)}catch(e){}
+  })();
+  </script>
+  <style id="mps-wheel-style">
+    .wh-stage{display:flex;flex-direction:column;align-items:center;gap:12px;margin:14px 0}
+    .wh-box{position:relative;width:min(320px,86vw);aspect-ratio:1}
+    .wh-box canvas{width:100%;height:100%;border-radius:50%;box-shadow:0 0 28px rgba(180,77,255,.45),0 0 60px rgba(56,225,255,.2);transition:transform 4.2s cubic-bezier(.12,.7,.1,1)}
+    .wh-hub{position:absolute;top:50%;left:50%;width:15%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:#0b1220;border:3px solid #fff;color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;z-index:2}
+    .wh-pin{position:absolute;top:-6px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-top:24px solid #ff2fd1;filter:drop-shadow(0 0 6px #ff2fd1);z-index:2}
+    .wh-say{min-height:44px;text-align:center;font-weight:700;color:var(--gold2)}
+    .wh-list .wh-row{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:8px 0;font-size:14px}.wh-row.mine{color:var(--gold2);font-weight:800}
+    .wh-admin textarea{min-height:120px}
+    .wh-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+    .wh-stat{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.wh-stat small{display:block;color:var(--muted);font-size:11px}.wh-stat strong{font-size:20px}
+    @media(prefers-reduced-motion:reduce){.wh-box canvas{transition:none}}
+  </style>
+  <script id="mps-wheel-v49">
+  (function(){
+    'use strict';
+    const main=document.querySelector('main.wrap'),nav=document.getElementById('mainNav');
+    if(!main||!nav)return;
+    const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+    const COLORS=['#b44dff','#38e1ff','#ff2fd1','#5b6bff','#19c7a0','#ff8a3d','#9b5cff','#1fb6ff','#e03aa8','#6a8dff','#35d6c2','#d46bff'];
+    const btn=el('button',null,'Roda Undian');btn.dataset.page='wheel';nav.appendChild(btn);
+    const sec=el('section','page');sec.id='page-wheel';
+    const head=el('div','section-head'),hl=el('div');hl.append(el('div','eyebrow','MPS VIP Community'),el('h2',null,'Roda Undian Member VIP'));head.append(hl,el('p',null,'Undian dijalankan server · hasil tercatat'));
+    const info=el('div','panel');
+    const note=el('div','notice hidden');
+    const stats=el('div','wh-stats');
+    const rule=el('p','muted','');
+    info.append(stats,rule);
+    const stage=el('div','panel wh-stage');
+    const box=el('div','wh-box'),pin=el('div','wh-pin'),cv=document.createElement('canvas');cv.width=640;cv.height=640;const hub=el('div','wh-hub','MPS');box.append(pin,cv,hub);
+    const say=el('div','wh-say','');
+    const replay=el('button','btn','LIHAT HASIL UNDIAN');replay.type='button';
+    stage.append(box,say,replay);
+    const results=el('div','panel wh-list');
+    const admin=el('div','panel wh-admin hidden');
+    sec.append(head,note,info,stage,results,admin);main.appendChild(sec);
+
+    let angle=0,slices=[],view=null,busy=false;
+    function msg(t,type){note.textContent=t;note.className='notice '+(type||'');note.classList.remove('hidden')}
+    function draw(labels){
+      slices=labels.length?labels:['Hadiah 1','Hadiah 2','Hadiah 3','Hadiah 4','Hadiah 5','Hadiah 6'];
+      const c=cv.getContext('2d'),n=slices.length,r=320,step=Math.PI*2/n;
+      c.clearRect(0,0,640,640);
+      for(let i=0;i<n;i++){
+        const a0=-Math.PI/2+i*step,a1=a0+step;
+        c.beginPath();c.moveTo(r,r);c.arc(r,r,r-4,a0,a1);c.closePath();c.fillStyle=COLORS[i%COLORS.length];c.fill();c.strokeStyle='rgba(255,255,255,.6)';c.lineWidth=3;c.stroke();
+        c.save();c.translate(r,r);c.rotate(a0+step/2);c.textAlign='right';c.fillStyle='#fff';c.font='bold '+(n>8?24:30)+'px sans-serif';
+        const t=String(slices[i]);c.fillText(t.length>14?t.slice(0,13)+'…':t,r-28,10);c.restore();
+      }
+    }
+    function spinTo(index){
+      return new Promise(res=>{
+        const n=slices.length,center=(index+.5)*360/n;
+        angle=Math.ceil(angle/360)*360+360*5+(360-center);
+        cv.style.transform='rotate('+angle+'deg)';
+        const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+        setTimeout(res,reduce?50:4400);
+      });
+    }
+    function renderResults(d,full){
+      results.replaceChildren();
+      if(!d){results.appendChild(el('p','muted','Belum ada undian yang dijalankan.'));return}
+      results.appendChild(el('h3',null,'Hasil undian '+d.period));
+      results.appendChild(el('p','muted','Peserta '+d.eligible+' · total tiket '+d.totalTickets));
+      d.winners.forEach(w=>{const r=el('div','wh-row'+(w.mine?' mine':''));r.append(el('span',null,(w.mine?'Kamu · ':'')+w.member),el('span',null,w.prize));results.appendChild(r)});
+    }
+    async function play(d){
+      if(busy||!d)return;busy=true;replay.disabled=true;
+      try{
+        for(let i=0;i<d.winners.length;i++){
+          say.textContent='Memutar hadiah '+(i+1)+' dari '+d.winners.length+'…';
+          const idx=d.prizes.indexOf(d.winners[i].prize);
+          await spinTo(idx<0?0:idx);
+          say.textContent=d.winners[i].prize+' → '+d.winners[i].member+(d.winners[i].mine?' (KAMU!)':'');
+          await new Promise(r=>setTimeout(r,900));
+        }
+        say.textContent='Undian '+d.period+' selesai.';
+      }finally{busy=false;replay.disabled=false}
+    }
+    replay.addEventListener('click',()=>play(view));
+    function showStats(a){
+      stats.replaceChildren();
+      [['Peserta VIP',a.eligible],['Total tiket',a.totalTickets],[a.myTickets!=null?'Tiket kamu':'Saran pemenang',a.myTickets!=null?a.myTickets:a.suggestedWinners]].forEach(p=>{const s=el('div','wh-stat');s.append(el('small',null,p[0]),el('strong',null,String(p[1])));stats.appendChild(s)});
+    }
+    function buildAdmin(a){
+      admin.replaceChildren();admin.classList.remove('hidden');
+      admin.append(el('h3',null,'Panel Super Admin'),el('p','muted','Satu hadiah per baris (maksimal 12). Jumlah pemenang = jumlah hadiah. Satu periode hanya bisa diundi sekali dan tidak bisa diulang.'));
+      const g=el('div','form-grid');
+      const f1=el('div','field'),per=el('input');const d=new Date();per.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');per.maxLength=7;f1.append(el('label',null,'Periode (YYYY-MM)'),per);
+      const f2=el('div','field full'),ta=el('textarea');ta.placeholder='Hadiah utama\nHadiah kedua\nHadiah ketiga';f2.append(el('label',null,'Daftar hadiah'),ta);
+      g.append(f1,f2);
+      const run=el('button','btn','JALANKAN UNDIAN');run.type='button';
+      const out=el('div','notice hidden');
+      run.addEventListener('click',async()=>{
+        const prizes=ta.value.split('\n').map(s=>s.trim()).filter(Boolean);
+        if(!prizes.length){out.textContent='Isi minimal satu hadiah.';out.className='notice error';return}
+        if(!confirm('Jalankan undian periode '+per.value+' dengan '+prizes.length+' hadiah? Tidak bisa diulang.'))return;
+        run.disabled=true;
+        try{
+          const r=await api('apiAdminRunWheelDraw',state.adminSession,{period:per.value,prizes:prizes});
+          view=r.draw;draw(view.prizes);renderResults(view,true);out.textContent='Undian tersimpan.';out.className='notice';play(view);
+        }catch(e){out.textContent=e&&e.message?e.message:'Undian gagal.';out.className='notice error'}
+        finally{run.disabled=false}
+      });
+      admin.append(g,el('div','actions'),out);admin.lastChild.previousSibling.appendChild(run);
+    }
+    async function load(){
+      note.classList.add('hidden');admin.classList.add('hidden');
+      try{
+        if(state.memberSession){
+          const a=await api('apiGetWheelInfo',state.memberSession);
+          showStats(a);rule.textContent=a.rule;view=a.draws[0]||null;draw(view?view.prizes:[]);renderResults(view,false);replay.classList.toggle('hidden',!view);
+        }else if(state.adminSession){
+          const a=await api('apiAdminGetWheelInfo',state.adminSession);
+          showStats(a);rule.textContent='1 tiket untuk setiap Member VIP aktif, ditambah 1 tiket per materi Learning yang selesai (maksimal tambahan 5).';view=a.draws[0]||null;draw(view?view.prizes:[]);renderResults(view,true);replay.classList.toggle('hidden',!view);
+        }
+        if(state.adminSession){const a2=await api('apiAdminGetWheelInfo',state.adminSession);buildAdmin(a2)}
+      }catch(e){msg(e&&e.message?e.message:'Roda Undian tidak dapat dimuat.','error')}
+    }
+    btn.addEventListener('click',()=>{
+      if(!state.memberSession&&!state.adminSession){showToast('Roda Undian khusus Member VIP. Silakan login terlebih dahulu.');go('learning');return}
+      go('wheel');load();
+    });
+    draw([]);
+  })();
+  </script>
+  <script id="mps-publicnews-v49">
+  (function(){
+    'use strict';
+    if(typeof loadNews!=='function')return;
+    const original=loadNews,page=document.getElementById('page-news'),head=page&&page.querySelector('.section-head');
+    if(!page||!head)return;
+    const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+    const panel=el('div','panel hidden');panel.id='newsPublicPanel';
+    const top=el('div','item-top'),ti=el('div');ti.append(el('h3',null,'News & Review'),el('p','muted','Terbuka untuk semua pengunjung tanpa login. Konten edukasi, bukan saran investasi.'));
+    const refresh=el('button','btn secondary','REFRESH');refresh.type='button';top.append(ti,refresh);
+    const list=el('div','list');list.style.marginTop='12px';
+    const lock=el('div','notice','Kalender ekonomi, VIP Briefing, Learning Room, Market Pulse, Heatmap, Trading Signals, dan Calculator VIP khusus Member VIP.');
+    const acts=el('div','actions');
+    const b1=el('button','btn','LOGIN MEMBER');b1.type='button';b1.addEventListener('click',()=>go('learning'));
+    const b2=el('button','btn secondary','GABUNG MPS');b2.type='button';b2.addEventListener('click',()=>go('register'));acts.append(b1,b2);
+    panel.append(top,list,lock,acts);head.insertAdjacentElement('afterend',panel);
+    let cache=null;
+    function line(card,label,text){if(!text)return;const p=el('p');const b=el('strong',null,label+': ');p.append(b,document.createTextNode(String(text)));card.appendChild(p)}
+    function render(data){
+      list.replaceChildren();
+      const items=(data&&data.news)||[];
+      if(!items.length){list.textContent='Belum ada berita yang dipublikasikan admin.';return}
+      items.forEach(item=>{
+        const card=el('article','item');
+        card.appendChild(el('h3',null,item.Title||'Berita pasar'));
+        const when=item.PublishedAt?new Date(item.PublishedAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'})+' WIB':'';
+        card.appendChild(el('div','hint',[item.Source,item.Category,when,item.Verification].filter(Boolean).join(' · ')));
+        card.appendChild(el('p',null,item.Summary||'Ringkasan sumber belum tersedia.'));
+        const a=item.Analysis;
+        if(a){line(card,'Dampak',a.ImpactSummary);line(card,'Dampak USD',a.USDImpact);line(card,'Bias XAUUSD',a.XAUUSDBias);line(card,'Skenario bullish',a.Bullish);line(card,'Skenario bearish',a.Bearish);line(card,'Skenario netral',a.Neutral);line(card,'Volatilitas & risiko',a.VolatilityRisk);line(card,'Konteks analis',a.AnalystContext)}
+        if(typeof addSafeLink==='function')addSafeLink(card,item.SourceURL,'Buka sumber');
+        list.appendChild(card);
+      });
+    }
+    async function loadPublic(force){
+      const preview=document.getElementById('newsPublicPreview'),member=document.getElementById('newsMemberPanel');
+      if(preview)preview.classList.add('hidden');if(member)member.classList.add('hidden');panel.classList.remove('hidden');
+      if(cache&&!force){render(cache);return}
+      list.textContent='Memuat berita...';
+      try{const r=await api('apiGetPublicNews');if(!r||r.ok!==true)throw new Error('Berita belum tersedia.');cache=r;render(r)}
+      catch(e){list.textContent=e&&e.message?e.message:'Berita tidak dapat dimuat.'}
+    }
+    refresh.addEventListener('click',()=>loadPublic(true));
+    window.loadNews=async function(){
+      if(state.memberSession||state.adminSession){panel.classList.add('hidden');return original()}
+      return loadPublic(false);
+    };
+  })();
   </script>
 </body>
 </html>
