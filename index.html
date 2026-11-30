@@ -14,6 +14,15 @@
   <title>Market Psychology Society | Disiplin di Atas Impuls</title>
   <link rel="icon" href="assets/favicon.svg?v=20261117c" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css?v=mps-home-design1-20261118e">
+
+<script>
+(()=>{
+  const params=new URLSearchParams(window.location.search);
+  if((params.get('page')||'').toLowerCase()==='news'){
+    window.location.replace(new URL('./news-review.html',window.location.href).href);
+  }
+})();
+</script>
 </head>
 <body>
 <nav class="navbar mps-home-nav" aria-label="Navigasi utama">
@@ -24,7 +33,8 @@
     <li><a href="member-portal.html">Portal Anggota</a></li>
     <li><a href="education.html">Edukasi</a></li>
     <li><a href="system.html">Pulse Pasar</a></li>
-    <li><a href="announcements.html">Berita &amp; Pengumuman</a></li>
+    <li><a href="news-review.html">News &amp; Review</a></li>
+    <li><a href="announcements.html">Pengumuman</a></li>
     <li><a href="about.html">Tentang MPS</a></li>
     <li><a class="mps-nav-login" href="member-portal.html">Masuk Anggota</a></li>
     <li><a class="nav-join" href="join.html">Daftar</a></li>
