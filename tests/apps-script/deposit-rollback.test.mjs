@@ -49,6 +49,7 @@ function depositHarness({failAt='',failBotProperty=false,realLinkHelper=false}={
   DriveApp:{Access:{PRIVATE:'PRIVATE'},Permission:{NONE:'NONE'},getFolderById:()=>folder},
   getMpsApplicationsSheet_:()=>apps,findMpsApplicationRow_:()=>2,
   getMpsMembershipPlansSheet_:()=>plans,findMpsPlanRow_:()=>2,
+  ensurePendingMemberId_:(sheet,row)=>{if(!String((appsRows[row-1]||[])[8]||''))appsRows[row-1][8]='MPS-0123456789';},
   getMpsDepositsSheet_:()=>deposits,
   findMpsDepositRow_:(sheet,ref)=>{for(let i=1;i<depositsRows.length;i++)if(depositsRows[i][0]===ref)return i+1;return 0;},
   getMpsMemberLinksSheet_:()=>links,
