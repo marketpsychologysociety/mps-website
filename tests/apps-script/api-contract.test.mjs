@@ -415,7 +415,8 @@ test('member Learning and analytics endpoints enforce per-member request throttl
   for(const [name,key] of Object.entries(expected)){
     const source=body(name);
     const feature={apiGetLearningList:'Learning Room',apiGetLearningFile:'Learning Room',apiMemberSetLearningProgress:'Learning Room',apiGetDashboard:'Dashboard',apiGetHeatmap:'Heatmap'}[name];
-    assert.ok(source.includes("requireVipPortal_(session,'"+feature+"')"),name+' must authorize the VIP feature first');
+    if(feature) assert.ok(source.includes("requireVipPortal_(session,'"+feature+"')"),name+' must authorize its VIP feature first');
+    else assert.match(source,/requireMember_\(/,name+' must authorize the member first');
     assert.ok(source.includes(key),name+' must use a per-member throttle key');
     assert.match(source,/consumeRateLimit_\(/,name+' must enforce a request limit');
   }
