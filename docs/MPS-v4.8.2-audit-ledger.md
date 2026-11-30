@@ -50,10 +50,10 @@ Severity: **P0** release blocker/security boundary; **P1** high priority; **P2**
 - Evidence: `registerMember_()` correctly returns no initial admin Telegram message. However, `saveDeposit_()` also returns an empty `telegramMessage`, so `submitCore_()` sends no admin archive after an Active IB deposit submission. Regular QRIS and Regular renewal flows do create admin Telegram messages.
 - Required: after the deposit transaction commits and the lock is released, send a privacy-minimized admin archive for the registration + deposit submission. Do not send an initial-registration alert. Do not include proof URLs, PINs, passwords, OTPs, or other secrets.
 
-### A-007 — Admin bootstrap has no editor-visible entry point
-- Evidence: candidate has `initializeMPSAdmin_()` only; there is no public `initializeMPSAdmin()` wrapper. Tests currently assert that the public function does not exist.
-- Impact: the underscore function is private/hidden from the Apps Script editor run-function list; the owner has no clear callable entry point for the bootstrap.
-- Required: add a public editor entry point with an explicit active-user/owner check, keep the private implementation, and test that anonymous/non-owner web callers fail closed. Never call bootstrap automatically from HTML.
+### A-007 — Admin bootstrap instruction name does not match the private function
+- Evidence: the user-reported runtime instruction says to run `initializeMPSAdmin()`, but the reviewed source defines only owner-checked `initializeMPSAdmin_()`. The current candidate source does not contain the reported message, so it may come from an older deployed version.
+- Impact: the owner may try to run a function name that does not exist. The underscore is intentional: a public no-underscore wrapper could be exposed to `google.script.run` on an execute-as-owner web app.
+- Required: keep the owner-only private implementation; update all visible diagnostics/run instructions to the exact editor function name `initializeMPSAdmin_()`. Do not add an unauthenticated public wrapper. Verify the owner can run the private function from the Apps Script editor.
 
 ### A-008 — Journal page still advertises a live route in the candidate's public pages
 - Evidence: PR #191 is based on commit `66d745f` and does not include PR #190's `journal.html` safety update. The base `journal.html` still links to the Apps Script portal. The live `apps-script-live/Index.html` also has a Journal UI gated only by member session, while the live backend snapshot has no Journal APIs.
@@ -241,4 +241,21 @@ Severity: **P0** release blocker/security boundary; **P1** high priority; **P2**
 ### A-044 — Candidate CI does not prove Journal positive-VIP CRUD or the complete release runtime
 - Evidence: Journal contract tests statically inspect guards and execute only the non-VIP rejection path; no verified-VIP create/read/update/delete path is executed. The browser test intentionally expects Journal UI to remain disabled. CI does not run inside the live Apps Script/Drive/Telegram environment.
 - Required: add candidate-native positive/negative Journal runtime harness tests, cross-member isolation, replay/idempotency, rollback, logout/browser tests, and obtain separate Apps Script deployment acceptance before release.
+
+
+
+### A-045 — Latest Journal candidate regresses the safe public-news projection in the complete upload
+- Evidence: the complete uploaded `Code(20261130-114232).gs` defines a teaser-only `MPS_PUBLIC_NEWS` projection: only Published + Access=PUBLIC, truncated title/summary, and no Analysis. The newer `candidates/Code.gs` at commit `66d745f` and the current PR #191 candidate instead set `includeAnalysis: true`, ignore the Access field, and return all published analysis fields.
+- Impact: integrating Journal by copying the whole candidate file would reintroduce a public premium-research leak that the complete upload had already avoided.
+- Required: when building the new Code.gs, use the complete upload as the source for public-news behavior and transplant only the Journal schema/provisioning/API delta. Add tests proving public payloads never contain Analysis and never include MEMBER/VIP access rows.
+
+### A-046 — PR #191 has the uploaded source's function inventory but is not a body-identical superset
+- Evidence: the complete upload has 288 top-level functions. PR #191 candidate has 294: it retains the uploaded function inventory except the unused `recordMpsActivity_()`, and adds seven Journal helpers/APIs. However, the `MPS_PUBLIC_NEWS` configuration and `apiGetPublicNews()` body differ materially and regress the safe teaser boundary.
+- Impact: function-count or syntax checks alone are insufficient to prove that PR #191 preserves every important behavior from the complete upload.
+- Required: compare critical function bodies and preserve the complete upload's safe behavior before creating the consolidated Code.gs. Do not replace the complete source wholesale with the current PR #191 candidate.
+
+### A-047 — Admin instruction/runtime message is not present in the current source snapshot
+- Evidence: the exact text `Admin belum diinisialisasi. Jalankan initializeMPSAdmin()` is absent from the reviewed complete Code.gs and candidate Index.html; only `initializeMPSAdmin_()` exists in the reviewed source.
+- Impact: the reported error cannot be traced to the current candidate files and may originate from the deployed Apps Script version or a different UI response.
+- Required: after the new source is prepared, search the full Code.gs and Index.html for all bootstrap diagnostics and make them consistent. Confirm the deployed version before attributing the message to the new candidate.
 
