@@ -36,6 +36,7 @@ function harness({catalogStatus='Published',privateFile='PRIVATE',privateFolder=
     formatDateForClient_:()=> '2026-11-01',
     requireVipPortal_:()=>{if(!authorized)throw Error('MEMBER_AUTH_REQUIRED');return{memberId:'MPS-ABCDEF1234'};},
     requireSuperAdmin_:()=>{if(adminRole!=='SUPER_ADMIN')throw Error('SUPER_ADMIN_REQUIRED');return{role:adminRole,actorId:adminRole};},
+    requireAdmin_:()=>{if(!['ADMIN','SUPER_ADMIN'].includes(adminRole))throw Error('ADMIN_REQUIRED');if(adminRole!=='SUPER_ADMIN')throw Error('SUPER_ADMIN_REQUIRED');return{role:adminRole,actorId:adminRole};},
     consumeRateLimit_:()=>{},sha256_:()=> 'a'.repeat(64),
     Utilities:{base64Encode:()=> 'UEZERg=='}
   };
