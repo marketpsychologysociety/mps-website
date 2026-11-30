@@ -1046,7 +1046,7 @@ function apiAdminList(session) {
   const ibVerificationQueue=[];
   appRows.forEach(function(a){
     const ref=String(a[0]||''),plan=planByRef[ref]||{},status=String(a[7]||'');
-    if(plan.plan!=='ACTIVE_IB'||plan.ibVerificationStatus==='Terverifikasi'||['Deposit Ditolak','Ditolak','Dibatalkan','Pembayaran Ditolak'].includes(status))return;
+    if(plan.plan!=='ACTIVE_IB'||['Deposit Ditolak','Ditolak','Dibatalkan','Pembayaran Ditolak'].includes(status))return;
     const dr=findMpsDepositRow_(depositsSheet,ref),d=dr?depositsSheet.getRange(dr,1,1,MPS_DEPOSITS.headers.length).getValues()[0]:null;
     ibVerificationQueue.push({applicationRef:ref,nickname:String(a[2]||''),telegram:String(a[3]||''),memberId:String(a[8]||''),applicationStatus:status,depositStatus:d?String(d[9]||''):'Belum Deposit',depositAmount:d?Number(d[5]||0):0,depositDate:d?formatDateForClient_(d[6]):'',ibVerificationStatus:plan.ibVerificationStatus||'PENDING',planStatus:plan.planStatus||''});
   });
@@ -1533,7 +1533,7 @@ function apiAdminSetIbVerification(session, applicationRef, decision, adminNote)
         next[7]=wasActive?'Aktif':'Menunggu Aktivasi';
         if(wasActive){if(!next[8])next[8]=now;next[9]='';}
         else if(String(memberBefore[MPS_COL.registrationStatus-1])==='Menunggu Verifikasi IB'){
-          memberNext=memberBefore.slice();memberNext[MPS_COL.registrationStatus-1]=pinDelivered?'Berhasil':'Menunggu Aktivasi';memberNext[17]=now;
+          memberNext=memberBefore.slice();memberNext[MPS_COL.registrationStatus-1]=pinDelivered?'Berhasil':'Menunggu Aktivasi';memberNext[17]=now;memberNext[29]=hasActiveMpsVipEntitlement_(memberId)?'Menunggu Undangan':'Tidak VIP';
         }
       }else next[7]='Menunggu Deposit';
     }else{
