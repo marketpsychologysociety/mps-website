@@ -5234,11 +5234,11 @@ function apiDeleteTradingJournal(session,journalId) {
 function apiAdminGetTradingJournalPreview(session) {
   const admin=requireAdmin_(session);
   consumeRateLimit_('mps_admin_journal_preview_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),20,60,'Permintaan preview Jurnal admin terlalu sering.');
-  const sh=getMpsTradingJournalSheet_();
-  assertSheetHeaders_(sh,MPS_TRADING_JOURNAL.headers,MPS_TRADING_JOURNAL.sheet);
-  return {ok:true,preview:true,fields:MPS_TRADING_JOURNAL.headers.slice(5,17),privacy:'Admin preview tidak mengembalikan catatan pribadi member.'};
+  const ss=openDatabase_(),sh=ss.getSheetByName(MPS_TRADING_JOURNAL.sheet);
+  let schemaReady=false;
+  if(sh){try{assertSheetHeaders_(sh,MPS_TRADING_JOURNAL.headers,MPS_TRADING_JOURNAL.sheet);schemaReady=true;}catch(e){}}
+  return {ok:true,preview:true,fields:MPS_TRADING_JOURNAL.headers.slice(5,17),schemaReady:schemaReady,privacy:'Admin preview tidak mengembalikan catatan pribadi member.'};
 }
-
 
 function getMpsContentSheet_(name, headers) {
   const ss=openDatabase_(),sh=ss.getSheetByName(name);
