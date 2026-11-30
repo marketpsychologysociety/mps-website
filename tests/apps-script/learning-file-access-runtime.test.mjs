@@ -34,7 +34,7 @@ function harness({catalogStatus='Published',privateFile='PRIVATE',privateFolder=
     getLearningFolderId_:()=> 'learning-folder',
     readMpsContentRows_:(sheet)=>sheet==='MPS Learning Catalog'?catalog:[],
     formatDateForClient_:()=> '2026-11-01',
-    requireMember_:()=>{if(!authorized)throw Error('MEMBER_AUTH_REQUIRED');return{memberId:'MPS-ABCDEF1234'};},
+    requireVipPortal_:()=>{if(!authorized)throw Error('MEMBER_AUTH_REQUIRED');return{memberId:'MPS-ABCDEF1234'};},
     requireSuperAdmin_:()=>{if(adminRole!=='SUPER_ADMIN')throw Error('SUPER_ADMIN_REQUIRED');return{role:adminRole,actorId:adminRole};},
     consumeRateLimit_:()=>{},sha256_:()=> 'a'.repeat(64),
     Utilities:{base64Encode:()=> 'UEZERg=='}
@@ -47,6 +47,14 @@ function harness({catalogStatus='Published',privateFile='PRIVATE',privateFolder=
     stats:()=>({driveFileReads})
   };
 }
+
+test('Super Admin Learning upload and delete require a private Drive ancestor chain',()=>{
+  const upload=extract('apiAdminUploadLearningFile');
+  const remove=extract('apiAdminDeleteLearningFile');
+  assert.match(upload,/assertMpsDriveFileTreePrivate_\(folder,'Folder Learning'\)/);
+  assert.match(remove,/assertMpsDriveFileTreePrivate_\(folder,'Folder Learning'\)/);
+  assert.match(remove,/assertMpsDriveFileTreePrivate_\(file,'Learning PDF'\)/);
+});
 
 test('member receives only Published private PDFs and direct download succeeds for listed item',()=>{
   const h=harness();
@@ -66,9 +74,9 @@ test('direct member file ID cannot bypass authentication or Published catalog st
 });
 test('member file endpoint rejects non-private, misplaced, trashed, oversized, and non-PDF files',()=>{
   const cases=[
-    [{privateFile:'ANYONE'},/Materi tidak tersedia untuk member ini/],
+    [{privateFile:'ANYONE'},/tidak PRIVATE/],
     [{privateFolder:'ANYONE'},/Folder Learning tidak PRIVATE/],
-    [{privateAncestor:'ANYONE'},/Materi tidak tersedia untuk member ini/],
+    [{privateAncestor:'ANYONE'},/tidak PRIVATE/],
     [{inFolder:false},/Akses file tidak diizinkan/],
     [{trashed:true},/Materi tidak tersedia untuk member ini/],
     [{mime:'image/png'},/Materi tidak tersedia untuk member ini/],
