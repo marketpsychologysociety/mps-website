@@ -56,6 +56,7 @@ test('candidate Code.gs compiles and removes every legacy status-handler callsit
  assert.equal(joinSource.includes('updateVipJoinStatus_'),false);
  const invite=extract('sendVipInvite_','isSafePublicIdentity_');
  assert.equal(invite.includes("setValue('Aktif'"),false);
+ assert.equal(invite.includes('reconcileVipMembershipFromTelegram_'),false,'getChatMember must not invoke a status reconciliation helper');
 });
 test('chat_member ingress passes the complete original update and event to durable handler',()=>{
  const calls=[];
