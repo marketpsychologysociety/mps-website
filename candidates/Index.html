@@ -79,7 +79,7 @@
     <nav class="nav" id="mainNav">
       <button class="active" data-page="home">Beranda</button><button data-page="register">Daftar</button>
       <button data-page="deposit">Deposit</button>
-      <button data-page="dashboard">Dashboard</button><button data-page="learning">Learning</button><button data-page="pulse">Market Pulse</button><button data-page="calculator">Calculator VIP</button><button data-page="news">News &amp; Review</button><button data-page="advertise">Advertise</button><button data-page="admin">Admin</button><a class="official-link" href="https://marketpsychologysociety.github.io/mps-website/index.html" target="_top">Situs Resmi</a>
+      <button data-page="dashboard">Dashboard</button><button data-page="heatmap">Heatmap</button><button data-page="signals">Trading Signals</button><button data-page="learning">Learning</button><button data-page="journal">Trading Journal</button><button data-page="pulse">Market Pulse</button><button data-page="calculator">Calculator VIP</button><button data-page="news">News &amp; Review</button><button data-page="advertise">Advertise</button><button data-page="admin">Admin</button><a class="official-link" href="https://marketpsychologysociety.github.io/mps-website/index.html" target="_top">Situs Resmi</a>
     </nav>
   </div></header>
   <div class="vip-ticker" id="vipTicker" aria-label="Aktivitas member VIP"><span class="vip-label" id="vipTickerLabel">VIP LIVE</span><div class="vip-track" id="vipTickerTrack"><span class="vip-item">MPS VIP Community · Discipline over impulse</span></div></div>
@@ -174,6 +174,18 @@
       <div class="chart-grid"><div class="panel"><h3>Distribusi negara</h3><p class="muted" style="font-size:12px">Jumlah member berhasil per negara</p><div id="countryChart"></div></div><div class="panel"><h3>Pertumbuhan member</h3><p class="muted" style="font-size:12px">Berdasarkan waktu pendaftaran member berhasil</p><div id="monthlyChart"></div></div></div>
       <div class="panel hidden" id="dashboardAdsPanel"><h3>MPS Partners · Member Area</h3><div id="dashboardAds" class="list"></div></div>
       <div class="actions"><button class="btn secondary" id="refreshDash">SINKRONKAN DATA</button></div>
+    </section>
+
+    <section class="page" id="page-heatmap">
+      <div class="section-head"><div><div class="eyebrow">MPS COMMUNITY DATA</div><h2>Heatmap Komunitas</h2></div><p>Statistik agregat · Member VIP</p></div>
+      <div class="panel" id="heatmapPublicPreview"><div class="item-top"><div><h3>Heatmap MPS</h3><p class="muted" style="font-size:12px">Distribusi komunitas terverifikasi berdasarkan negara.</p></div><span class="badge">VIP ONLY</span></div><p>Heatmap dan statistik komunitas lengkap tersedia bagi member dengan hak VIP aktif. Regular/Active IB tidak otomatis termasuk VIP.</p><div class="actions"><button class="btn" data-go="learning">LOGIN MEMBER</button></div></div>
+      <div class="panel hidden" id="heatmapMemberPanel"><div class="item-top"><div><h3 id="heatmapHeading">Heatmap MPS</h3><p class="muted" style="font-size:12px">Data agregat, tidak menampilkan identitas atau data transaksi pribadi.</p></div><button class="btn secondary" id="refreshHeatmap">REFRESH</button></div><div class="stats"><div class="stat"><small>Member berhasil</small><strong id="heatmapTotal">—</strong></div></div><div id="heatmapCountries" class="list" style="margin-top:14px"></div></div>
+    </section>
+
+    <section class="page" id="page-signals">
+      <div class="section-head"><div><div class="eyebrow">MPS TRADE EXECUTION</div><h2>Trading Signals</h2></div><p>VIP research · bukan jaminan hasil trading</p></div>
+      <div class="panel" id="signalsPublicPreview"><div class="item-top"><div><h3>MPS Trading Signals</h3><p class="muted" style="font-size:12px">Setup, level entry, stop loss, target, timeframe, dan status sinyal.</p></div><span class="badge">VIP ONLY</span></div><p>Konten sinyal hanya dapat dibuka dengan hak VIP aktif. Sinyal bukan ajakan atau jaminan keuntungan.</p><div class="actions"><button class="btn" data-go="learning">LOGIN MEMBER</button></div></div>
+      <div class="panel hidden" id="signalsPanel"><div class="item-top"><div><h3 id="signalsHeading">MPS Trading Signals</h3><p class="muted" style="font-size:12px">Periksa risiko dan rencana pribadi sebelum mengambil keputusan.</p></div><button class="btn secondary" id="refreshSignals">REFRESH</button></div><div class="stats"><div class="stat"><small>Total</small><strong id="signalsTotal">—</strong></div><div class="stat"><small>Aktif / TP1</small><strong id="signalsActive">—</strong></div><div class="stat"><small>TP2</small><strong id="signalsTP2">—</strong></div><div class="stat"><small>SL</small><strong id="signalsSL">—</strong></div></div><div id="signalsList" class="list" style="margin-top:14px"></div></div>
     </section>
 
     <section class="page" id="page-learning">
