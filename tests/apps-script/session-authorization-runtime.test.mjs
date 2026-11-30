@@ -12,16 +12,17 @@ function extract(name){
   assert.ok(start>=0&&end>start,name+' boundaries must exist');
   return source.slice(start,end);
 }
-const runtimeSource=['requireMember_','getAdminSession_','requireSuperAdmin_'].map(extract).join('\n');
+const runtimeSource=['memberHasActiveEntitlement_','requireMember_','getAdminSession_','requireSuperAdmin_'].map(extract).join('\n');
 
 function harness(){
   const sessions=new Map(),properties=new Map();
   const member=['MPS-ABCDEF12'];
   let registration='Berhasil',deposit='Disetujui';
-  const memberSheet={getRange:(row,col,nr,nc)=>({getDisplayValues:()=>[[registration,'','','','','','',deposit]]})};
+  const memberSheet={getRange:(row,col,nr,nc)=>({getDisplayValues:()=>[[registration,'','','','','','',deposit]],getValues:()=>{const values=Array(30).fill('');values[14]=deposit;return[values];}})};
   const digest=value=>('H'+String(value).repeat(64)).slice(0,64);
   const context={
-    MPS_COL:{registrationStatus:8},MPS:{},
+    MPS_COL:{registrationStatus:8,depositStatus:15},MPS:{headers:Array(30).fill('')},
+    mpsRegularMemberState_:()=>({active:false}),
     sha256_:digest,
     constantTimeEquals_:(a,b)=>String(a)===String(b),
     pinPropertyKey_:id=>'PIN_'+id,
