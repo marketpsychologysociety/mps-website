@@ -1,0 +1,4 @@
+# Netlify configuration for the existing static MPS website.
+# GitHub remains the single source of truth; Netlify deploys this repository on pushes.
+[build]
+  publish = "."
