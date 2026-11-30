@@ -4177,25 +4177,29 @@ function isMpsNewsAccessible_(access, includeVipContent) {
 }
 
 function buildMpsMemberIntelligence_(member, includeVipContent) {
-  const briefings = includeVipContent===true ? readMpsContentRows_(MPS_CONTENT.briefingSheet, MPS_CONTENT.briefingHeaders)
-    .filter(function(r) { return r.Status === 'Published'; })
-    .sort(function(a,b) { return dateMs_(b['Created At'])-dateMs_(a['Created At']); }).slice(0,30) : [];
-  const announcements = readMpsContentRows_(MPS_ANNOUNCEMENTS.sheet,MPS_ANNOUNCEMENTS.headers)
-    .filter(function(r){const audience=String(r.Audience);return r.Status==='Published'&&(audience==='BOTH'||(audience==='VIP'&&includeVipContent===true))&&isWithinWindow_(r['Start At'],r['End At']);})
+  const vip=includeVipContent===true;
+  const briefings=vip?readMpsContentRows_(MPS_CONTENT.briefingSheet,MPS_CONTENT.briefingHeaders)
+    .filter(function(r){return r.Status==='Published';})
+    .sort(function(a,b){return dateMs_(b['Created At'])-dateMs_(a['Created At']);}).slice(0,30):[];
+  const announcements=readMpsContentRows_(MPS_ANNOUNCEMENTS.sheet,MPS_ANNOUNCEMENTS.headers)
+    .filter(function(r){const audience=String(r.Audience);return r.Status==='Published'&&(audience==='BOTH'||(audience==='VIP'&&vip))&&isWithinWindow_(r['Start At'],r['End At']);})
     .sort(function(a,b){return Number(b.Priority||0)-Number(a.Priority||0);}).slice(0,20);
-  const analysisRows=readMpsContentRows_(MPS_NEWS_ANALYSIS.sheet,MPS_NEWS_ANALYSIS.headers).filter(function(r){return r.Status==='Published';});
+  const analysisRows=vip?readMpsContentRows_(MPS_NEWS_ANALYSIS.sheet,MPS_NEWS_ANALYSIS.headers).filter(function(r){return r.Status==='Published';}):[];
   const analysisByNews={};analysisRows.forEach(function(r){analysisByNews[String(r['News ID'])]=r;});
-  const news = readMpsContentRows_(MPS_CONTENT.newsSheet,MPS_CONTENT.newsHeaders)
-    .filter(function(r){return r.Status==='Published'&&isMpsNewsAccessible_(r.Access,includeVipContent);})
-    .sort(function(a,b){return dateMs_(b['Published At'])-dateMs_(a['Published At']);}).slice(0,50)
-    .map(function(r){r.Analysis=analysisByNews[String(r.ID)];return r;});
-  const calendar = readMpsContentRows_(MPS_CONTENT.calendarSheet,MPS_CONTENT.calendarHeaders)
+  const news=readMpsContentRows_(MPS_CONTENT.newsSheet,MPS_CONTENT.newsHeaders)
+    .filter(function(r){return r.Status==='Published'&&(vip||String(r.Access||'').toUpperCase()==='PUBLIC');})
+    .sort(function(a,b){return dateMs_(b['Published At'])-dateMs_(a['Published At']);}).slice(0,vip?50:MPS_PUBLIC_NEWS.maxItems)
+    .map(function(r){
+      if(!vip)return {ID:clean_(r.ID,80),PublishedAt:String(r['Published At']||''),Source:clean_(r.Source,100),Category:clean_(r.Category,80),Title:cleanNewsText_(r.Title,160),Summary:cleanNewsText_(r.Summary,MPS_PUBLIC_NEWS.summaryMaxChars),SourceURL:publicNewsUrl_(r['Source URL']),Verification:clean_(r.Verification,80),Pinned:!!r.Pinned};
+      const item=Object.assign({},r);item.Analysis=analysisByNews[String(r.ID)];return item;
+    });
+  const calendar=vip?readMpsContentRows_(MPS_CONTENT.calendarSheet,MPS_CONTENT.calendarHeaders)
     .filter(function(r){return r.Status==='Published'&&dateMs_(r['Event Date'])>=startOfTodayMs_()-86400000;})
-    .sort(function(a,b){return dateMs_(a['Event Date'])-dateMs_(b['Event Date']);}).slice(0,40);
+    .sort(function(a,b){return dateMs_(a['Event Date'])-dateMs_(b['Event Date']);}).slice(0,40):[];
   const allAds=readMpsContentRows_(MPS_APPROVED_ADS.sheet,MPS_APPROVED_ADS.headers)
     .filter(function(r){return r['Approval Status']==='Approved'&&r['Payment Status']==='Paid'&&['Member Area','VIP Community'].includes(String(r.Placement||''))&&isWithinWindow_(r['Start At'],r['End At']);})
     .map(function(r){return {ID:r['Ad ID'],Brand:r.Brand,Title:r.Title,Description:r.Description,ImageURL:r['Image URL'],TargetURL:r['Target URL'],Placement:r.Placement};});
-  return { ok:true, access:includeVipContent===true?'VIP':'MEMBER', memberId:member.memberId, briefings:briefings, announcements:announcements, news:news, calendar:calendar, memberAds:allAds.filter(function(a){return a.Placement==='Member Area';}).slice(0,20), vipAds:includeVipContent===true?allAds.filter(function(a){return a.Placement==='VIP Community';}).slice(0,20):[] };
+  return {ok:true,access:vip?'VIP':'MEMBER',memberId:member.memberId,briefings:briefings,announcements:announcements,news:news,calendar:calendar,memberAds:allAds.filter(function(a){return a.Placement==='Member Area';}).slice(0,20),vipAds:vip?allAds.filter(function(a){return a.Placement==='VIP Community';}).slice(0,20):[]};
 }
 function apiGetMemberIntelligence(session) {
   const member = requireMember_(session);
@@ -4210,11 +4214,9 @@ function apiGetMemberIntelligence(session) {
 function apiAdminGetMemberIntelligence(session) {
   const admin=requireAdmin_(session);
   consumeRateLimit_('mps_admin_member_intel_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),20,60,'Permintaan intelligence admin terlalu sering. Coba lagi sebentar.');
-  // Ordinary Admin may preview member-facing content, but VIP-only content remains Super Admin-only.
-  return buildMpsMemberIntelligence_({memberId:'ADMIN-PREVIEW'}, admin.role==='SUPER_ADMIN');
+  // Admin preview is read-only; it can inspect all member modules without a member ID/PIN.
+  return buildMpsMemberIntelligence_({memberId:'ADMIN-PREVIEW'},true);
 }
-
-/** Admin: buat semua sheet tambahan tanpa menyentuh Database Member. */
 function apiAdminInitializeContent(session) {
   requireSuperAdmin_(session);
   const definitions=[];
@@ -6587,48 +6589,36 @@ function apiAdminRunWheelDraw(session, payload) {
  * TIDAK memuat: VIP Briefings, pengumuman VIP, iklan VIP, kalender ekonomi, data member.
  * apiGetPublicCenter dan apiGetMemberIntelligence tidak diubah.
  * ====================================================================== */
-const MPS_PUBLIC_NEWS = Object.freeze({ includeAnalysis: true, maxItems: 50, cacheKey: 'mps_public_news_v49' });
+const MPS_PUBLIC_NEWS = Object.freeze({ maxItems: 12, cacheTtl: 120, summaryMaxChars: 280, cacheKey: 'mps_public_news_v482_public_teaser' });
+function invalidateMpsPublicNewsCache_() { removeMpsCacheBestEffort_(MPS_PUBLIC_NEWS.cacheKey,'public news teaser update'); }
 
 function publicNewsUrl_(value) { const u = String(value || '').trim(); return /^https:\/\//i.test(u) && u.length <= 500 ? u : ''; }
 
 function apiGetPublicNews() {
-  consumeRateLimit_('mps_public_news_global', 1200, 60, 'Terlalu banyak permintaan berita. Coba lagi sebentar.');
-  const cache = CacheService.getScriptCache();
-  const cached = safeParseJson_(cache.get(MPS_PUBLIC_NEWS.cacheKey) || '', null);
-  if (cached && cached.ok === true && Array.isArray(cached.news)) return cached;
-  const analysisByNews = {};
-  if (MPS_PUBLIC_NEWS.includeAnalysis) {
-    readMpsContentRows_(MPS_NEWS_ANALYSIS.sheet, MPS_NEWS_ANALYSIS.headers)
-      .filter(function (r) { return r.Status === 'Published'; })
-      .forEach(function (r) { analysisByNews[String(r['News ID'])] = r; });
-  }
-  const news = readMpsContentRows_(MPS_CONTENT.newsSheet, MPS_CONTENT.newsHeaders)
-    .filter(function (r) { return r.Status === 'Published'; })
-    .sort(function (a, b) { return (Number(!!b.Pinned) - Number(!!a.Pinned)) || (dateMs_(b['Published At']) - dateMs_(a['Published At'])); })
-    .slice(0, MPS_PUBLIC_NEWS.maxItems)
-    .map(function (r) {
-      const a = analysisByNews[String(r.ID)];
+  consumeRateLimit_('mps_public_news_global',1200,60,'Terlalu banyak permintaan berita. Coba lagi sebentar.');
+  const cache=CacheService.getScriptCache(),cached=safeParseJson_(cache.get(MPS_PUBLIC_NEWS.cacheKey)||'',null);
+  if(cached&&cached.ok===true&&Array.isArray(cached.news))return cached;
+  const news=readMpsContentRows_(MPS_CONTENT.newsSheet,MPS_CONTENT.newsHeaders,300)
+    .filter(function(r){return r.Status==='Published'&&String(r.Access||'').toUpperCase()==='PUBLIC';})
+    .sort(function(a,b){return (Number(!!b.Pinned)-Number(!!a.Pinned))||(dateMs_(b['Published At'])-dateMs_(a['Published At']));})
+    .slice(0,MPS_PUBLIC_NEWS.maxItems)
+    .map(function(r){
       return {
-        ID: String(r.ID || ''), PublishedAt: String(r['Published At'] || ''), Source: String(r.Source || ''), Category: String(r.Category || ''),
-        Title: String(r.Title || ''), Summary: String(r.Summary || ''), SourceURL: publicNewsUrl_(r['Source URL']),
-        Verification: String(r.Verification || ''), Pinned: !!r.Pinned,
-        Analysis: a ? { ImpactSummary: String(a['Impact Summary'] || ''), USDImpact: String(a['USD Impact'] || ''), XAUUSDBias: String(a['XAUUSD Bias'] || ''),
-          Bullish: String(a['Bullish Scenario'] || ''), Bearish: String(a['Bearish Scenario'] || ''), Neutral: String(a['Neutral Scenario'] || ''),
-          VolatilityRisk: String(a['Volatility & Risk'] || ''), AnalystContext: String(a['Analyst Context'] || '') } : null
+        ID:clean_(r.ID,80),
+        PublishedAt:String(r['Published At']||''),
+        Source:clean_(r.Source,100),
+        Category:clean_(r.Category,80),
+        Title:cleanNewsText_(r.Title,160),
+        Summary:cleanNewsText_(r.Summary,MPS_PUBLIC_NEWS.summaryMaxChars),
+        SourceURL:publicNewsUrl_(r['Source URL']),
+        Verification:clean_(r.Verification,80),
+        Pinned:!!r.Pinned
       };
     });
-  const out = { ok: true, news: news, updatedAt: PropertiesService.getScriptProperties().getProperty('MPS_CONTENT_LAST_SYNC') || '' };
-  try { cache.put(MPS_PUBLIC_NEWS.cacheKey, JSON.stringify(out), 120); } catch (e) {}
+  const out={ok:true,news:news,updatedAt:PropertiesService.getScriptProperties().getProperty('MPS_CONTENT_LAST_SYNC')||''};
+  try{cache.put(MPS_PUBLIC_NEWS.cacheKey,JSON.stringify(out),MPS_PUBLIC_NEWS.cacheTtl);}catch(e){}
   return out;
 }
-
-
-/* ======================================================================
- * TAMBAHAN v4.9 — SELF-TEST GERBANG PREMIUM (read-only)
- * Jalankan dari editor Apps Script: pilih mpsSelfTestPremiumGates lalu Run, lalu buka Executions/Logs.
- * Memakai sesi PALSU: membuktikan bahwa setiap endpoint premium menolak sesi tidak valid di backend.
- * Tidak mengubah data (hanya menaikkan penghitung rate limit). Uji akun VIP/non-VIP tetap manual.
- * ====================================================================== */
 function mpsSelfTestPremiumGates() {
   consumeRateLimit_('mps_selftest_gate', 3, 60, 'Self-test terlalu sering. Tunggu satu menit.');
   const fake = 'INVALID-' + Utilities.getUuid();
