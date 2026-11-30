@@ -286,6 +286,30 @@ function findMpsApplicationRowByMember_(sh,id) {
 function getMpsMemberLinksSheet_() { return getMpsSheetStrict_(MPS_MEMBER_LINKS.sheet,MPS_MEMBER_LINKS.headers); }
 function getMpsRequestLedgerSheet_() { return getMpsSheetStrict_(MPS_REQUEST_LEDGER.sheet,MPS_REQUEST_LEDGER.headers); }
 function getMpsMembershipPlansSheet_() { return getMpsSheetStrict_(MPS_MEMBERSHIP_PLANS.sheet,MPS_MEMBERSHIP_PLANS.headers); }
+function getMpsVipEntitlementsSheet_() { return getMpsSheetStrict_(MPS_VIP_ENTITLEMENTS.sheet,MPS_VIP_ENTITLEMENTS.headers); }
+function getMpsVipEntitlementState_(memberId) {
+  const ss=openDatabase_(),sh=ss.getSheetByName(MPS_VIP_ENTITLEMENTS.sheet);
+  if(!sh||sh.getLastRow()<2)return {active:false,row:0,reason:'NO_ENTITLEMENT'};
+  const actual=sh.getRange(1,1,1,MPS_VIP_ENTITLEMENTS.headers.length).getDisplayValues()[0].map(function(v){return String(v||'').trim();});
+  if(MPS_VIP_ENTITLEMENTS.headers.some(function(h,i){return actual[i]!==h;}))throw new Error('Struktur VIP Entitlements tidak cocok. Akses VIP dihentikan.');
+  const row=findUniqueMpsTransitionRow_(sh,1,String(memberId||''));
+  if(!row)return {active:false,row:0,reason:'NO_ENTITLEMENT'};
+  const values=sh.getRange(row,1,1,MPS_VIP_ENTITLEMENTS.headers.length).getValues()[0];
+  const status=String(values[1]||'').trim(),grantedAt=values[2],grantedBy=String(values[3]||'').trim(),expiresAt=values[4];
+  const validGrantDate=grantedAt instanceof Date&&!isNaN(grantedAt.getTime());
+  let notExpired=true;
+  if(expiresAt!==''&&expiresAt!=null){const expiry=expiresAt instanceof Date?expiresAt:new Date(expiresAt);notExpired=!isNaN(expiry.getTime())&&expiry.getTime()>=Date.now();}
+  const active=status==='Aktif'&&validGrantDate&&!!grantedBy&&notExpired;
+  return {active:active,row:row,values:values,reason:active?'ACTIVE':status||'INVALID'};
+}
+function hasActiveMpsVipEntitlement_(memberId) { return getMpsVipEntitlementState_(memberId).active===true; }
+function hideMpsVipTickerEventsForMember_(memberId) {
+  const sh=getMpsContentSheet_(MPS_VIP_TICKER_EVENTS.sheet,MPS_VIP_TICKER_EVENTS.headers);
+  if(!sh||sh.getLastRow()<2)return 0;
+  const rows=sh.getRange(2,1,sh.getLastRow()-1,MPS_VIP_TICKER_EVENTS.headers.length).getDisplayValues();let hidden=0;
+  rows.forEach(function(r,i){if(String(r[2]||'')===String(memberId)&&String(r[5]||'')==='Visible'){sh.getRange(i+2,6).setValue('Hidden');hidden++;}});
+  return hidden;
+}
 function getMpsRegularPaymentsSheet_() { return getMpsSheetStrict_(MPS_REGULAR_PAYMENTS.sheet,MPS_REGULAR_PAYMENTS.headers); }
 function getMpsRegularRenewalsSheet_() { return getMpsSheetStrict_(MPS_REGULAR_RENEWALS.sheet,MPS_REGULAR_RENEWALS.headers); }
 function findMpsPlanRow_(sh,applicationRef) {
@@ -1366,7 +1390,7 @@ function apiAdminRetryVipInvite(session, memberId) {
   const row = findMemberById_(sheet, memberKey);
   if (!row) throw new Error('Member tidak ditemukan.');
   const r = sheet.getRange(row,1,1,MPS.headers.length).getValues()[0];
-  if (String(r[MPS_COL.registrationStatus-1]) !== 'Berhasil' || (String(r[MPS_COL.depositStatus-1])!=='Disetujui'&&!memberHasActiveEntitlement_(r))) throw new Error('Undangan VIP hanya dapat dikirim untuk member dengan keanggotaan aktif.');
+  if (String(r[MPS_COL.registrationStatus-1]) !== 'Berhasil' || (String(r[MPS_COL.depositStatus-1])!=='Disetujui'&&!memberHasActiveEntitlement_(r)) || !hasActiveMpsVipEntitlement_(memberKey)) throw new Error('Undangan VIP hanya dapat dikirim untuk member aktif yang telah diberi hak VIP secara terpisah.');
   let result;try{result=sendVipInvite_(memberKey);}catch(err){result={ok:false,error:safeErrorMessage_(err)};}
   if(result.ok&&result.queued){try{runMpsVipFollowupQueue_(5);}catch(queueErr){console.error('VIP invite retry queue drain deferred: '+safeErrorMessage_(queueErr));}}
   const auditStatus=result.queued?'QUEUED':result.ok?'SUCCESS':'DELIVERY_FAILED';
@@ -1686,6 +1710,7 @@ function requireVipMember_(session) {
   const accessSheet = openDatabase_().getSheetByName('VIP Access');
   if (!accessSheet || accessSheet.getLastRow() < 2) throw new Error('Data verifikasi VIP tidak ditemukan. Hubungi admin MPS.');
   const expectedHeaders = ['ID Member','Telegram User ID','Chat ID','Username','Nama Depan','Terhubung','Status VIP','Invite Link','Invite Expiry','Joined At','Error Terakhir'];
+  if(!hasActiveMpsVipEntitlement_(member.memberId))throw new Error('Hak akses VIP belum diberikan atau sudah berakhir. Hubungi Admin MPS.');
   const actualHeaders = accessSheet.getRange(1, 1, 1, expectedHeaders.length).getDisplayValues()[0];
   if (expectedHeaders.some(function(header, i) { return actualHeaders[i] !== header; })) {
     throw new Error('Struktur verifikasi VIP tidak sesuai. Akses Calculator dihentikan sementara.');
@@ -1724,7 +1749,8 @@ function requireVipPortal_(session, label) {
   const name = String(label || 'Menu ini');
   const basic = requireMember_(session);
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'mps_vipportal_' + sha256_(String(session || '')).slice(0, 40);
+  const cacheKey = 'mps_vipportal_member_' + sha256_(String(basic.memberId || '')).slice(0, 40);
+  if (!hasActiveMpsVipEntitlement_(basic.memberId)) { try { cache.remove(cacheKey); } catch(e) {} throw new Error(name+' khusus member MPS VIP yang memiliki hak akses aktif.'); }
   if (String(cache.get(cacheKey) || '') === basic.memberId) return basic;
   consumeRateLimit_('mps_vipportal_gate_' + sha256_(basic.memberId).slice(0, 24), 30, 60,
     'Pemeriksaan akses VIP terlalu sering. Tunggu satu menit lalu coba kembali.');
@@ -1734,7 +1760,7 @@ function requireVipPortal_(session, label) {
   } catch (err) {
     throw new Error(safeErrorMessage_(err).replace(/Calculator/g, name));
   }
-  try { cache.put(cacheKey, vip.memberId, 60); } catch (e) {}
+  try { cache.put(cacheKey, vip.memberId, 20); } catch (e) {}
   return { memberId: vip.memberId, row: vip.row };
 }
 
@@ -1743,10 +1769,8 @@ function isVerifiedVipDatabaseState_(record, memberId, accessRows) {
   if (!Array.isArray(record) || record.length < 30 || !Array.isArray(accessRows)) return false;
   const joinedAt = record[27], userId = String(record[28] || '').trim(), status = String(record[29] || '').trim();
   if (status !== 'Aktif' || !(joinedAt instanceof Date) || !userId || !/^\d{3,20}$/.test(userId)) return false;
-  return accessRows.some(function(row) {
-    return Array.isArray(row) && String(row[0] || '').toUpperCase() === String(memberId || '').toUpperCase() &&
-      String(row[1] || '') === userId && String(row[2] || '') === userId && String(row[6] || '') === 'Aktif';
-  });
+  const matches=accessRows.filter(function(row) { return Array.isArray(row) && String(row[0] || '').toUpperCase() === String(memberId || '').toUpperCase() && String(row[1] || '') === userId && String(row[2] || '') === userId; });
+  return matches.length===1&&String(matches[0][6]||'')==='Aktif';
 }
 
 function isTelegramVipStatusActive_(status, isMember) {
@@ -2609,7 +2633,7 @@ function processVipJoinRequest_(request,update) {
       Number.isSafeInteger(requestDate)&&requestDate>0&&Number.isFinite(inviteExpiry)&&inviteExpiry>requestDate;
     if(inviteBound&&/^MPS-(?:[A-F0-9]{8}|[A-F0-9]{10})$/.test(memberId)&&String(a[1])===userId&&String(a[2])===userId){
       const memberSheet=getMemberSheet_(),memberRow=findUniqueMpsTransitionRow_(memberSheet,MPS_COL.id,memberId);
-      if(memberRow){const m=memberSheet.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];allowed=String(m[MPS_COL.registrationStatus-1])==='Berhasil'&&(String(m[MPS_COL.depositStatus-1])==='Disetujui'||memberHasActiveEntitlement_(m));}
+      if(memberRow){const m=memberSheet.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];allowed=String(m[MPS_COL.registrationStatus-1])==='Berhasil'&&(String(m[MPS_COL.depositStatus-1])==='Disetujui'||memberHasActiveEntitlement_(m))&&hasActiveMpsVipEntitlement_(memberId);}
     }
   }
   if(allowed){
@@ -2895,7 +2919,7 @@ function sendVipInvite_(memberId) {
     sh=getTelegramAccessSheet_();row=findTelegramAccessByMemberId_(sh,memberId);if(!row){cache.remove(busyKey);return {ok:false,error:'Akun Telegram member belum terhubung.'};}
     v=sh.getRange(row,1,1,11).getValues()[0];if(!v[1]||!v[2]||String(v[1])!==String(v[2])){cache.remove(busyKey);return {ok:false,error:'Identitas Telegram member tidak cocok.'};}
     const db=getMemberSheet_();memberRow=findMemberById_(db,memberId);if(!memberRow){cache.remove(busyKey);return {ok:false,error:'Data member tidak ditemukan.'};}
-    m=db.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];if(String(m[MPS_COL.registrationStatus-1])!=='Berhasil'||(String(m[MPS_COL.depositStatus-1])!=='Disetujui'&&!memberHasActiveEntitlement_(m))){cache.remove(busyKey);return {ok:false,error:'Undangan hanya untuk member dengan keanggotaan aktif dan pembayaran/deposit yang disetujui.'};}
+    m=db.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];if(String(m[MPS_COL.registrationStatus-1])!=='Berhasil'||(String(m[MPS_COL.depositStatus-1])!=='Disetujui'&&!memberHasActiveEntitlement_(m))||!hasActiveMpsVipEntitlement_(memberId)){cache.remove(busyKey);return {ok:false,error:'Undangan hanya untuk member aktif yang telah diberi hak akses VIP secara terpisah.'};}
     previous=v.slice(6,11);previousLink=String(v[7]||'');previousDbInvite=m.slice(25,30);
   }finally{lock.releaseLock();}
   const busyKey='mps_vip_invite_busy_'+sha256_(memberId).slice(0,24),cache=CacheService.getScriptCache();
@@ -2920,7 +2944,7 @@ function sendVipInvite_(memberId) {
     try{
       const freshSheet=getTelegramAccessSheet_(),freshRow=findTelegramAccessByMemberId_(freshSheet,memberId),freshDb=getMemberSheet_(),freshMember=findMemberById_(freshDb,memberId);
       if(!freshRow||!freshMember)throw new Error('Data member berubah saat undangan dibuat.');
-      const freshData=freshDb.getRange(freshMember,1,1,MPS.headers.length).getValues()[0];if(String(freshData[MPS_COL.registrationStatus-1])!=='Berhasil'||(String(freshData[MPS_COL.depositStatus-1])!=='Disetujui'&&!memberHasActiveEntitlement_(freshData)))throw new Error('Status member berubah; undangan dibatalkan.');
+      const freshData=freshDb.getRange(freshMember,1,1,MPS.headers.length).getValues()[0];if(String(freshData[MPS_COL.registrationStatus-1])!=='Berhasil'||(String(freshData[MPS_COL.depositStatus-1])!=='Disetujui'&&!memberHasActiveEntitlement_(freshData))||!hasActiveMpsVipEntitlement_(memberId))throw new Error('Status member atau hak VIP berubah; undangan dibatalkan.');
       freshSheet.getRange(freshRow,7,1,5).setValues([['Undangan antre',link,expiryDate,v[9],'']]);freshDb.getRange(freshMember,26,1,5).setValues([[link,expiryDate,freshData[27]||'',String(v[1]),'Undangan Antre']]);
     }catch(e){storeError=e;}finally{lk.releaseLock();}
     if(storeError){const revoked=revokeVipInviteLink_(group,link),restoreLock=LockService.getScriptLock();restoreLock.waitLock(10000);try{const restoreSheet=getTelegramAccessSheet_(),restoreRow=findTelegramAccessByMemberId_(restoreSheet,memberId);if(restoreRow&&String(restoreSheet.getRange(restoreRow,8).getDisplayValue()||'')===link)restoreSheet.getRange(restoreRow,7,1,5).setValues([previous]);const restoreDb=getMemberSheet_(),restoreMember=findMemberById_(restoreDb,memberId);if(restoreMember)restoreDb.getRange(restoreMember,26,1,5).setValues([previousDbInvite]);}finally{restoreLock.releaseLock();}if(!revoked)recordMpsAudit_('TELEGRAM',memberId,'VIP_INVITE_REVOKE_FAILED',memberId,'WARNING','Pembuatan undangan gagal dan pencabutan link Telegram juga gagal; admin perlu memeriksa.');throw storeError;}
@@ -2989,7 +3013,7 @@ function resolveMpsVipChatMemberTransition_(tx,input) {
     const db=getMemberSheet_(),memberRow=findUniqueMpsTransitionRow_(db,MPS_COL.id,memberId);
     if(memberRow){
       const m=db.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];
-      allowed=String(m[MPS_COL.registrationStatus-1])==='Berhasil'&&(String(m[MPS_COL.depositStatus-1])==='Disetujui'||memberHasActiveEntitlement_(m));
+      allowed=String(m[MPS_COL.registrationStatus-1])==='Berhasil'&&(String(m[MPS_COL.depositStatus-1])==='Disetujui'||memberHasActiveEntitlement_(m))&&hasActiveMpsVipEntitlement_(memberId);
       if(allowed)memberName=clean_(m[MPS_COL.accountName-1]||m[MPS_COL.nickname-1]||'Member MPS',100)||'Member MPS';
     }
   }
@@ -3024,12 +3048,14 @@ function createMpsVipTransitionStatusWriter_() {
     },
     applyMemberStatus:function(tx,r){
       tx.assertActive();
-      if(r.targetState==='DENIED'||!/^MPS-(?:[A-F0-9]{8}|[A-F0-9]{10})$/.test(String(r.memberId)))return;
-      const db=getMemberSheet_(),row=findUniqueMpsTransitionRow_(db,MPS_COL.id,r.memberId);
-      if(!row){if(r.targetState==='ACTIVE')throw new Error('VIP_TRANSITION_MEMBER_ROW_MISSING');return;}
-      if(r.targetState==='ACTIVE')db.getRange(row,28,1,3).setValues([[new Date(r.sourceDate*1000),String(r.telegramUserId),'Aktif']]);
-      else if(r.targetState==='LEFT')db.getRange(row,30).setValue('Keluar');
-      else throw new Error('VIP_TRANSITION_STATUS_INVALID');
+      const validId=/^MPS-(?:[A-F0-9]{8}|[A-F0-9]{10})$/.test(String(r.memberId));
+      if(validId){
+        const db=getMemberSheet_(),row=findUniqueMpsTransitionRow_(db,MPS_COL.id,r.memberId);
+        if(!row){if(r.targetState==='ACTIVE')throw new Error('VIP_TRANSITION_MEMBER_ROW_MISSING');}
+        else if(r.targetState==='ACTIVE')db.getRange(row,28,1,3).setValues([[new Date(r.sourceDate*1000),String(r.telegramUserId),'Aktif']]);
+        else if(r.targetState==='LEFT')db.getRange(row,30).setValue('Keluar');
+      }
+      if(r.targetState==='LEFT'||r.targetState==='DENIED')hideMpsVipTickerEventsForMember_(r.memberId);
       SpreadsheetApp.flush();
     }
   });
@@ -3333,8 +3359,11 @@ function processMpsVipChatMemberEvent_(update,memberUpdate) {
     resolveTransition:resolveMpsVipChatMemberTransition_,
     afterTransition:function(context){
       const r=context.resolved,intentKey='telegram:'+context.input.epoch+':'+context.input.updateId+':vip_transition';
+      if(context.targetState==='ACTIVE'||context.targetState==='LEFT'||context.targetState==='DENIED'){
+        removeMpsCacheBestEffort_('mps_public_center_v481','VIP membership transition');
+        if(r.memberId&&/^MPS-(?:[A-F0-9]{8}|[A-F0-9]{10})$/.test(String(r.memberId)))removeMpsCacheBestEffort_('mps_vipportal_member_'+sha256_(String(r.memberId)).slice(0,40),'VIP membership transition');
+      }
       if(context.targetState==='ACTIVE'){
-        removeMpsCacheBestEffort_('mps_public_center_v481','public center content update');
         if(r.inviteToRevoke)enqueueMpsVipFollowup_({taskKey:intentKey+':revoke-invite',intentKey:intentKey,action:'REVOKE_INVITE',groupId:groupId,inviteLink:r.inviteToRevoke});
         if(r.currentTargetState==='DENIED'&&r.kickNeeded)enqueueMpsVipFollowup_({taskKey:intentKey+':remove-member',intentKey:intentKey,action:'REMOVE_MEMBER',groupId:groupId,telegramUserId:r.telegramUserId});
       }else if(context.targetState==='DENIED'){
@@ -3884,6 +3913,7 @@ function json_(value) {
 
 const MPS_AUDIT_LOGS = Object.freeze({sheet:'MPS Audit Logs',headers:['Timestamp','Actor Role','Actor Ref','Action','Target Ref','Result','Details']});
 const MPS_VIP_TICKER_EVENTS = Object.freeze({sheet:'MPS VIP Ticker Events',headers:['Event ID','Created At','Member ID','Member Name','Event Text','Status']});
+const MPS_VIP_ENTITLEMENTS = Object.freeze({sheet:'MPS VIP Entitlements',headers:['Member ID','Status','Granted At','Granted By','Expires At','Revoked At','Reason','Updated At']});
 const MPS_LEARNING_CATALOG = Object.freeze({sheet:'MPS Learning Catalog',headers:['File ID','Title','Category','Level','Description','Sort Order','Status','Updated At']});
 const MPS_LEARNING_PROGRESS = Object.freeze({sheet:'MPS Learning Progress',headers:['Member ID','File ID','Completed','Completed At','Updated At']});
 const MPS_ANNOUNCEMENTS = Object.freeze({
@@ -4014,6 +4044,8 @@ function apiAdminInitializeContent(session) {
     if (!/Headers$/.test(k)) definitions.push({name:MPS_CONTENT[k],headers:MPS_CONTENT[k.replace('Sheet','Headers')]});
   });
   [MPS_APPLICATIONS,MPS_DEPOSITS,MPS_MEMBER_LINKS,MPS_REQUEST_LEDGER,MPS_MEMBERSHIP_PLANS,MPS_REGULAR_PAYMENTS,MPS_REGULAR_RENEWALS,MPS_NEWS_ANALYSIS,MPS_ANNOUNCEMENTS,MPS_SITE_SETTINGS,MPS_LEARNING_CATALOG,MPS_LEARNING_PROGRESS,MPS_TRADING_JOURNAL,MPS_AUDIT_LOGS,MPS_VIP_TICKER_EVENTS,MPS_AD_PACKAGES,MPS_AD_REQUESTS,MPS_APPROVED_ADS].forEach(function(def){definitions.push({name:def.sheet,headers:def.headers});});
+  definitions.push({name:MPS_VIP_ENTITLEMENTS.sheet,headers:MPS_VIP_ENTITLEMENTS.headers});
+  definitions.push({name:MPS_VIP_ENTITLEMENTS.sheet,headers:MPS_VIP_ENTITLEMENTS.headers});
   definitions.push({name:'VIP Access',headers:['ID Member','Telegram User ID','Chat ID','Username','Nama Depan','Terhubung','Status VIP','Invite Link','Invite Expiry','Joined At','Error Terakhir']});
   definitions.push({name:'Telegram Links',headers:['Token Hash','Dibuat','Kedaluwarsa','Status','Telegram User ID','Chat ID','Username','Nama Depan','Dikonsumsi']});
   provisionMpsSheets_(definitions);
