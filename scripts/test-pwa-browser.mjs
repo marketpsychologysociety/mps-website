@@ -76,7 +76,7 @@ try {
     try { await Promise.all([art.decode(), logo.decode()]); }
     catch (error) { return { ok: false, reason: 'hero artwork or logo failed to decode: ' + error.message }; }
     return {
-      ok: art.naturalWidth > 0 && art.naturalHeight > 0 && art.getAttribute('src').includes('mps-bull-bear-banner.webp') && logo.naturalWidth > 0 && logo.naturalHeight > 0,
+      ok: art.naturalWidth > 0 && art.naturalHeight > 0 && art.getAttribute('src').includes('mps-hero-bull-bear-1024.webp') && logo.naturalWidth > 0 && logo.naturalHeight > 0,
       artWidth: art.naturalWidth, artHeight: art.naturalHeight,
       artSource: art.getAttribute('src'), logoSource: logo.getAttribute('src'),
       duplicateHeroLogo: !!document.querySelector('.mps-hero-identity'),
@@ -111,9 +111,9 @@ try {
   if (!approvedHeroFlow.ok) failures.push('Approved homepage order/desktop hero overlay is not preserved: ' + JSON.stringify(approvedHeroFlow));
   const homepageCtaSequence = await page.evaluate(() => {
     const groups = [
-      '.mps-exness-section .text-center.mt-3 > a.btn',
-      '.mps-benefits-section .text-center.mt-3 > a.btn',
-      '.mps-final-cta .hero-btns > a.btn'
+      '#mps-tujuan .mps-refresh-actions > a.btn',
+      '#mps-keanggotaan .mps-refresh-actions > a.btn',
+      '#mps-exness .mps-refresh-actions > a.btn'
     ];
     return groups.flatMap(selector => [...document.querySelectorAll(selector)].map(el => {
       const style = getComputedStyle(el);
@@ -166,13 +166,13 @@ try {
   const versionedCssStatus = await page.evaluate(async () => (await fetch('/css/style.css?v=mps-test-version')).status);
   if (versionedCssStatus !== 200) failures.push('Versioned CSS request failed online');
   const versionedCssCached = await page.evaluate(async () => {
-    const cache = await caches.open('mps-public-shell-v7');
+    const cache = await caches.open('mps-public-shell-v8');
     return (await cache.keys()).some(request => request.url.includes('/css/style.css?v=mps-test-version'));
   });
   if (!versionedCssCached) failures.push('Realistic versioned CSS URL was not cached');
 
   const cachedCss = await page.evaluate(async () => {
-    const cache = await caches.open('mps-public-shell-v7');
+    const cache = await caches.open('mps-public-shell-v8');
     const keys = await cache.keys();
     return keys.some(request => request.url.includes('/css/style.css'));
   });
@@ -182,21 +182,21 @@ try {
   const jsOnline = await page.evaluate(async () => (await fetch('/js/main.js')).status);
   if (jsOnline !== 200) failures.push('JavaScript network-first request failed online');
   const cachedJs = await page.evaluate(async () => {
-    const cache = await caches.open('mps-public-shell-v7');
+    const cache = await caches.open('mps-public-shell-v8');
     const keys = await cache.keys();
     return keys.some(request => request.url.includes('/js/main.js'));
   });
   if (!cachedJs) failures.push('JavaScript was not cached after successful network-first request');
   const arbitraryScriptStatus = await page.evaluate(async () => (await fetch('/admin.js')).status);
   const arbitraryScriptCached = await page.evaluate(async () => {
-    const cache = await caches.open('mps-public-shell-v7');
+    const cache = await caches.open('mps-public-shell-v8');
     return (await cache.keys()).some(request => new URL(request.url).pathname === '/admin.js');
   });
   if (arbitraryScriptCached) failures.push('Non-allowlisted same-origin JavaScript was cached');
 
   const parameterizedAssetStatus = await page.evaluate(async () => (await fetch('/assets/mps-app-icon.svg?cache-bust=1')).status);
   const parameterizedAssetCached = await page.evaluate(async () => {
-    const cache = await caches.open('mps-public-shell-v7');
+    const cache = await caches.open('mps-public-shell-v8');
     return (await cache.keys()).some(request => request.url.includes('cache-bust=1'));
   });
   if (parameterizedAssetStatus !== 200) failures.push('Parameterized asset request failed');
@@ -211,13 +211,13 @@ try {
   const otherQueryStatus = await page.evaluate(async () => (await fetch('/assets/mps-app-icon.svg?other=not-allowed')).status);
   if (otherQueryStatus !== 200) failures.push('Other-query asset test request failed');
   const otherQueryCached = await page.evaluate(async () => {
-    const cache = await caches.open('mps-public-shell-v7');
+    const cache = await caches.open('mps-public-shell-v8');
     return (await cache.keys()).some(request => request.url.includes('other=not-allowed'));
   });
   if (otherQueryCached) failures.push('Non-version query URL was incorrectly cached');
 
   const tokenWasCached = await page.evaluate(async () => {
-    const cache = await caches.open('mps-public-shell-v7');
+    const cache = await caches.open('mps-public-shell-v8');
     const keys = await cache.keys();
     return keys.some(request => request.url.includes('session=browser-test-secret'));
   });
@@ -243,13 +243,13 @@ try {
 
   const apiStatus = await page.evaluate(async () => (await fetch('/api/member?token=browser-test-secret')).status);
   const apiWasCached = await page.evaluate(async () => {
-    const cache = await caches.open('mps-public-shell-v7');
+    const cache = await caches.open('mps-public-shell-v8');
     const keys = await cache.keys();
     return keys.some(request => request.url.includes('/api/member') || request.url.includes('token=browser-test-secret'));
   });
   if (apiWasCached) failures.push('API/member URL was incorrectly cached');
   const htmlPagesCached = await page.evaluate(async () => {
-    const cache = await caches.open('mps-public-shell-v7');
+    const cache = await caches.open('mps-public-shell-v8');
     const keys = await cache.keys();
     return keys.some(request => {
       const pathname = new URL(request.url).pathname;
@@ -321,7 +321,7 @@ try {
   if (!mobileMenu.installButton) failures.push('PWA install control missing in mobile navigation');
   if (mobileMenu.menuRight > mobileMenu.viewportWidth) failures.push('Mobile navigation extends beyond viewport');
   const mobileMenuStyles = await mobilePage.evaluate(() => {
-    const join = document.querySelector('#navLinks > li > .nav-join');
+    const join = document.querySelector('#navLinks > li > a.mps-nav-register');
     const toggle = document.getElementById('navToggle');
     if (!join || !toggle) return { ok: false };
     const link = getComputedStyle(join), menu = getComputedStyle(toggle);
@@ -451,7 +451,7 @@ try {
   const originalConfig = fs.readFileSync(path.join(root, 'config.js'), 'utf8');
   const testConfig = originalConfig
     .replace('enabled: false', 'enabled: true')
-    .replace('webApp: { endpoint: "" }', 'webApp: { endpoint: "' + testEndpoint + '" }');
+    .replace(/webApp:\s*\{\s*endpoint:\s*"[^"]*"\s*\}/, 'webApp: { endpoint: "' + testEndpoint + '" }');
   await feedContext.route('https://**/*', route => route.abort());
   await feedContext.route('**/config.js', route => route.fulfill({
     status: 200, contentType: 'text/javascript; charset=utf-8', body: testConfig
@@ -528,35 +528,18 @@ try {
   // grouping, decimal comma, tab navigation, and a deterministic calculation.
   const calculatorResponse = await page.goto(base + '/prototypes/mps-trading-calculator/index.html', { waitUntil: 'domcontentloaded' });
   if (!calculatorResponse || calculatorResponse.status() !== 200) {
-    failures.push('MPS Trading Calculator did not return HTTP 200');
+    failures.push('MPS Trading Calculator access page did not return HTTP 200');
   } else {
-    const calculatorTabs = await page.locator('.tab').count();
-    if (calculatorTabs !== 10) failures.push('MPS Trading Calculator must expose all ten calculation modules');
-    const calculatorTabNames = ['budget','lot','pip','rr','convert','margin','growth','recovery','daily','cost'];
-    for (const tabName of calculatorTabNames) {
-      await page.locator(`[data-tab="${tabName}"]`).click();
-      const active = await page.locator(`#${tabName}`).evaluate(el => el.classList.contains('active'));
-      if (!active) failures.push('MPS Trading Calculator tab failed to activate: ' + tabName);
-    }
-    await page.locator('[data-tab="budget"]').click();
-    const capitalInput = page.locator('#bCapital');
-    await capitalInput.fill('1000000');
-    const groupedCapital = await capitalInput.inputValue();
-    if (groupedCapital !== '1.000.000') failures.push('Live Indonesian thousand grouping failed for 1000000: ' + groupedCapital);
-    await capitalInput.fill('1234,5');
-    const groupedDecimal = await capitalInput.inputValue();
-    if (groupedDecimal !== '1.234,5') failures.push('Live Indonesian decimal-comma grouping failed for 1234,5: ' + groupedDecimal);
-    await capitalInput.fill('10000000');
-    await page.locator('[data-calc="budget"]').click();
-    const positionResult = await page.locator('#out-budget').innerText();
-    if (!positionResult.includes('100.000')) failures.push('Position risk calculator did not calculate the expected Rp100.000 risk budget: ' + positionResult);
-    await page.locator('[data-tab="rr"]').click();
-    if (await page.locator('#rr').evaluate(el => !el.classList.contains('active'))) failures.push('Risk–Reward tab did not activate');
-    await page.locator('#qRatio').selectOption('2');
-    await page.locator('[data-calc="rr"]').click();
-    const rrResult = await page.locator('#out-rr').innerText();
-    if (!rrResult.includes('2')) failures.push('Risk–Reward calculator did not produce the expected 2:1 ratio: ' + rrResult);
-    await page.screenshot({ path: path.join(root, 'test-artifacts/trading-calculator-desktop.png'), fullPage: true });
+    const calculatorHeading = (await page.locator('h1').innerText()).trim();
+    const calculatorText = await page.locator('main').innerText();
+    const calculatorControls = await page.locator('.tab,[data-tab],[data-calc],input,select,textarea,button').count();
+    if (calculatorHeading !== 'Calculator VIP MPS') failures.push('Public Calculator page must show the VIP access heading');
+    if (!calculatorText.includes('Belum diaktifkan pada situs pratinjau')) failures.push('Public Calculator page must clearly state that the feature is disabled in preview');
+    if (!calculatorText.includes('otorisasi VIP di sisi server')) failures.push('Public Calculator page must disclose the server-side VIP authorization requirement');
+    if (calculatorControls !== 0) failures.push('Public Calculator page must not expose calculation controls or data-entry fields');
+    const accessLinks = await page.locator('main .actions a').count();
+    if (accessLinks !== 2) failures.push('Public Calculator access page must provide only Member VIP information and home navigation');
+    await page.screenshot({ path: path.join(root, 'test-artifacts/trading-calculator-vip-lock-desktop.png'), fullPage: true });
   }
 
   if (pageErrors.length) failures.push('Browser page errors: ' + pageErrors.join(' | '));
@@ -578,4 +561,4 @@ if (failures.length) {
   process.exit(1);
 }
 console.log('MPS PWA browser test PASSED');
-console.log('Chromium passed 17 pages, SVG/PNG icons, service-worker control, CSS/JS network-first and offline fallback, session/API/HTML cache exclusion, offline navigation, mobile navigation, Android install-prompt flow, iOS Tambahkan ke Layar Utama guidance, ten Trading Calculator tabs and calculations, public Market Pulse static-preview isolation, and data-only public-center CORS, malformed-payload, and inert-HTML/XSS checks.');
+console.log('Chromium passed 17 pages, SVG/PNG icons, service-worker control, CSS/JS network-first and offline fallback, session/API/HTML cache exclusion, offline navigation, mobile navigation, Android install-prompt flow, iOS Tambahkan ke Layar Utama guidance, VIP Calculator public-access lock and absence of public calculation controls, public Market Pulse static-preview isolation, and data-only public-center CORS, malformed-payload, and inert-HTML/XSS checks.');

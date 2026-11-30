@@ -29,7 +29,7 @@ test('member self-service recovery is MT5-bound, Telegram-confirmed, rate-limite
   assert.match(html,/LUPA PIN \/ ID MEMBER\?/);
   assert.match(html,/apiMemberRecoveryStart/);
   assert.match(html,/apiMemberRecoveryComplete/);
-  assert.match(html,/https:\/\/t\.me\/Ndhisolasi/);
+  assert.doesNotMatch(html,/https:\/\/t\.me\/Ndhisolasi/i,'recovery flow must not expose a personal Telegram handle');
 });
 test('recovery Telegram destination requires one unique private-chat link with a verified link timestamp',()=>{
   const name='findUniqueTelegramAccessForRecovery_';
@@ -124,6 +124,8 @@ test('Public Center direct route is default-deny unless an exact backend Script 
 });
 
 test('every literal frontend google.script.run API call has a matching backend function',()=>{
+  assert.match(html,/Trading Journal belum tersedia/);
+  assert.doesNotMatch(html,/api\(\s*['"]api(?:Get|Save|Delete)TradingJournal/,'disabled Trading Journal must not call storage APIs');
   assert.ok(calls.length>=40,'expected the complete frontend API inventory');
   const missing=calls.filter(name=>!definitions.has(name));
   assert.deepEqual(missing,[]);
@@ -200,18 +202,18 @@ test('public submission idempotency is durable and dashboard cache is best effor
   assert.match(body,/PENDING is fail-closed/);
   assert.doesNotMatch(body,/cache\.put\('mps_req_/);
 });
-test('Telegram webhook secret is read from pathInfo and never placed in query parameters',()=>{
+test('Telegram webhook secret uses the dedicated mpsw parameter and is validated before processing',()=>{
   const start=code.indexOf('function doPost(e)');
   const end=code.indexOf('\nfunction ',start+1);
   assert.ok(start>=0&&end>start,'doPost boundaries must exist');
   const body=code.slice(start,end);
-  assert.match(body,/e\s*&&\s*e\.pathInfo/);
-  assert.doesNotMatch(body,/e\.parameter|params\.tg/);
-  assert.match(code,/webAppUrl\.replace\([^;]+\)\s*\+\s*'\/'\s*\+\s*encodeURIComponent\(webhookSecret\)/);
+  assert.match(body,/e\s*&&\s*e\.parameter\s*&&\s*e\.parameter\.mpsw/);
+  assert.match(body,/constantTimeEquals_\(webhookPath,\s*expected\)/);
+  assert.match(code,/webAppUrl\.replace\([^;]+\)\s*\+\s*'\?mpsw='\s*\+\s*encodeURIComponent\(webhookSecret\)/);
   assert.doesNotMatch(code,/webAppUrl\s*\+\s*'\?tg='/);
 });
-test('read-only system diagnostics reflect path-based Telegram webhook protection',()=>{
-  assert.match(code,/add\('Telegram webhook secret transport',true,'Secret webhook divalidasi melalui pathInfo Apps Script, bukan query string/);
+test('read-only system diagnostics match the dedicated Telegram webhook secret transport',()=>{
+  assert.match(code,/add\('Telegram webhook secret transport',true,'Secret webhook divalidasi melalui parameter khusus mpsw/);
   assert.doesNotMatch(code,/add\('Telegram webhook secret transport',false,'Webhook Apps Script saat ini memvalidasi secret melalui URL query/);
 });
 test('backend router does not expose a generic unauthenticated doPost method dispatcher',()=>{
@@ -255,7 +257,7 @@ test('Market Pulse member and admin endpoints enforce backend authorization and 
     return code.slice(functions[i].index,functions[i+1]?.index??code.length);
   };
   const member=body('apiGetMarketPulse');
-  assert.match(member,/requireMember_\(session\)/);
+  assert.match(member,/requireVipPortal_\(session,'Market Pulse'\)/);
   assert.match(member,/mps_market_pulse_/);
   assert.match(member,/consumeRateLimit_\(/);
   const admin=body('apiAdminGetMarketPulse');
@@ -264,14 +266,21 @@ test('Market Pulse member and admin endpoints enforce backend authorization and 
   assert.match(admin,/consumeRateLimit_\(/);
 });
 
-test('Learning PDF upload requires a private parent folder and verifies file privacy',()=>{
-  const start=code.indexOf('function apiAdminUploadLearningFile(session,payload) {');
-  const end=code.indexOf('\nfunction ',start+1);
-  assert.ok(start>=0&&end>start,'Learning upload function boundaries must exist');
-  const body=code.slice(start,end);
-  assert.ok(body.includes('folder.getSharingAccess()'));
-  assert.ok(body.includes('file.setSharing(DriveApp.Access.PRIVATE,DriveApp.Permission.NONE)'));
-  assert.ok(body.includes('file.getSharingAccess()'));
+test('Learning PDF upload verifies the folder and every ancestor are private before creation',()=>{
+  const uploadStart=code.indexOf('function apiAdminUploadLearningFile(session,payload) {');
+  const uploadEnd=code.indexOf('\\nfunction ',uploadStart+1);
+  assert.ok(uploadStart>=0&&uploadEnd>uploadStart,'Learning upload function boundaries must exist');
+  const upload=code.slice(uploadStart,uploadEnd);
+  assert.ok(upload.includes("assertMpsDriveFileTreePrivate_(folder,'Folder Learning')"),'upload must verify the configured Learning folder tree before file creation');
+  assert.ok(upload.includes('file.setSharing(DriveApp.Access.PRIVATE,DriveApp.Permission.NONE)'));
+  assert.ok(upload.includes('file.getSharingAccess()'));
+  const helperStart=code.indexOf('function assertMpsDriveFileTreePrivate_(file,label) {');
+  const helperEnd=code.indexOf('\\nfunction ',helperStart+1);
+  assert.ok(helperStart>=0&&helperEnd>helperStart,'private ancestry helper boundaries must exist');
+  const helper=code.slice(helperStart,helperEnd);
+  assert.ok(helper.includes('file.getSharingAccess()'));
+  assert.ok(helper.includes('folder.getSharingAccess()'),'every parent folder must be verified PRIVATE');
+  assert.ok(helper.includes('folder.getParents()'),'all ancestor folders must be traversed');
 });
 
 test('deposit proof upload requires a private folder and verifies the uploaded file privacy',()=>{
@@ -381,7 +390,7 @@ test('admin and member sessions have explicit bounded cache lifetimes and creden
   const guardStart=code.indexOf('function requireMember_('),guardEnd=code.indexOf('\nfunction ',guardStart+1);
   const guard=code.slice(guardStart,guardEnd);
   assert.ok(guard.includes("sha256_(pinRecord).slice(0,32)"));
-  assert.ok(guard.includes("r[0] !== 'Berhasil' || r[7] !== 'Disetujui'"));
+  assert.ok(guard.includes("memberHasActiveEntitlement_"),"pending deposits must be evaluated against the active membership entitlement");
 });
 
 test('member-only Learning and VIP endpoints enforce authorization in backend, not only frontend',()=>{
@@ -392,7 +401,8 @@ test('member-only Learning and VIP endpoints enforce authorization in backend, n
     assert.ok(i>=0,'missing '+name);
     return code.slice(functions[i].index,functions[i+1]?.index??code.length);
   };
-  for(const name of names) assert.match(body(name),/require(?:Vip)?Member_\(/,name+' must enforce backend member authorization');
+  for(const name of ['apiGetLearningList','apiGetLearningFile','apiMemberSetLearningProgress']) assert.ok(body(name).includes("requireVipPortal_(session,'Learning Room')"),name+' must enforce the VIP Learning Room gate');
+  for(const name of ['apiGetVipCalculatorHtml','apiCheckVipCalculatorAccess']) assert.match(body(name),/requireVipMember_\(/,name+' must enforce database and Telegram VIP authorization');
 });
 
 
@@ -413,7 +423,9 @@ test('member Learning and analytics endpoints enforce per-member request throttl
   };
   for(const [name,key] of Object.entries(expected)){
     const source=body(name);
-    assert.match(source,/requireMember_\(/,name+' must authorize the member first');
+    const feature={apiGetLearningList:'Learning Room',apiGetLearningFile:'Learning Room',apiMemberSetLearningProgress:'Learning Room',apiGetDashboard:'Dashboard',apiGetHeatmap:'Heatmap'}[name];
+    if(feature) assert.ok(source.includes("requireVipPortal_(session,'"+feature+"')"),name+' must authorize its VIP feature first');
+    else assert.match(source,/requireMember_\(/,name+' must authorize the member first');
     assert.ok(source.includes(key),name+' must use a per-member throttle key');
     assert.match(source,/consumeRateLimit_\(/,name+' must enforce a request limit');
   }
@@ -659,7 +671,7 @@ test('direct Market Pulse API calls reject missing or invalid member/Admin sessi
     MPS:{maxPulseDataBytes:1024*1024},
     DriveApp:{Access:{PRIVATE:'PRIVATE'},getFolderById:()=>{folderLookups++;throw Error('Drive must not be reached');}},
     getLearningFolderId_:()=> 'learning-folder',
-    requireMember_:()=>{throw Error('MEMBER_AUTH_REQUIRED');},
+    requireVipPortal_:()=>{throw Error('MEMBER_AUTH_REQUIRED');},
     requireAdmin_:()=>{throw Error('ADMIN_AUTH_REQUIRED');},
     consumeRateLimit_:()=>{rateCalls++;},
     sha256_:()=> 'a'.repeat(64)
