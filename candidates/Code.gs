@@ -1470,8 +1470,9 @@ function apiAdminSetVipEntitlement(session, memberId, decision, expiresAtText, r
   removeMpsCacheBestEffort_('mps_vipportal_member_'+sha256_(memberKey).slice(0,40),'VIP entitlement changed');
   removeMpsCacheBestEffort_('mps_public_center_v481','VIP entitlement changed');
   if(action==='REVOKE')hideMpsVipTickerEventsForMember_(memberKey);
-  let followup={ok:true};
+  let followup={ok:true},expiryAutomationWarning='';
   if(action==='GRANT'){
+    if(expiry){try{ensureMpsVipEntitlementExpiryAutomation_();}catch(e){expiryAutomationWarning='Jadwal pencabutan otomatis untuk tanggal kedaluwarsa gagal dipasang; akses API tetap akan ditolak saat masa berlaku habis. Super Admin perlu memeriksa trigger.';}}
     try{followup=sendVipInvite_(memberKey);}catch(e){followup={ok:false,error:safeErrorMessage_(e)};}
     if(followup.ok&&followup.queued){try{runMpsVipFollowupQueue_(5);}catch(e){console.error('VIP grant invite queue deferred: '+safeErrorMessage_(e));}}
   }else{
@@ -1486,7 +1487,48 @@ function apiAdminSetVipEntitlement(session, memberId, decision, expiresAtText, r
     }catch(e){followup={ok:false,error:safeErrorMessage_(e)};}
   }
   const auditWritten=recordMpsAudit_(admin.role,admin.actorId,'VIP_ENTITLEMENT_'+action,memberKey,'SUCCESS',note);
-  return {ok:true,status:action==='GRANT'?'Aktif':'Dicabut',inviteQueued:!!followup.queued,followupOk:followup.ok!==false,followupError:followup.error||'',auditWarning:auditWritten?'':'Penulisan audit log tidak dapat dikonfirmasi.'};
+  return {ok:true,status:action==='GRANT'?'Aktif':'Dicabut',inviteQueued:!!followup.queued,followupOk:followup.ok!==false,followupError:followup.error||'',expiryAutomationWarning:expiryAutomationWarning,auditWarning:auditWritten?'':'Penulisan audit log tidak dapat dikonfirmasi.'};
+}
+
+function ensureMpsVipEntitlementExpiryAutomation_() {
+  const handler='processMpsVipEntitlementExpiryScheduled_';
+  const exists=ScriptApp.getProjectTriggers().some(function(t){return t.getHandlerFunction()===handler;});
+  if(!exists)ScriptApp.newTrigger(handler).timeBased().everyHours(1).create();
+  return true;
+}
+
+function processMpsVipEntitlementExpiryScheduled_() {
+  const now=new Date(),expired=[],lock=LockService.getScriptLock();
+  if(!lock.tryLock(5000))return {ok:false,skipped:true,reason:'LOCK_BUSY'};
+  try{
+    const sh=getMpsVipEntitlementsSheet_();if(sh.getLastRow()<2)return {ok:true,expired:0};
+    const rows=sh.getRange(2,1,sh.getLastRow()-1,MPS_VIP_ENTITLEMENTS.headers.length).getValues();
+    rows.forEach(function(r,i){
+      const memberId=String(r[0]||'').trim(),status=String(r[1]||''),raw=r[4];
+      if(status!=='Aktif'||!memberId||raw===''||raw==null)return;
+      const expiry=raw instanceof Date?raw:new Date(raw);
+      if(isNaN(expiry.getTime())||expiry.getTime()>now.getTime())return;
+      const row=i+2;sh.getRange(row,2).setValue('Kedaluwarsa');sh.getRange(row,6).setValue(now);sh.getRange(row,8).setValue(now);
+      expired.push({memberId:memberId,expiry:expiry});
+    });
+    if(expired.length)SpreadsheetApp.flush();
+  }finally{lock.releaseLock();}
+  expired.forEach(function(item){
+    hideMpsVipTickerEventsForMember_(item.memberId);
+    removeMpsCacheBestEffort_('mps_vipportal_member_'+sha256_(item.memberId).slice(0,40),'VIP entitlement expired');
+    removeMpsCacheBestEffort_('mps_public_center_v481','VIP entitlement expired');
+    try{
+      const access=getTelegramAccessSheet_(),row=findTelegramAccessByMemberId_(access,item.memberId),group=String(PropertiesService.getScriptProperties().getProperty('MPS_TELEGRAM_VIP_CHAT_ID')||'');
+      if(row&&group){
+        const a=access.getRange(row,1,1,11).getValues()[0],key='vip-expiry:'+item.memberId+':'+item.expiry.getTime();
+        if(a[1])enqueueMpsVipFollowup_({taskKey:key+':remove',intentKey:key+':remove',action:'REMOVE_MEMBER',groupId:group,telegramUserId:String(a[1])});
+        if(a[7])enqueueMpsVipFollowup_({taskKey:key+':link',intentKey:key+':link',action:'REVOKE_INVITE',groupId:group,inviteLink:String(a[7])});
+      }
+    }catch(e){console.error('VIP expiry Telegram follow-up deferred: '+safeErrorMessage_(e));}
+    recordMpsAudit_('SYSTEM','VIP_EXPIRY_WORKER','VIP_ENTITLEMENT_EXPIRED',item.memberId,'SUCCESS','Entitlement kedaluwarsa otomatis; konten jurnal tidak dicatat.');
+  });
+  if(expired.length){try{runMpsVipFollowupQueue_(Math.min(20,expired.length*2));}catch(e){console.error('VIP expiry queue deferred: '+safeErrorMessage_(e));}}
+  return {ok:true,expired:expired.length};
 }
 
 function apiAdminRetryVipInvite(session, memberId) {
