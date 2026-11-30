@@ -4764,7 +4764,7 @@ function journalEntryFromRow_(r) {
 }
 
 function apiGetTradingJournal(session) {
-  const member=requireMember_(session);
+  const member=requireVipPortal_(session,'Trading Journal');
   consumeRateLimit_('mps_journal_get_'+sha256_(member.memberId).slice(0,24),30,60,'Jurnal dimuat terlalu sering. Tunggu satu menit lalu coba lagi.');
   const sh=getMpsTradingJournalSheet_();
   if(sh.getLastRow()<2)return {ok:true,entries:[],total:0,truncated:false};
@@ -4776,7 +4776,7 @@ function apiGetTradingJournal(session) {
 }
 
 function apiSaveTradingJournal(session,data) {
-  const member=requireMember_(session);
+  const member=requireVipPortal_(session,'Trading Journal');
   consumeRateLimit_('mps_journal_save_'+sha256_(member.memberId).slice(0,24),20,60,'Jurnal disimpan terlalu sering. Tunggu satu menit lalu coba lagi.');
   data=data&&typeof data==='object'?data:{};
   const journalId=clean_(data.journalId,40).toUpperCase(),clientRequestId=clean_(data.clientRequestId,40).toUpperCase();
@@ -4820,7 +4820,7 @@ function apiSaveTradingJournal(session,data) {
 }
 
 function apiDeleteTradingJournal(session,journalId) {
-  const member=requireMember_(session);
+  const member=requireVipPortal_(session,'Trading Journal');
   consumeRateLimit_('mps_journal_delete_'+sha256_(member.memberId).slice(0,24),20,60,'Penghapusan jurnal terlalu sering. Tunggu satu menit lalu coba lagi.');
   const id=clean_(journalId,40).toUpperCase();
   if(!/^JRN-[A-F0-9]{20}$/.test(id))throw new Error('ID jurnal tidak valid.');
