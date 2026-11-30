@@ -182,12 +182,12 @@ test('public Center does not project Market Pulse or premium calendar/news paylo
   assert.ok(body.includes('const calendar = [];'),'public calendar payload must remain empty');
   assert.doesNotMatch(body,/getMarketPulseData_|MarketPulseData|pulseData|marketPulse:/i);
 });
-test('direct Market Pulse endpoint requires a verified member session before reading data',()=>{
+test('direct Market Pulse endpoint requires a verified VIP session before reading data',()=>{
   const start=source.indexOf('function apiGetMarketPulse(session) {');
   const end=source.indexOf('\nfunction ',start+1);
   assert.ok(start>=0&&end>start,'Market Pulse endpoint boundaries must exist');
   const body=source.slice(start,end);
-  assert.match(body,/^function apiGetMarketPulse\(session\) \{\s*const member\s*=\s*requireMember_\(session\);\s*\/\/ Dataset historis berukuran hingga 1 MB; batasi pembacaan Drive per member\.\s*consumeRateLimit_\('mps_market_pulse_'.*?return getMarketPulseData_\(\);/s);
+  assert.match(body,/^function apiGetMarketPulse\(session\) \{\s*const member\s*=\s*requireVipPortal_\(session,'Market Pulse'\);\s*\/\/ Dataset historis berukuran hingga 1 MB; batasi pembacaan Drive per member\.\s*consumeRateLimit_\('mps_market_pulse_'.*?return getMarketPulseData_\(\);/s);
 });
 
 test('Market Pulse refuses a publicly shared parent folder before enumerating the data file',()=>{
@@ -227,12 +227,14 @@ test('Market Pulse keeps its file-level PRIVATE check after the parent folder ch
   assert.throws(()=>isolated.getMarketPulseData_(),/File Market Pulse tidak PRIVATE/);
 });
 
-test('all member-only data APIs enforce a server-side member session',()=>{
+test('all VIP-only data APIs enforce the server-side VIP portal gate',()=>{
   const functions=[...source.matchAll(/\bfunction\s+([A-Za-z_$][\w$]*)\s*\(/g)];
   const body=name=>{const i=functions.findIndex(m=>m[1]===name);assert.ok(i>=0,name);return source.slice(functions[i].index,functions[i+1]?.index??source.length);};
-  for(const name of ['apiGetLearningList','apiGetLearningFile','apiGetMarketPulse','apiGetDashboard','apiGetHeatmap','apiGetMemberIntelligence']) {
-    assert.match(body(name),/requireMember_\(/,name);
+  for(const name of ['apiGetLearningList','apiGetLearningFile','apiGetMarketPulse','apiGetDashboard','apiGetHeatmap']) {
+    assert.match(body(name),/requireVipPortal_\(/,name);
   }
+  assert.match(body('apiGetMemberIntelligence'),/requireMember_\(/,'general member intelligence remains available to approved members');
+  assert.match(body('apiGetMemberIntelligence'),/requireVipMember_\(/,'VIP-only intelligence payload must be independently gated');
 });
 test('direct Market Pulse member API rejects forged or missing sessions before reading Drive data',()=>{
   const start=source.indexOf('function apiGetMarketPulse(session) {');
@@ -240,13 +242,14 @@ test('direct Market Pulse member API rejects forged or missing sessions before r
   assert.ok(start>=0&&end>start);
   let pulseReads=0;
   const isolated={
-    requireMember_:()=>{throw new Error('Sesi member berakhir.');},
+    requireVipPortal_:session=>{if(session==='regular-member-session')throw new Error('VIP_MEMBER_REQUIRED');throw new Error('Sesi member berakhir.');},
     consumeRateLimit_:()=>{throw new Error('rate limiter must not run before authentication');},
     getMarketPulseData_:()=>{pulseReads++;return{ok:true};}
   };
   vm.createContext(isolated);
   vm.runInContext(source.slice(start,end),isolated,{timeout:1000});
   assert.throws(()=>isolated.apiGetMarketPulse('attacker-controlled-session'),/Sesi member berakhir/);
+  assert.throws(()=>isolated.apiGetMarketPulse('regular-member-session'),/VIP_MEMBER_REQUIRED/);
   assert.equal(pulseReads,0);
 });
 

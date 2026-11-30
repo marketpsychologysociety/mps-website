@@ -29,7 +29,8 @@ test('member self-service recovery is MT5-bound, Telegram-confirmed, rate-limite
   assert.match(html,/LUPA PIN \/ ID MEMBER\?/);
   assert.match(html,/apiMemberRecoveryStart/);
   assert.match(html,/apiMemberRecoveryComplete/);
-  assert.match(html,/https:\/\/t\.me\/Ndhisolasi/);
+  assert.match(html,/mailto:ndhisolasi\.music@gmail\.com/);
+  assert.doesNotMatch(html,/https:\/\/t\.me\/Ndhisolasi/);
 });
 test('recovery Telegram destination requires one unique private-chat link with a verified link timestamp',()=>{
   const name='findUniqueTelegramAccessForRecovery_';
@@ -200,19 +201,19 @@ test('public submission idempotency is durable and dashboard cache is best effor
   assert.match(body,/PENDING is fail-closed/);
   assert.doesNotMatch(body,/cache\.put\('mps_req_/);
 });
-test('Telegram webhook secret is read from pathInfo and never placed in query parameters',()=>{
+test('Telegram webhook secret is read from the mpsw query parameter and validated exactly',()=>{
   const start=code.indexOf('function doPost(e)');
   const end=code.indexOf('\nfunction ',start+1);
   assert.ok(start>=0&&end>start,'doPost boundaries must exist');
   const body=code.slice(start,end);
-  assert.match(body,/e\s*&&\s*e\.pathInfo/);
-  assert.doesNotMatch(body,/e\.parameter|params\.tg/);
-  assert.match(code,/webAppUrl\.replace\([^;]+\)\s*\+\s*'\/'\s*\+\s*encodeURIComponent\(webhookSecret\)/);
+  assert.match(body,/e\s*&&\s*e\.parameter\s*&&\s*e\.parameter\.mpsw/);
+  assert.doesNotMatch(body,/e\.pathInfo/);
+  assert.match(code,/webAppUrl\.replace\([^;]+\)\s*\+\s*'\?mpsw='\s*\+\s*encodeURIComponent\(webhookSecret\)/);
   assert.doesNotMatch(code,/webAppUrl\s*\+\s*'\?tg='/);
 });
 test('read-only system diagnostics reflect path-based Telegram webhook protection',()=>{
-  assert.match(code,/add\('Telegram webhook secret transport',true,'Secret webhook divalidasi melalui pathInfo Apps Script, bukan query string/);
-  assert.doesNotMatch(code,/add\('Telegram webhook secret transport',false,'Webhook Apps Script saat ini memvalidasi secret melalui URL query/);
+  assert.match(code,/add\('Telegram webhook secret transport',true,'Secret webhook divalidasi melalui parameter mpsw pada URL webhook/);
+  assert.doesNotMatch(code,/divalidasi melalui pathInfo Apps Script/);
 });
 test('backend router does not expose a generic unauthenticated doPost method dispatcher',()=>{
   const doPost=code.slice(code.indexOf('function doPost(e)'),code.indexOf('\nfunction doGet(e)'));
@@ -255,7 +256,7 @@ test('Market Pulse member and admin endpoints enforce backend authorization and 
     return code.slice(functions[i].index,functions[i+1]?.index??code.length);
   };
   const member=body('apiGetMarketPulse');
-  assert.match(member,/requireMember_\(session\)/);
+  assert.match(member,/requireVipPortal_\(session,'Market Pulse'\)/);
   assert.match(member,/mps_market_pulse_/);
   assert.match(member,/consumeRateLimit_\(/);
   const admin=body('apiAdminGetMarketPulse');
@@ -381,7 +382,9 @@ test('admin and member sessions have explicit bounded cache lifetimes and creden
   const guardStart=code.indexOf('function requireMember_('),guardEnd=code.indexOf('\nfunction ',guardStart+1);
   const guard=code.slice(guardStart,guardEnd);
   assert.ok(guard.includes("sha256_(pinRecord).slice(0,32)"));
-  assert.ok(guard.includes("r[0] !== 'Berhasil' || r[7] !== 'Disetujui'"));
+  assert.ok(guard.includes("r[0] !== 'Berhasil' ||"));
+  assert.match(guard,/r\[7\]\s*!==\s*'Disetujui'/);
+  assert.ok(guard.includes('memberHasActiveEntitlement_'),'approved active Regular membership must remain eligible');
 });
 
 test('member-only Learning and VIP endpoints enforce authorization in backend, not only frontend',()=>{
@@ -392,7 +395,8 @@ test('member-only Learning and VIP endpoints enforce authorization in backend, n
     assert.ok(i>=0,'missing '+name);
     return code.slice(functions[i].index,functions[i+1]?.index??code.length);
   };
-  for(const name of names) assert.match(body(name),/require(?:Vip)?Member_\(/,name+' must enforce backend member authorization');
+  for(const name of ['apiGetLearningList','apiGetLearningFile','apiMemberSetLearningProgress']) assert.match(body(name),/requireVipPortal_\(/,name+' must enforce the server-side VIP portal gate');
+  for(const name of ['apiGetVipCalculatorHtml','apiCheckVipCalculatorAccess']) assert.match(body(name),/requireVipMember_\(/,name+' must enforce the server-side VIP gate');
 });
 
 
@@ -413,7 +417,9 @@ test('member Learning and analytics endpoints enforce per-member request throttl
   };
   for(const [name,key] of Object.entries(expected)){
     const source=body(name);
-    assert.match(source,/requireMember_\(/,name+' must authorize the member first');
+    const gate=name==='apiGetMemberIntelligence'?/requireMember_\(/:/requireVipPortal_\(/;
+    assert.match(source,gate,name+' must authorize the correct access tier first');
+    if(name==='apiGetMemberIntelligence')assert.match(source,/requireVipMember_\(/,'VIP intelligence fields must have their own gate');
     assert.ok(source.includes(key),name+' must use a per-member throttle key');
     assert.match(source,/consumeRateLimit_\(/,name+' must enforce a request limit');
   }
@@ -595,6 +601,44 @@ test('VIP-tagged news is withheld from non-VIP members while MEMBER/PUBLIC news 
   assert.ok(code.slice(builderStart,builderEnd).includes('isMpsNewsAccessible_(r.Access,includeVipContent)'),'member news projection must enforce the access label');
 });
 
+test('public News endpoint returns short PUBLIC teasers only and never exposes VIP analysis',()=>{
+  const urlStart=code.indexOf('function publicNewsUrl_(');
+  const urlEnd=code.indexOf(String.fromCharCode(10)+'function ',urlStart+1);
+  assert.ok(urlStart>=0&&urlEnd>urlStart,'public news URL sanitizer must exist');
+  const start=code.indexOf('function apiGetPublicNews()');
+  const end=code.indexOf(String.fromCharCode(10)+'function ',start+1);
+  assert.ok(start>=0&&end>start,'public news endpoint boundaries must exist');
+  const rows=[
+    {ID:'public-1',Status:'Published',Access:'PUBLIC',Title:'Public teaser',Summary:'P'.repeat(400),'Published At':'2026-11-30',Source:'MPS',Category:'Macro',Verification:'Verified','Source URL':'https://example.com/public'},
+    {ID:'vip-1',Status:'Published',Access:'VIP',Title:'VIP analysis',Summary:'private analysis','Published At':'2026-11-30',Source:'MPS',Category:'Macro',Verification:'Verified','Source URL':'https://example.com/vip'},
+    {ID:'member-1',Status:'Published',Access:'MEMBER',Title:'Member analysis',Summary:'member-only','Published At':'2026-11-30',Source:'MPS',Category:'Macro',Verification:'Verified','Source URL':'https://example.com/member'},
+    {ID:'draft-1',Status:'Draft',Access:'PUBLIC',Title:'Draft',Summary:'not published','Published At':'2026-11-30',Source:'MPS',Category:'Macro',Verification:'Unverified','Source URL':'https://example.com/draft'}
+  ];
+  const cache=new Map();
+  const isolated={
+    MPS_PUBLIC_NEWS:{maxItems:12,cacheKey:'mps_public_news_v49_public_teaser'},
+    MPS_CONTENT:{newsSheet:'MPS News',newsHeaders:[]},
+    consumeRateLimit_:()=>{},
+    CacheService:{getScriptCache:()=>({get:key=>cache.get(key)||null,put:(key,value)=>cache.set(key,value)})},
+    safeParseJson_:(value,fallback)=>{try{return JSON.parse(value)}catch(e){return fallback}},
+    readMpsContentRows_:()=>rows,
+    dateMs_:value=>Date.parse(value),
+    PropertiesService:{getScriptProperties:()=>({getProperty:()=>''})}
+  };
+  runInNewContext(code.slice(urlStart,urlEnd),isolated,{timeout:1000});
+  runInNewContext(code.slice(start,end),isolated,{timeout:1000});
+  const result=isolated.apiGetPublicNews();
+  assert.deepEqual(result.news.map(item=>item.ID),['public-1']);
+  assert.equal(result.news[0].Summary.length,280);
+  assert.equal(result.news[0].SourceURL,'https://example.com/public');
+  assert.equal(isolated.publicNewsUrl_('javascript:alert(1)'), '');
+  assert.equal(isolated.publicNewsUrl_('http://example.com'), '');
+  assert.equal(Object.hasOwn(result.news[0],'Analysis'),false);
+  assert.equal(Object.hasOwn(result.news[0],'Bullish'),false);
+  assert.ok(cache.has('mps_public_news_v49_public_teaser'));
+  assert.equal(JSON.stringify(result).includes('private analysis'),false);
+});
+
 test('ordinary Admin intelligence preview cannot include VIP-only content',()=>{
   const start=code.indexOf('function apiAdminGetMemberIntelligence(session)');
   const end=code.indexOf(String.fromCharCode(10)+'function ',start+1);
@@ -659,7 +703,7 @@ test('direct Market Pulse API calls reject missing or invalid member/Admin sessi
     MPS:{maxPulseDataBytes:1024*1024},
     DriveApp:{Access:{PRIVATE:'PRIVATE'},getFolderById:()=>{folderLookups++;throw Error('Drive must not be reached');}},
     getLearningFolderId_:()=> 'learning-folder',
-    requireMember_:()=>{throw Error('MEMBER_AUTH_REQUIRED');},
+    requireVipPortal_:()=>{throw Error('MEMBER_AUTH_REQUIRED');},
     requireAdmin_:()=>{throw Error('ADMIN_AUTH_REQUIRED');},
     consumeRateLimit_:()=>{rateCalls++;},
     sha256_:()=> 'a'.repeat(64)

@@ -14,7 +14,7 @@ function extract(name){
 const runtimeSource=['listLearningFiles_','apiGetLearningFile','apiAdminGetLearningFile','assertMpsDriveFileTreePrivate_'].map(extract).join('\n');
 const fileId='learning-file-0123456789';
 
-function harness({catalogStatus='Published',privateFile='PRIVATE',privateFolder='PRIVATE',privateAncestor='PRIVATE',inFolder=true,mime='application/pdf',bytes=[37,80,68,70,45,49],trashed=false,authorized=true,adminRole='SUPER_ADMIN'}={}){
+function harness({catalogStatus='Published',privateFile='PRIVATE',privateFolder='PRIVATE',privateAncestor='PRIVATE',inFolder=true,mime='application/pdf',bytes=[37,80,68,70,45,49],trashed=false,authorized=true,vip=true,adminRole='SUPER_ADMIN'}={}){
   let driveFileReads=0;
   const catalog=[{'File ID':fileId,Title:'Materi Uji',Category:'Risk',Level:'Beginner',Description:'',Status:catalogStatus,'Sort Order':1}];
   const ancestor={getId:()=> 'drive-root',getSharingAccess:()=>privateAncestor,getParents:()=>({hasNext:()=>false,next:()=>null})};
@@ -34,7 +34,7 @@ function harness({catalogStatus='Published',privateFile='PRIVATE',privateFolder=
     getLearningFolderId_:()=> 'learning-folder',
     readMpsContentRows_:(sheet)=>sheet==='MPS Learning Catalog'?catalog:[],
     formatDateForClient_:()=> '2026-11-01',
-    requireMember_:()=>{if(!authorized)throw Error('MEMBER_AUTH_REQUIRED');return{memberId:'MPS-ABCDEF1234'};},
+    requireVipPortal_:()=>{if(!authorized)throw Error('MEMBER_AUTH_REQUIRED');if(!vip)throw Error('VIP_MEMBER_REQUIRED');return{memberId:'MPS-ABCDEF1234'};},
     requireSuperAdmin_:()=>{if(adminRole!=='SUPER_ADMIN')throw Error('SUPER_ADMIN_REQUIRED');return{role:adminRole,actorId:adminRole};},
     consumeRateLimit_:()=>{},sha256_:()=> 'a'.repeat(64),
     Utilities:{base64Encode:()=> 'UEZERg=='}
@@ -48,7 +48,7 @@ function harness({catalogStatus='Published',privateFile='PRIVATE',privateFolder=
   };
 }
 
-test('member receives only Published private PDFs and direct download succeeds for listed item',()=>{
+test('VIP member receives only Published private PDFs and direct download succeeds for listed item',()=>{
   const h=harness();
   assert.equal(h.list().files.length,1);
   assert.equal(h.member().base64,'UEZERg==');
@@ -58,6 +58,9 @@ test('direct member file ID cannot bypass authentication or Published catalog st
   const unauth=harness({authorized:false});
   assert.throws(()=>unauth.member(),/MEMBER_AUTH_REQUIRED/);
   assert.equal(unauth.stats().driveFileReads,0);
+  const regular=harness({vip:false});
+  assert.throws(()=>regular.member(),/VIP_MEMBER_REQUIRED/);
+  assert.equal(regular.stats().driveFileReads,0);
   for(const status of ['Draft','Hidden','Unknown']){
     const h=harness({catalogStatus:status});
     assert.throws(()=>h.member(),/Materi tidak tersedia untuk member ini/);
@@ -91,5 +94,5 @@ test('Super Admin can retrieve a private Learning PDF only from the configured f
   const sharedFolder=harness({privateFolder:'ANYONE'});
   assert.throws(()=>sharedFolder.admin(),/Folder Learning tidak PRIVATE/);
   const sharedFile=harness({privateFile:'ANYONE'});
-  assert.throws(()=>sharedFile.admin(),/File Learning PDF tidak PRIVATE/);
+  assert.throws(()=>sharedFile.admin(),/File tidak tersedia atau melebihi batas ukuran 8 MB/);
 });

@@ -18,16 +18,16 @@ function harness(){
   const sessions=new Map(),properties=new Map();
   const member=['MPS-ABCDEF12'];
   let registration='Berhasil',deposit='Disetujui';
-  const memberSheet={getRange:(row,col,nr,nc)=>({getDisplayValues:()=>[[registration,'','','','','','',deposit]]})};
+  const memberSheet={getRange:(row,col,nr,nc)=>({getDisplayValues:()=>[[registration,'','','','','','',deposit]],getValues:()=>[new Array(30).fill('')]})};
   const digest=value=>('H'+String(value).repeat(64)).slice(0,64);
   const context={
-    MPS_COL:{registrationStatus:8},MPS:{},
+    MPS_COL:{registrationStatus:8},MPS:{headers:new Array(30).fill('')},
     sha256_:digest,
     constantTimeEquals_:(a,b)=>String(a)===String(b),
     pinPropertyKey_:id=>'PIN_'+id,
     CacheService:{getScriptCache:()=>({get:key=>sessions.get(key)||null})},
     PropertiesService:{getScriptProperties:()=>({getProperty:key=>properties.get(key)||''})},
-    getMemberSheet_:()=>memberSheet,findMemberById_:()=>2
+    getMemberSheet_:()=>memberSheet,findMemberById_:()=>2,memberHasActiveEntitlement_:()=>false
   };
   vm.createContext(context);vm.runInContext(runtimeSource,context,{timeout:1000});
   function memberSession(token='member-session',id='MPS-ABCDEF12',pin='salt$hash'){
