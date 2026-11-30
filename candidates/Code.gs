@@ -5236,7 +5236,7 @@ function apiAdminGetTradingJournalPreview(session) {
   consumeRateLimit_('mps_admin_journal_preview_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),20,60,'Permintaan preview Jurnal admin terlalu sering.');
   const sh=getMpsTradingJournalSheet_();
   assertSheetHeaders_(sh,MPS_TRADING_JOURNAL.headers,MPS_TRADING_JOURNAL.sheet);
-  return {ok:true,preview:true,fields:MPS_TRADING_JOURNAL.headers.slice(1,16),privacy:'Admin preview tidak mengembalikan catatan pribadi member.'};
+  return {ok:true,preview:true,fields:MPS_TRADING_JOURNAL.headers.slice(5,17),privacy:'Admin preview tidak mengembalikan catatan pribadi member.'};
 }
 
 
