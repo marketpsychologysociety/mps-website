@@ -602,6 +602,9 @@ test('VIP-tagged news is withheld from non-VIP members while MEMBER/PUBLIC news 
 });
 
 test('public News endpoint returns short PUBLIC teasers only and never exposes VIP analysis',()=>{
+  const urlStart=code.indexOf('function publicNewsUrl_(');
+  const urlEnd=code.indexOf(String.fromCharCode(10)+'function ',urlStart+1);
+  assert.ok(urlStart>=0&&urlEnd>urlStart,'public news URL sanitizer must exist');
   const start=code.indexOf('function apiGetPublicNews()');
   const end=code.indexOf(String.fromCharCode(10)+'function ',start+1);
   assert.ok(start>=0&&end>start,'public news endpoint boundaries must exist');
@@ -620,13 +623,16 @@ test('public News endpoint returns short PUBLIC teasers only and never exposes V
     safeParseJson_:(value,fallback)=>{try{return JSON.parse(value)}catch(e){return fallback}},
     readMpsContentRows_:()=>rows,
     dateMs_:value=>Date.parse(value),
-    publicNewsUrl_:value=>value,
     PropertiesService:{getScriptProperties:()=>({getProperty:()=>''})}
   };
+  runInNewContext(code.slice(urlStart,urlEnd),isolated,{timeout:1000});
   runInNewContext(code.slice(start,end),isolated,{timeout:1000});
   const result=isolated.apiGetPublicNews();
   assert.deepEqual(result.news.map(item=>item.ID),['public-1']);
   assert.equal(result.news[0].Summary.length,280);
+  assert.equal(result.news[0].SourceURL,'https://example.com/public');
+  assert.equal(isolated.publicNewsUrl_('javascript:alert(1)'), '');
+  assert.equal(isolated.publicNewsUrl_('http://example.com'), '');
   assert.equal(Object.hasOwn(result.news[0],'Analysis'),false);
   assert.equal(Object.hasOwn(result.news[0],'Bullish'),false);
   assert.ok(cache.has('mps_public_news_v49_public_teaser'));
