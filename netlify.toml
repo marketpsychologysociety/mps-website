@@ -2,3 +2,45 @@
 # GitHub remains the single source of truth; Netlify deploys this repository on pushes.
 [build]
   publish = "."
+
+# Do not publish repository-side Apps Script source or workbench candidates as static pages.
+[[redirects]]
+  from = "/apps-script-live"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/apps-script-live/*"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/candidates"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/candidates/*"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/google-apps-script"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/google-apps-script/*"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/google-apps-script-v2"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/google-apps-script-v2/*"
+  to = "/404.html"
+  status = 404
+  force = true
