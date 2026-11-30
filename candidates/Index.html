@@ -617,6 +617,41 @@
         const tag=document.createElement('span');tag.className='muted';tag.textContent='Menunggu konfirmasi deposit';card.append(tag);el.append(card);
       });
     }
+    function renderAdminIbVerificationQueue(items){
+      const el=$('adminIbVerificationQueue');el.replaceChildren();
+      if(!items.length){el.textContent='Tidak ada Active IB yang perlu ditinjau.';el.className='list muted';return}
+      el.className='list';
+      items.forEach(m=>{
+        const verified=m.ibVerificationStatus==='Terverifikasi';
+        const card=adminCard((m.nickname||'Active IB Member')+' · '+m.applicationRef,
+          'Telegram: '+(m.telegram||'—')+' · Member ID: '+(m.memberId||'belum diterbitkan')+
+          '\nDeposit: '+(m.depositStatus||'—')+' · Rp'+Number(m.depositAmount||0).toLocaleString('id-ID')+
+          '\nVerifikasi IB: '+(m.ibVerificationStatus||'PENDING')+' · Status paket: '+(m.planStatus||'—')+
+          '\nStatus aplikasi: '+(m.applicationStatus||'—'));
+        const note=document.createElement('textarea');note.placeholder='Catatan pemeriksaan Exness IB / referensi verifikasi (wajib)';note.maxLength=500;note.style.width='100%';note.style.marginTop='10px';note.style.background='#091725';note.style.color='white';note.style.border='1px solid var(--line)';note.style.borderRadius='10px';note.style.padding='10px';
+        const actions=document.createElement('div');actions.className='actions';
+        const verify=document.createElement('button');verify.className='btn';verify.textContent=verified?'PERBARUI VERIFIKASI IB':'VERIFIKASI IB AKTIF';verify.addEventListener('click',()=>setIbVerification(m,'VERIFY',note.value,verify));
+        const revoke=document.createElement('button');revoke.className='btn danger';revoke.textContent='CABUT VERIFIKASI IB';revoke.disabled=!verified;revoke.addEventListener('click',()=>setIbVerification(m,'UNVERIFY',note.value,revoke));
+        actions.append(verify,revoke);card.append(note,actions);el.append(card);
+      });
+    }
+    async function setIbVerification(item,decision,note,button){
+      if(!String(note||'').trim()){showToast('Catatan pemeriksaan IB wajib diisi.');return}
+      const prompt=decision==='VERIFY'?'Konfirmasi bahwa status Exness IB member ini sudah aktif dan cocok dengan data referral MPS?':'Cabut verifikasi IB. Jika ini satu-satunya paket aktif, akses member akan dihentikan dan akses grup VIP dicabut.';
+      if(!confirm(prompt))return;
+      setBusy(button,true);
+      try{
+        const r=await api('apiAdminSetIbVerification',state.adminSession,item.applicationRef,decision,note);
+        let message='Status IB: '+r.status+' · Status paket: '+r.planStatus+'.';
+        if(r.readyForPin&&r.memberId&&confirm('Deposit sudah disetujui dan IB terverifikasi. Kirim PIN aktivasi ke Telegram member sekarang?')){
+          const pin=await api('apiAdminIssuePin',state.adminSession,r.memberId);
+          message+=' '+(pin.message||'PIN diproses.');
+        }
+        if(r.auditWarning)message+=' '+r.auditWarning;
+        showToast(message);await loadAdminQueue();await loadDashboard();
+      }catch(err){showToast(err.message)}
+      finally{setBusy(button,false,decision==='VERIFY'?'VERIFIKASI IB AKTIF':'CABUT VERIFIKASI IB')}
+    }
     function renderAdminDeposits(items){
       const el=$('adminDeposits');el.replaceChildren();
       if(!items.length){el.textContent='Tidak ada deposit yang menunggu verifikasi.';el.className='list muted';return}
@@ -708,8 +743,8 @@
     }
     async function loadAdminQueue(){
       if(!state.adminSession)return;
-      const registrationsEl=$('adminRegistrations'),depositsEl=$('adminDeposits'),historyEl=$('adminHistory');
-      [registrationsEl,depositsEl,historyEl].forEach(el=>{el.textContent='Memuat data...';el.className='list muted'});
+      const registrationsEl=$('adminRegistrations'),depositsEl=$('adminDeposits'),ibEl=$('adminIbVerificationQueue'),historyEl=$('adminHistory');
+      [registrationsEl,depositsEl,ibEl,historyEl].forEach(el=>{el.textContent='Memuat data...';el.className='list muted'});
       try{
         const r=await api('apiAdminList',state.adminSession);
         if(!r||r.ok===false)throw new Error((r&&r.error)||'Data Admin tidak dapat dibaca.');
@@ -719,10 +754,10 @@
         $('adminTotalMembers').textContent=String(Number(r.totalMembers||adminHistoryCache.length));
         $('adminRegistrationCount').textContent=String(registrations.length);
         $('adminDepositCount').textContent=String(deposits.length);
-        renderAdminRegistrations(registrations);renderAdminDeposits(deposits);renderAdminRegularPayments(Array.isArray(r.regularPayments)?r.regularPayments:[]);renderAdminRegularRenewals(Array.isArray(r.regularRenewals)?r.regularRenewals:[]);filterAdminHistory();
+        renderAdminRegistrations(registrations);renderAdminDeposits(deposits);renderAdminIbVerificationQueue(Array.isArray(r.ibVerificationQueue)?r.ibVerificationQueue:[]);renderAdminRegularPayments(Array.isArray(r.regularPayments)?r.regularPayments:[]);renderAdminRegularRenewals(Array.isArray(r.regularRenewals)?r.regularRenewals:[]);filterAdminHistory();
       }catch(err){
         const message=err&&err.message?err.message:'Gagal memuat data Admin.';
-        [registrationsEl,depositsEl,historyEl].forEach(el=>{el.textContent=message;el.className='list muted'});
+        [registrationsEl,depositsEl,ibEl,historyEl].forEach(el=>{el.textContent=message;el.className='list muted'});
         if(/sesi admin/i.test(message)){state.adminSession='';state.adminRole='';state.memberSchemaPreflight=null;$('migrateMemberSchemaV480').disabled=true;$('prepareVipTransitionStorage').disabled=true;$('memberSchemaPreflightResult').classList.add('hidden');document.querySelectorAll('[data-super-admin-only]').forEach(el=>el.classList.add('hidden'));$('adminPanel').classList.add('hidden');$('adminLoginPanel').classList.remove('hidden')}
       }
     }
@@ -842,6 +877,7 @@
     });
     $('refreshAdmin').addEventListener('click',loadAdminQueue);
     $('retryVipInviteForm').addEventListener('submit',async e=>{e.preventDefault();const id=e.currentTarget.elements.memberId.value.trim();try{const r=await api('apiAdminRetryVipInvite',state.adminSession,id);showNotice($('retryVipInviteResult'),r.message+(r.auditWarning?' '+r.auditWarning:''),r.ok?'success':'error')}catch(err){showNotice($('retryVipInviteResult'),err.message,'error')}});
+    $('vipEntitlementForm').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,d=Object.fromEntries(new FormData(form).entries()),button=$('vipEntitlementSubmit');if(!confirm(d.decision==='GRANT'?'Berikan hak akses VIP terpisah kepada member ini? Undangan hanya akan dikirim setelah grant tercatat.':'Cabut hak VIP member ini? Akses portal akan ditolak dan bot akan mencoba mengeluarkan member dari grup.'))return;setBusy(button,true);try{const r=await api('apiAdminSetVipEntitlement',state.adminSession,d.memberId,d.decision,d.expiresAt,d.reason);showNotice($('vipEntitlementResult'),'Hak VIP: '+r.status+'. '+(r.followupOk?'Tindak lanjut Telegram diproses.':(r.followupError||'Tindak lanjut Telegram perlu diperiksa.'))+(r.auditWarning?' '+r.auditWarning:''),r.followupOk?'success':'error');if(r.ok)form.reset();await loadAdminQueue();}catch(err){showNotice($('vipEntitlementResult'),err.message,'error')}finally{setBusy(button,false,'SIMPAN HAK VIP')}});
     $('reissuePinForm').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget;const b=$('reissuePinSubmit');const id=new FormData(form).get('memberId');setBusy(b,true);$('reissuePinResult').classList.add('hidden');try{const r=await api('apiAdminIssuePin',state.adminSession,id);if(!r||r.ok!==true||r.delivered!==true)throw new Error(((r&&r.message)||'PIN belum terkonfirmasi terkirim. PIN lama tetap berlaku.')+(r&&r.auditWarning?' '+r.auditWarning:''));showNotice($('reissuePinResult'),r.message+(r.auditWarning?' '+r.auditWarning:''),r.reconciliationRequired?'error':'success');if(!r.reconciliationRequired)form.reset()}catch(err){showNotice($('reissuePinResult'),err.message,'error')}finally{setBusy(b,false,'KIRIM PIN BARU KE TELEGRAM MEMBER')}});
     $('adminLogout').addEventListener('click',async()=>{try{await api('apiAdminLogout',state.adminSession)}catch(e){}state.adminSession='';state.adminRole='';state.memberSchemaPreflight=null;$('migrateMemberSchemaV480').disabled=true;$('prepareVipTransitionStorage').disabled=true;$('memberSchemaPreflightResult').classList.add('hidden');document.querySelectorAll('[data-super-admin-only]').forEach(el=>el.classList.add('hidden'));state.intelligence=null;state.pulseData=null;state.pendingPulseUpload=null;$('confirmPulsePublish').classList.add('hidden');$('pulseUploadForm').reset();state.pdfUrls.forEach(u=>URL.revokeObjectURL(u));state.pdfUrls=[];$('learningFiles').replaceChildren();$('dashAll').textContent='Member Only';$('dashCountries').textContent='—';$('dashboardAds').replaceChildren();$('dashboardAdsPanel').classList.add('hidden');$('countryChart').textContent='Dashboard komunitas tersedia setelah login member.';$('monthlyChart').textContent='Gabung MPS untuk melihat statistik komunitas.';adminContentCache=null;adminHistoryCache=[];if(state.pulseAccessMode==='admin'){state.pulseAccessMode='';$('pulsePanel').classList.add('hidden');$('pulseLoginPanel').classList.remove('hidden')}$('learningPanel').classList.add('hidden');$('learningPublicPreview').classList.remove('hidden');$('memberLoginPanel').classList.remove('hidden');$('pulsePublicPreview').classList.remove('hidden');$('newsMemberPanel').classList.add('hidden');$('newsPublicPreview').classList.remove('hidden');$('newsItems').replaceChildren();$('calendarItems').replaceChildren();$('briefingItems').replaceChildren();$('adminPanel').classList.add('hidden');$('adminLoginPanel').classList.remove('hidden');$('adminLoginForm').reset();showToast('Sesi admin ditutup. Data preview privat dibersihkan dari tampilan.')});
 
