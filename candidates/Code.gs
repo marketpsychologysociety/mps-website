@@ -1854,7 +1854,7 @@ function apiAdminUploadLearningFile(session,payload) {
   const tail=rawPdf.slice(-2048);if(tail.indexOf('%%EOF')<0)throw new Error('Struktur akhir PDF tidak valid.');
   if(/\/(?:JavaScript|JS|OpenAction|AA|Launch|EmbeddedFile|RichMedia|XFA)\b/i.test(rawPdf))throw new Error('PDF memuat penanda active content atau embedded action yang tidak diizinkan. Ekspor ulang sebagai PDF statis.');
   const folderId=getLearningFolderId_(),folder=DriveApp.getFolderById(folderId),blob=Utilities.newBlob(bytes,MimeType.PDF,name);let file=null;
-  if(String(folder.getSharingAccess())!==String(DriveApp.Access.PRIVATE))throw new Error('Folder Learning tidak PRIVATE. Amankan folder sebelum mengunggah materi.');
+  assertMpsDriveFileTreePrivate_(folder,'Folder Learning');
   let catalogSheet=null,catalogRow=0;
   try{
     file=folder.createFile(blob);
@@ -1878,8 +1878,10 @@ function apiAdminDeleteLearningFile(session,fileId) {
   const admin=requireSuperAdmin_(session);
   consumeRateLimit_('mps_admin_learning_delete_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),5,900,'Penghapusan PDF Learning terlalu sering. Coba lagi dalam 15 menit.');
   const id=String(fileId||'').trim();if(!/^[A-Za-z0-9_-]{15,}$/.test(id))throw new Error('File ID tidak valid.');
-  const folderId=getLearningFolderId_(),file=DriveApp.getFileById(id);
+  const folderId=getLearningFolderId_(),folder=DriveApp.getFolderById(folderId),file=DriveApp.getFileById(id);
   if(file.isTrashed()||file.getMimeType()!==MimeType.PDF)throw new Error('File bukan PDF Learning aktif.');
+  assertMpsDriveFileTreePrivate_(folder,'Folder Learning');
+  assertMpsDriveFileTreePrivate_(file,'Learning PDF');
   let inFolder=false,parents=file.getParents();while(parents.hasNext())if(parents.next().getId()===folderId)inFolder=true;
   if(!inFolder)throw new Error('File berada di luar folder Learning; penghapusan ditolak.');
   const name=file.getName();if(/^MPS Market Pulse/i.test(name))throw new Error('File Market Pulse dan backup-nya dilindungi dari Learning Manager.');
