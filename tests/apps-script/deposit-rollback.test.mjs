@@ -45,6 +45,8 @@ function depositHarness({failAt='',failBotProperty=false,realLinkHelper=false}={
   PropertiesService:{getScriptProperties:()=>({getProperty:key=>{if(key==='MPS_TELEGRAM_BOT_USERNAME'&&failBotProperty)throw new Error('INJECTED_BOT_PROPERTY_READ');return key==='MPS_PROOF_FOLDER_ID'?'proof-folder':key==='MPS_LEARNING_FOLDER_ID'?'learning-folder':key==='MPS_TELEGRAM_BOT_USERNAME'?'MPSBot':'';}})},
   DriveApp:{Access:{PRIVATE:'PRIVATE'},Permission:{NONE:'NONE'},getFolderById:()=>folder},
   getMpsApplicationsSheet_:()=>apps,findMpsApplicationRow_:()=>2,
+  getMpsMembershipPlansSheet_:()=>makeSheet([new Array(8).fill(''),[appRef,'ACTIVE_IB']], 'plans',{state}),
+  findMpsPlanRow_:()=>2,
   getMpsDepositsSheet_:()=>deposits,
   findMpsDepositRow_:(sheet,ref)=>{for(let i=1;i<depositsRows.length;i++)if(depositsRows[i][0]===ref)return i+1;return 0;},
   getMpsMemberLinksSheet_:()=>links,
