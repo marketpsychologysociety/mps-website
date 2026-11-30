@@ -861,7 +861,7 @@ a.btn.btn-gold.mps-neon-pink-text:focus-visible{
   window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;});
   btn.addEventListener('click',async()=>{
     if(isAppleMobile){
-      alert('Untuk memasang MPS di iPhone/iPad:\\n1. Buka MPS melalui Safari.\\n2. Tekan tombol Bagikan.\\n3. Pilih “Tambahkan ke Layar Utama”.\\n4. Tekan “Tambahkan”.');
+      alert('Untuk memasang MPS di iPhone/iPad:\n1. Buka MPS melalui Safari.\n2. Tekan tombol Bagikan.\n3. Pilih “Tambahkan ke Layar Utama”.\n4. Tekan “Tambahkan”.');
       return;
     }
     if(!installPrompt){
