@@ -3479,6 +3479,7 @@ function inspectMpsVipTransitionStorageSchemas_(ss,store) {
     checks.push({name:name,ok:true,state:'ALREADY_MIGRATED'});
   }
   check_('VIP Access',['ID Member','Telegram User ID','Chat ID','Username','Nama Depan','Terhubung','Status VIP','Invite Link','Invite Expiry','Joined At','Error Terakhir'],false);
+  check_(MPS_VIP_ENTITLEMENTS.sheet,MPS_VIP_ENTITLEMENTS.headers,false);
   check_(MPS_AUDIT_LOGS.sheet,MPS_AUDIT_LOGS.headers,true);
   check_(MPS_VIP_TICKER_EVENTS.sheet,MPS_VIP_TICKER_EVENTS.headers,true);
   check_('MPS Telegram VIP Transition Intents',store.headers.intents,false);
@@ -3509,7 +3510,7 @@ function assertMpsTelegramWebhookStorageReady_() {
   validateHeaders_(memberSheet);
   const required=[MPS_APPLICATIONS,MPS_DEPOSITS,MPS_MEMBER_LINKS,MPS_REQUEST_LEDGER,
     MPS_MEMBERSHIP_PLANS,MPS_REGULAR_PAYMENTS,MPS_REGULAR_RENEWALS,
-    MPS_TELEGRAM_UPDATE_JOURNAL,MPS_VIP_FOLLOWUP_QUEUE];
+    MPS_TELEGRAM_UPDATE_JOURNAL,MPS_VIP_FOLLOWUP_QUEUE,MPS_VIP_ENTITLEMENTS];
   required.forEach(function(def){
     const sh=ss.getSheetByName(def.sheet);
     if(!sh||sh.getLastRow()<1)throw new Error('Storage Telegram belum lengkap: '+def.sheet+' belum diprovisikan; webhook tidak diaktifkan.');
@@ -3614,7 +3615,7 @@ function apiAdminPrepareTelegramVipTransitionStorage(session) {
     const storage=inspectMpsVipTransitionStorageSchemas_(ss,store);
     if(!storage.ok)throw new Error('VIP_TRANSITION_PREFLIGHT_FAILED: '+storage.message);
     getMemberSheet_();getTelegramAccessSheet_();
-    provisionMpsSheets_([{name:MPS_AUDIT_LOGS.sheet,headers:MPS_AUDIT_LOGS.headers},{name:MPS_VIP_TICKER_EVENTS.sheet,headers:MPS_VIP_TICKER_EVENTS.headers}]);
+    provisionMpsSheets_([{name:MPS_AUDIT_LOGS.sheet,headers:MPS_AUDIT_LOGS.headers},{name:MPS_VIP_TICKER_EVENTS.sheet,headers:MPS_VIP_TICKER_EVENTS.headers},{name:MPS_VIP_ENTITLEMENTS.sheet,headers:MPS_VIP_ENTITLEMENTS.headers}]);
     
     tx.migrate('audit');tx.migrate('ticker');
     function ensure_(name,headers){
@@ -3626,6 +3627,7 @@ function apiAdminPrepareTelegramVipTransitionStorage(session) {
     }
     ensure_('MPS Telegram VIP Transition Intents',store.headers.intents);
     ensure_(MPS_VIP_FOLLOWUP_QUEUE.sheet,MPS_VIP_FOLLOWUP_QUEUE.headers);
+    ensure_(MPS_VIP_ENTITLEMENTS.sheet,MPS_VIP_ENTITLEMENTS.headers);
     ensure_(MPS_TELEGRAM_UPDATE_JOURNAL.sheet,MPS_TELEGRAM_UPDATE_JOURNAL.headers);
     ensure_('MPS Telegram VIP Member Cursor',store.headers.cursor);
   });
@@ -4228,6 +4230,12 @@ function apiAdminCheckSystemConfiguration(session) {
         try { assertSheetHeaders_(depositSheet,MPS_DEPOSITS.headers,MPS_DEPOSITS.sheet); add('Deposit Applications sheet',true,'Header cocok; tidak ada perubahan dilakukan.'); }
         catch(e){ add('Deposit Applications sheet',false,safeErrorMessage_(e)); }
       }
+      const journalSheet=ss.getSheetByName(MPS_TRADING_JOURNAL.sheet);
+      if(!journalSheet)add('MPS Trading Journal schema',false,'Sheet jurnal belum diprovisikan. Jalankan inisialisasi konten melalui Super Admin.');
+      else { try { assertSheetHeaders_(journalSheet,MPS_TRADING_JOURNAL.headers,MPS_TRADING_JOURNAL.sheet); add('MPS Trading Journal schema',true,'Header cocok; tidak ada perubahan dilakukan.'); } catch(e){ add('MPS Trading Journal schema',false,safeErrorMessage_(e)); } }
+      const vipEntitlements=ss.getSheetByName(MPS_VIP_ENTITLEMENTS.sheet);
+      if(!vipEntitlements)add('MPS VIP Entitlements schema',false,'Ledger hak VIP belum diprovisikan; undangan VIP harus ditahan.');
+      else { try { assertSheetHeaders_(vipEntitlements,MPS_VIP_ENTITLEMENTS.headers,MPS_VIP_ENTITLEMENTS.sheet); add('MPS VIP Entitlements schema',true,'Header cocok; tidak ada perubahan dilakukan.'); } catch(e){ add('MPS VIP Entitlements schema',false,safeErrorMessage_(e)); } }
       const requestLedger=ss.getSheetByName(MPS_REQUEST_LEDGER.sheet);
       if(!requestLedger)add('MPS Request Ledger schema',false,'Sheet belum diprovisikan. Jalankan inisialisasi konten melalui Super Admin sebelum menerima pendaftaran/deposit.');
       else {
@@ -4274,7 +4282,7 @@ function apiAdminCheckSystemConfiguration(session) {
   add('Admin MFA replay protection state',validMfaReplayState(adminMfaLastStep)&&validMfaReplayState(superMfaLastStep),
     'Status replay protection diperiksa tanpa menampilkan counter atau secret.');
 
-  add('Telegram webhook secret transport',true,'Secret webhook divalidasi melalui parameter khusus mpsw. Jangan gunakan token bot sebagai secret dan rotasi secret jika URL webhook terekspos.');
+  add('Telegram webhook secret transport',/^[a-f0-9]{64}$/i.test(String(props.getProperty('MPS_TELEGRAM_WEBHOOK_SECRET')||'')),'Webhook hanya dapat dipasang jika secret 64 karakter heksadesimal tersedia. Jangan gunakan token bot sebagai secret.');
   add('Pemisahan kredensial Admin',!!(adminSecret&&superSecret&&adminSecret!==superSecret),'Token Admin dan Super Admin harus berbeda.');
   const botToken=String(props.getProperty('MPS_TELEGRAM_BOT_TOKEN')||'');
   add('Telegram bot token format',/^\d{5,15}:[A-Za-z0-9_-]{20,}$/.test(botToken),'Format token diperiksa tanpa menampilkan nilainya.');
@@ -4282,7 +4290,7 @@ function apiAdminCheckSystemConfiguration(session) {
   add('Telegram webhook secret strength',/^[a-f0-9]{64}$/i.test(webhookSecret),'Webhook secret harus berupa 64 karakter heksadesimal acak. Nilai rahasia tidak ditampilkan.');
   add('Telegram admin archive',!!(props.getProperty('MPS_TELEGRAM_CHAT_ID')||props.getProperty('MPS_TELEGRAM_ADMIN_CHAT_ID')||props.getProperty('MPS_ADMIN_TELEGRAM_CHAT_ID')),'Chat ID tidak ditampilkan.');
   const vipGroupId=String(props.getProperty('MPS_TELEGRAM_VIP_CHAT_ID')||'');
-  add('VIP group',!vipGroupId||/^-?\d+$/.test(vipGroupId),'Group ID harus berupa angka Telegram yang valid; nilainya tidak ditampilkan.');
+  add('VIP group',!!vipGroupId&&/^-?\d+$/.test(vipGroupId),'Group ID wajib dikonfigurasi dan harus berupa angka Telegram yang valid; nilainya tidak ditampilkan.');
   add('Web App deployment',!!ScriptApp.getService().getUrl(),'URL deployment tidak diubah.');
   const failed=checks.filter(function(x){return !x.ok;});
   return {ok:true,checks:checks,failed:failed.length,readOnly:true,message:'Pemeriksaan konfigurasi bersifat read-only; tidak ada sheet, folder, properti, atau data yang dibuat/diubah.'};
