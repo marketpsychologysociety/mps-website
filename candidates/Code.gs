@@ -735,7 +735,7 @@ function mpsRegularMemberState_(memberRow,allowPendingActivation){
 function getMpsActiveIbPlanState_(memberRow) {
   const ref=String(memberRow&&memberRow[24]||'').trim().toUpperCase();
   if(!/^MPS-APP-[A-F0-9]{20}$/.test(ref))return {isActiveIb:false,verified:false,active:false,planRow:0};
-  const plans=getMpsMembershipPlansSheet_(),row=findMpsPlanRow_(plans,ref);
+  const plans=getMpsMembershipPlansSheet_(),row=findUniqueMpsTransitionRow_(plans,1,ref);
   if(!row)return {isActiveIb:false,verified:false,active:false,planRow:0};
   const values=plans.getRange(row,1,1,MPS_MEMBERSHIP_PLANS.headers.length).getValues()[0];
   const isActiveIb=String(values[1]||'').toUpperCase()==='ACTIVE_IB';
@@ -749,9 +749,7 @@ function getMpsActiveIbPlanState_(memberRow) {
 function memberHasActiveEntitlement_(memberRow){
   const depositStatus=String(memberRow&&memberRow[MPS_COL.depositStatus-1]||'');
   if(depositStatus==='Disetujui'){
-    // Legacy approved-deposit members without an Application Ref are retained
-    // until an admin maps them to a modern plan; new Active IB applications fail closed.
-    if(!String(memberRow[24]||'').trim())return true;
+    if(!String(memberRow[24]||'').trim())return false;
     const ib=getMpsActiveIbPlanState_(memberRow);
     return ib.isActiveIb&&ib.active;
   }
@@ -761,7 +759,7 @@ function memberHasActiveEntitlement_(memberRow){
 function memberHasApprovedPaymentForActivation_(memberRow){
   const depositStatus=String(memberRow&&memberRow[MPS_COL.depositStatus-1]||'');
   if(depositStatus==='Disetujui'){
-    if(!String(memberRow[24]||'').trim())return true;
+    if(!String(memberRow[24]||'').trim())return false;
     const ib=getMpsActiveIbPlanState_(memberRow);
     return ib.isActiveIb&&ib.approvedForActivation;
   }
