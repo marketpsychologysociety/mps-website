@@ -597,6 +597,124 @@ function saveDeposit_(sheet, data, onFileCreated, onProofLinked, onCommitStarted
   return {result:{ok:true,applicationRef:applicationRef,memberId:String(apps.getRange(appRow,9).getDisplayValue()||''),status:'Konfirmasi deposit tersimpan. ID Member sementara telah diterbitkan; akun dan PIN tetap menunggu verifikasi Telegram serta persetujuan Admin.',telegramUrl:link.url,telegramExpiresAt:link.expiresAt},telegramMessage:''};
 }
 
+/**
+ * One-time owner-only bootstrap for the first MPS v4.8 administrator credentials.
+ * Run manually from the Apps Script editor. The trailing underscore prevents
+ * invocation through google.script.run. Never publish this as a web API.
+ *
+ * Existing MPS_ADMIN_TOKEN is preserved. A private Drive handoff file is
+ * created before Script Properties are written; all new properties are rolled
+ * back if setup fails. A completion marker prevents accidental reruns.
+ */
+function initializeMPSAdmin_() {
+  const props=PropertiesService.getScriptProperties();
+  const scriptId=ScriptApp.getScriptId();
+  const scriptFile=DriveApp.getFileById(scriptId);
+  const owner=scriptFile&&scriptFile.getOwner();
+  const ownerEmail=owner&&owner.getEmail?String(owner.getEmail()||'').trim().toLowerCase():'';
+  const actorEmail=String(Session.getEffectiveUser().getEmail()||'').trim().toLowerCase();
+  if(!ownerEmail||!actorEmail||ownerEmail!==actorEmail)
+    throw new Error('Bootstrap hanya boleh dijalankan oleh pemilik file Apps Script dari editor. Akses owner tidak dapat diverifikasi.');
+
+  const adminToken=String(props.getProperty('MPS_ADMIN_TOKEN')||'');
+  let classes=0;
+  if(/[a-z]/.test(adminToken))classes++;
+  if(/[A-Z]/.test(adminToken))classes++;
+  if(/[0-9]/.test(adminToken))classes++;
+  if(/[^A-Za-z0-9]/.test(adminToken))classes++;
+  if(adminToken.length<32||classes<3)
+    throw new Error('MPS_ADMIN_TOKEN yang sudah ada belum memenuhi syarat minimal 32 karakter dan 3 kelompok karakter. Bootstrap dibatalkan tanpa perubahan.');
+
+  const protectedKeys=[
+    'MPS_SUPER_ADMIN_TOKEN','MPS_ADMIN_TOTP_SECRET','MPS_SUPER_ADMIN_TOTP_SECRET',
+    'MPS_ADMIN_TOTP_LAST_STEP','MPS_SUPER_ADMIN_TOTP_LAST_STEP',
+    'MPS_OWNER_BOOTSTRAP_STATE','MPS_OWNER_BOOTSTRAP_COMPLETED_AT','MPS_OWNER_BOOTSTRAP_FILE_ID'
+  ];
+  const alreadyConfigured=protectedKeys.filter(function(key){return props.getProperty(key)!==null;});
+  if(alreadyConfigured.length)
+    throw new Error('Bootstrap tidak dijalankan: konfigurasi Admin/MFA atau penanda bootstrap sudah ada. Tidak ada properti yang ditimpa.');
+
+  function randomHex(uuidCount) {
+    let out='';
+    for(let i=0;i<uuidCount;i++)out+=Utilities.getUuid().replace(/-/g,'').toLowerCase();
+    if(!/^[a-f0-9]+$/.test(out))throw new Error('Sumber acak tidak valid.');
+    return out;
+  }
+  function toBase32(hex) {
+    const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    let buffer=0,bits=0,out='';
+    for(let i=0;i<hex.length;i+=2){
+      buffer=(buffer<<8)|parseInt(hex.substr(i,2),16);
+      bits+=8;
+      while(bits>=5){bits-=5;out+=alphabet.charAt((buffer>>bits)&31);}
+    }
+    if(bits>0)out+=alphabet.charAt((buffer<<(5-bits))&31);
+    return out;
+  }
+  const superAdminToken='MPS-'+randomHex(3)+'!';
+  const adminTotpSecret=toBase32(randomHex(2).slice(0,40));
+  const superTotpSecret=toBase32(randomHex(2).slice(0,40));
+  if(superAdminToken===adminToken||adminTotpSecret===superTotpSecret||
+     !isValidTotpSecret_(adminTotpSecret)||!isValidTotpSecret_(superTotpSecret))
+    throw new Error('Pembuatan kredensial awal gagal pada pemeriksaan internal. Tidak ada perubahan dilakukan.');
+
+  const createdAt=new Date().toISOString();
+  const fileName='MPS-ADMIN-BOOTSTRAP-ONE-TIME-'+createdAt.replace(/[:.]/g,'-')+'.txt';
+  const handoff=[
+    'MARKET PSYCHOLOGY SOCIETY — ONE-TIME ADMIN CREDENTIAL HANDOFF',
+    'Dibuat: '+createdAt,
+    '',
+    'SIMPAN kredensial ini di tempat aman. Jangan kirim melalui chat, email, atau grup.',
+    'Setelah berhasil login dan mencatat secret MFA di aplikasi Authenticator, hapus file ini dari Drive.',
+    '',
+    'ADMIN PASSWORD: (tidak dibuat ulang; gunakan MPS_ADMIN_TOKEN yang sudah tersimpan)',
+    '',
+    'SUPER ADMIN PASSWORD:',
+    superAdminToken,
+    '',
+    'ADMIN MFA — masukkan secret Base32 ini ke aplikasi Authenticator:',
+    adminTotpSecret,
+    '',
+    'SUPER ADMIN MFA — masukkan secret Base32 ini ke aplikasi Authenticator:',
+    superTotpSecret,
+    '',
+    'Akun Admin dan Super Admin menggunakan password dan secret MFA yang berbeda.',
+    'Jangan bagikan akses ke file ini. Jika file tidak dapat dibuka sebagai PRIVATE, bootstrap seharusnya dibatalkan.'
+  ].join('\n');
+
+  let handoffFile=null;
+  try {
+    props.setProperty('MPS_OWNER_BOOTSTRAP_STATE','PREPARING');
+    handoffFile=DriveApp.createFile(fileName,handoff,MimeType.PLAIN_TEXT);
+    handoffFile.setSharing(DriveApp.Access.PRIVATE,DriveApp.Permission.NONE);
+    if(String(handoffFile.getSharingAccess())!==String(DriveApp.Access.PRIVATE))
+      throw new Error('File serah-terima kredensial tidak dapat dipastikan PRIVATE.');
+
+    props.setProperty('MPS_SUPER_ADMIN_TOKEN',superAdminToken);
+    props.setProperty('MPS_ADMIN_TOTP_SECRET',adminTotpSecret);
+    props.setProperty('MPS_SUPER_ADMIN_TOTP_SECRET',superTotpSecret);
+    props.setProperty('MPS_OWNER_BOOTSTRAP_FILE_ID',handoffFile.getId());
+    props.setProperty('MPS_OWNER_BOOTSTRAP_COMPLETED_AT',createdAt);
+    props.deleteProperty('MPS_OWNER_BOOTSTRAP_STATE');
+
+    const url=handoffFile.getUrl();
+    Logger.log('MPS Admin bootstrap selesai. Buka file kredensial privat milik owner: '+url);
+    return {ok:true,message:'Bootstrap selesai. Buka file Drive privat yang dibuat untuk owner; URL juga tersedia di Execution log.',fileUrl:url};
+  } catch(err) {
+    const cleanupErrors=[];
+    [
+      'MPS_SUPER_ADMIN_TOKEN','MPS_ADMIN_TOTP_SECRET','MPS_SUPER_ADMIN_TOTP_SECRET',
+      'MPS_OWNER_BOOTSTRAP_FILE_ID','MPS_OWNER_BOOTSTRAP_COMPLETED_AT','MPS_OWNER_BOOTSTRAP_STATE'
+    ].forEach(function(key){
+      try{props.deleteProperty(key);}catch(cleanErr){cleanupErrors.push(key);}
+    });
+    if(handoffFile)try{handoffFile.setTrashed(true);}catch(fileErr){cleanupErrors.push('private handoff file');}
+    if(cleanupErrors.length)
+      throw new Error('Bootstrap gagal dan pembersihan tidak lengkap: '+cleanupErrors.join(', ')+'. Hentikan percobaan ulang dan audit Script Properties serta Drive secara manual.');
+    throw new Error('Bootstrap gagal; perubahan baru telah dibersihkan. '+String(err&&err.message||err));
+  }
+}
+
 function setupMPSStorage_() {
   const props = PropertiesService.getScriptProperties();
   const spreadsheetId = props.getProperty('MPS_SPREADSHEET_ID');
@@ -1685,7 +1803,7 @@ function listLearningFiles_(memberId,isAdmin) {
   const progressRows=memberId&&memberId!=='ADMIN-PREVIEW'?readMpsContentRows_(MPS_LEARNING_PROGRESS.sheet,MPS_LEARNING_PROGRESS.headers):[],progress={};
   progressRows.forEach(r=>{if(String(r['Member ID'])===String(memberId))progress[String(r['File ID'])]=r;});
   const items=[];while(files.hasNext()){
-    const f=files.next();if(f.getMimeType()!==MimeType.PDF||f.isTrashed()||f.getSize()>MPS.maxLearningFileBytes||String(f.getSharingAccess())!==String(DriveApp.Access.PRIVATE))continue;
+    const f=files.next();if(f.getMimeType()!==MimeType.PDF||f.isTrashed()||f.getSize()>MPS.maxLearningFileBytes||String(f.getSharingAccess())!==String(DriveApp.Access.PRIVATE))continue;try{assertMpsDriveFileTreePrivate_(f,'Learning PDF');}catch(_){continue;}
     const id=f.getId(),meta=catalog[id]||{},status=String(meta.Status||'Draft');if(!isAdmin&&status!=='Published')continue;
     const pr=progress[id]||{};items.push({id:id,name:String(meta.Title||f.getName()),originalName:f.getName(),size:f.getSize(),updated:formatDateForClient_(f.getLastUpdated()),category:String(meta.Category||'Uncategorized'),level:String(meta.Level||'All Levels'),description:String(meta.Description||''),sortOrder:Number(meta['Sort Order']||999),status:status,completed:String(pr.Completed)==='true'||pr.Completed===true});
   }
@@ -1866,6 +1984,7 @@ function apiGetLearningFile(session, fileId) {
   if (file.isTrashed() || file.getMimeType() !== MimeType.PDF || file.getSize() > MPS.maxLearningFileBytes || String(file.getSharingAccess())!==String(DriveApp.Access.PRIVATE)) {
     throw new Error('File tidak tersedia atau melebihi batas ukuran 8 MB.');
   }
+  assertMpsDriveFileTreePrivate_(file,'Learning PDF');
   let inFolder = false;
   const parents = file.getParents();
   while (parents.hasNext()) if (parents.next().getId() === folderId) inFolder = true;
@@ -1888,6 +2007,7 @@ function apiAdminGetLearningFile(session, fileId) {
   if (file.isTrashed() || file.getMimeType() !== MimeType.PDF || file.getSize() > MPS.maxLearningFileBytes || String(file.getSharingAccess())!==String(DriveApp.Access.PRIVATE)) {
     throw new Error('File tidak tersedia atau melebihi batas ukuran 8 MB.');
   }
+  assertMpsDriveFileTreePrivate_(file,'Learning PDF');
   let inFolder = false;
   const parents = file.getParents();
   while (parents.hasNext()) if (parents.next().getId() === folderId) inFolder = true;
@@ -1898,6 +2018,26 @@ function apiAdminGetLearningFile(session, fileId) {
   return { ok: true, name: file.getName(), mimeType: 'application/pdf', base64: Utilities.base64Encode(bytes) };
 }
 
+
+function assertMpsDriveFileTreePrivate_(file,label) {
+  if(!file||typeof file.getId!=='function'||typeof file.getParents!=='function')
+    throw new Error('Struktur file '+String(label||'MPS')+' tidak dapat diverifikasi. Akses dihentikan.');
+  if(typeof file.getSharingAccess!=='function'||String(file.getSharingAccess())!==String(DriveApp.Access.PRIVATE))
+    throw new Error('File '+String(label||'MPS')+' tidak PRIVATE. Akses dihentikan.');
+  const seen={},stack=[],parents=file.getParents(),name=String(label||'MPS Drive file');
+  while(parents.hasNext())stack.push(parents.next());
+  while(stack.length){
+    const folder=stack.pop(),id=String(folder.getId()||'');
+    if(!id)throw new Error('ID folder induk '+name+' tidak dapat diverifikasi. Akses dihentikan.');
+    if(seen[id])continue;
+    seen[id]=true;
+    if(typeof folder.getSharingAccess!=='function'||String(folder.getSharingAccess())!==String(DriveApp.Access.PRIVATE))
+      throw new Error('Folder induk '+name+' atau rantai induknya tidak PRIVATE. Akses dihentikan.');
+    const ancestors=folder.getParents();
+    while(ancestors.hasNext())stack.push(ancestors.next());
+  }
+  return true;
+}
 
 function assertMpsDriveFolderTreePrivate_(folder,label) {
   if(!folder||typeof folder.getId!=='function'||typeof folder.getParents!=='function')throw new Error('Struktur folder '+String(label||'MPS')+' tidak dapat diverifikasi. Akses dihentikan.');
@@ -2746,34 +2886,6 @@ function telegramSendToChat_(chatId, message) {
   const r=UrlFetchApp.fetch('https://api.telegram.org/bot'+token+'/sendMessage',{method:'post',payload:{chat_id:chatId,text:String(message||'').slice(0,3900)},muteHttpExceptions:true});
   const j=parseTelegramResponse_(r); return {ok:!!(r.getResponseCode()>=200&&r.getResponseCode()<300&&j.ok),error:j.description||''};
 }
-/**
- * Rekonsiliasi status VIP dari bukti Telegram langsung (getChatMember).
- * Dipakai bila akun sudah ada di grup (mis. pemilik/admin grup, atau sudah bergabung sebelum webhook aktif)
- * sehingga tidak pernah ada update chat_member. Hanya menulis bila identitas Telegram sudah terikat ke member.
- */
-function reconcileVipMembershipFromTelegram_(memberId, telegramUserId) {
-  const lock = LockService.getScriptLock(); lock.waitLock(10000);
-  let changed = false;
-  try {
-    const sh = getTelegramAccessSheet_(), row = findTelegramAccessByMemberId_(sh, memberId);
-    if (!row) return false;
-    const v = sh.getRange(row, 1, 1, 11).getValues()[0];
-    if (!v[1] || String(v[1]) !== String(telegramUserId) || String(v[1]) !== String(v[2])) return false;
-    const db = getMemberSheet_(), mrow = findMemberById_(db, memberId);
-    if (!mrow) return false;
-    const m = db.getRange(mrow, 1, 1, MPS.headers.length).getValues()[0];
-    if (String(m[MPS_COL.registrationStatus - 1]) !== 'Berhasil') return false;
-    const now = new Date();
-    if (String(v[6]) !== 'Aktif') { sh.getRange(row, 7).setValue('Aktif'); sh.getRange(row, 10).setValue(now); changed = true; }
-    if (String(m[29]) !== 'Aktif' || !(m[27] instanceof Date) || String(m[28]) !== String(telegramUserId)) {
-      db.getRange(mrow, 28, 1, 3).setValues([[(m[27] instanceof Date) ? m[27] : now, String(telegramUserId), 'Aktif']]); changed = true;
-    }
-    SpreadsheetApp.flush();
-  } finally { lock.releaseLock(); }
-  if (changed) { try { recordMpsAudit_('SYSTEM', 'TELEGRAM', 'VIP_MEMBERSHIP_RECONCILED', memberId, 'SUCCESS', 'Keanggotaan grup VIP diverifikasi langsung lewat Telegram getChatMember.'); } catch (e) {} }
-  return changed;
-}
-
 function sendVipInvite_(memberId) {
   const props=PropertiesService.getScriptProperties(),token=props.getProperty('MPS_TELEGRAM_BOT_TOKEN'),group=props.getProperty('MPS_TELEGRAM_VIP_CHAT_ID');
   if(props.getProperty('MPS_PIN_DELIVERED_'+memberId)!=='1')return {ok:false,error:'PIN belum berhasil dikirim secara privat. Undangan VIP ditahan.'};
@@ -2799,7 +2911,6 @@ function sendVipInvite_(memberId) {
       if(status==='member'||status==='administrator'||status==='creator'||(status==='restricted'&&data.result.is_member===true)){
         // getChatMember is an observation, not a status-change event.
         // The authoritative chat_member update owns both spreadsheet status writes.
-        try{reconcileVipMembershipFromTelegram_(memberId,String(v[1]));}catch(reconErr){console.error('VIP reconcile: '+safeErrorMessage_(reconErr));}
         return {ok:true,alreadyJoined:true};
       }
       if(status==='kicked')return {ok:false,error:'Akun Telegram ini sedang diblokir dari grup VIP. Admin harus meninjau blokir secara manual.'};
