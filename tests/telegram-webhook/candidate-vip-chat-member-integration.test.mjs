@@ -263,6 +263,8 @@ test('sendVipInvite_ getChatMember observation never writes VIP status',()=>{
   MPS:{headers:new Array(30)},MPS_COL:{registrationStatus:8,depositStatus:15},
   UrlFetchApp:{fetch:()=>({})},
   parseTelegramResponse_:()=>({ok:true,result:{status:'member',is_member:true}}),
+  reconcileVipMembershipFromTelegram_:()=>({ok:true}),
+  safeErrorMessage_:error=>String(error&&error.message||error),
   sha256_:()=> 'a'.repeat(64),console
  };
  vm.createContext(context);vm.runInContext(source,context,{timeout:1000});
