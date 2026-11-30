@@ -48,6 +48,14 @@ function harness({catalogStatus='Published',privateFile='PRIVATE',privateFolder=
   };
 }
 
+test('Super Admin Learning upload and delete require a private Drive ancestor chain',()=>{
+  const upload=extract('apiAdminUploadLearningFile');
+  const remove=extract('apiAdminDeleteLearningFile');
+  assert.match(upload,/assertMpsDriveFileTreePrivate_\(folder,'Folder Learning'\)/);
+  assert.match(remove,/assertMpsDriveFileTreePrivate_\(folder,'Folder Learning'\)/);
+  assert.match(remove,/assertMpsDriveFileTreePrivate_\(file,'Learning PDF'\)/);
+});
+
 test('member receives only Published private PDFs and direct download succeeds for listed item',()=>{
   const h=harness();
   assert.equal(h.list().files.length,1);
