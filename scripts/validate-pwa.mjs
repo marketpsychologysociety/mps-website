@@ -133,7 +133,7 @@ check(/request\.mode==='navigate'[\s\S]*?fetch\(request\)\.catch/.test(sw), 'sw.
 check(sw.indexOf("if(request.mode==='navigate')") >= 0 && sw.indexOf("if(request.mode==='navigate')") < sw.indexOf('if(url.search&&!isVersionedPublicAsset)'), 'sw.js must handle navigations before query-string cache guards');
 check(/if\(url\.hash\)return/.test(sw) && /isVersionedPublicAsset/.test(sw) && /url\.searchParams\.has\('v'\)/.test(sw), 'sw.js must allow only versioned public assets while bypassing other query URLs');
 check(/const PUBLIC_ASSET_PATHS=new Set\(/.test(sw) && /if\(!isPublicAsset\)return/.test(sw), 'sw.js must use an explicit public-asset path allowlist');
-check(/Cache-Control/.test(sw) && /private\|no-store\|no-cache/.test(sw), 'sw.js must respect private/no-store/no-cache response headers');
+check(/Cache-Control/.test(sw) && /private\|no-store/.test(sw) && !/private\|no-store\|no-cache/.test(sw), 'sw.js must reject private/no-store responses while allowing network-first revalidation of public no-cache assets');
 check(/keys\.filter\(key=>key\.startsWith\(CACHE_PREFIX\)&&key!==CACHE_NAME\)/.test(sw), 'sw.js must clean up only old MPS cache namespaces');
 
 if (errors.length) {
