@@ -4715,18 +4715,131 @@ function apiTrackPartnerClick(id,session) {
   return {ok:true};
 }
 
-function recordMpsActivity_(eventType, publicText, publicName) {
-  const text=clean_(publicText,180),name=clean_(publicName,80);
-  if(!text||/(?:[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|\b\+?\d[\d ()-]{7,}\b|\b(?:MT5|LOGIN)\s*[:#-]?\s*\d{4,}\b)/i.test(text+' '+name))return false;
-  const sh=getMpsContentSheet_(MPS_ACTIVITY.sheet,MPS_ACTIVITY.headers);sh.appendRow([Utilities.getUuid(),String(eventType||'').slice(0,40),sheetText_(text),sheetText_(name),new Date()]);return true;
-}
-
 /**
  * Read-only lookup for optional content sheets. Missing and existing-but-empty
  * tabs are both treated as an empty dataset. This function MUST NOT create tabs,
  * write headers, format cells, or acquire locks; schema creation belongs only
  * to the explicit Super Admin provisioning endpoints.
  */
+/* ========================================================================
+ * MPS TRADING JOURNAL — kontrak API untuk Index.html (halaman "journal").
+ * Hanya member aktif (requireMember_). Setiap baris terikat ke Member ID sesi;
+ * member tidak pernah dapat membaca/mengubah/menghapus jurnal member lain.
+ * Penghapusan bersifat soft-delete (Status=Dihapus). Sheet dibuat oleh
+ * apiAdminInitializeContent (aditif; tidak mengubah sheet yang sudah ada).
+ * ====================================================================== */
+const MPS_TRADING_JOURNAL = Object.freeze({
+  sheet: 'MPS Trading Journal',
+  headers: ['Journal ID','Member ID','Client Request ID','Created At','Updated At','Trade Date','Instrument','Direction','Session','Entry Price','Stop Loss','Take Profit','Risk Percent','Setup Reason','Emotion','Result','Lesson','Status'],
+  maxList: 200,
+  maxActivePerMember: 5000,
+  sessions: ['Asia','London','New York','Overlap','Lainnya'],
+  results: ['Profit','Loss','Break Even','Belum ditutup']
+});
+
+function getMpsTradingJournalSheet_() {
+  const sh=getMpsContentSheet_(MPS_TRADING_JOURNAL.sheet,MPS_TRADING_JOURNAL.headers);
+  if(!sh)throw new Error('Jurnal Trading belum diaktifkan. Super Admin perlu menjalankan Inisialisasi Konten MPS.');
+  return sh;
+}
+
+function cleanJournalText_(value,max) {
+  return String(value==null?'':value).replace(/\r\n?/g,'\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,' ').replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim().slice(0,max);
+}
+
+function parseJournalNumber_(value,label,required,allowZero) {
+  const raw=String(value==null?'':value).trim().replace(',','.');
+  if(!raw){if(required)throw new Error(label+' wajib diisi.');return '';}
+  if(!/^\d{1,12}(\.\d{1,8})?$/.test(raw))throw new Error(label+' harus berupa angka desimal yang valid.');
+  const n=Number(raw);
+  if(!Number.isFinite(n)||n<0||(!allowZero&&n===0))throw new Error(label+' harus lebih besar dari 0.');
+  return n;
+}
+
+function journalEntryFromRow_(r) {
+  const d=r[5] instanceof Date?Utilities.formatDate(r[5],'Asia/Jakarta','yyyy-MM-dd'):String(r[5]||'');
+  return {journalId:String(r[0]||''),tradeDate:d,instrument:String(r[6]||''),direction:String(r[7]||''),session:String(r[8]||''),
+    entryPrice:r[9]===''?'':Number(r[9]),stopLoss:r[10]===''?'':Number(r[10]),takeProfit:r[11]===''?'':Number(r[11]),riskPercent:r[12]===''?'':Number(r[12]),
+    setupReason:String(r[13]||''),emotion:String(r[14]||''),result:String(r[15]||''),lesson:String(r[16]||'')};
+}
+
+function apiGetTradingJournal(session) {
+  const member=requireMember_(session);
+  consumeRateLimit_('mps_journal_get_'+sha256_(member.memberId).slice(0,24),30,60,'Jurnal dimuat terlalu sering. Tunggu satu menit lalu coba lagi.');
+  const sh=getMpsTradingJournalSheet_();
+  if(sh.getLastRow()<2)return {ok:true,entries:[],total:0,truncated:false};
+  const rows=sh.getRange(2,1,sh.getLastRow()-1,MPS_TRADING_JOURNAL.headers.length).getValues();
+  const mine=rows.filter(function(r){return String(r[1]||'')===member.memberId&&String(r[17]||'')==='Aktif';});
+  mine.sort(function(a,b){const ta=a[3] instanceof Date?a[3].getTime():0,tb=b[3] instanceof Date?b[3].getTime():0;return tb-ta;});
+  const shown=mine.slice(0,MPS_TRADING_JOURNAL.maxList);
+  return {ok:true,entries:shown.map(journalEntryFromRow_),total:mine.length,truncated:mine.length>shown.length};
+}
+
+function apiSaveTradingJournal(session,data) {
+  const member=requireMember_(session);
+  consumeRateLimit_('mps_journal_save_'+sha256_(member.memberId).slice(0,24),20,60,'Jurnal disimpan terlalu sering. Tunggu satu menit lalu coba lagi.');
+  data=data&&typeof data==='object'?data:{};
+  const journalId=clean_(data.journalId,40).toUpperCase(),clientRequestId=clean_(data.clientRequestId,40).toUpperCase();
+  const tradeDate=clean_(data.tradeDate,10);
+  if(!validDate_(tradeDate))throw new Error('Tanggal transaksi tidak valid.');
+  if(tradeDate>Utilities.formatDate(new Date(),'Asia/Jakarta','yyyy-MM-dd'))throw new Error('Tanggal transaksi tidak boleh berada di masa depan.');
+  const instrument=clean_(data.instrument,20).toUpperCase();
+  if(!/^[A-Z0-9._-]{2,20}$/.test(instrument))throw new Error('Instrumen tidak valid. Gunakan huruf/angka, contoh XAUUSD.');
+  const direction=clean_(data.direction,10).toUpperCase();
+  if(!['BUY','SELL'].includes(direction))throw new Error('Arah posisi harus BUY atau SELL.');
+  const sessionName=clean_(data.session,20);
+  if(!MPS_TRADING_JOURNAL.sessions.includes(sessionName))throw new Error('Sesi pasar tidak valid.');
+  const entry=parseJournalNumber_(data.entryPrice,'Harga masuk',true,false),stop=parseJournalNumber_(data.stopLoss,'Stop Loss',false,false),target=parseJournalNumber_(data.takeProfit,'Take Profit',false,false);
+  const riskRaw=String(data.riskPercent==null?'':data.riskPercent).trim().replace(',','.');
+  if(!/^\d{1,3}(\.\d{1,2})?$/.test(riskRaw)||Number(riskRaw)<0.01||Number(riskRaw)>100)throw new Error('Risiko rencana harus antara 0,01% dan 100%.');
+  const risk=Number(riskRaw);
+  const reason=cleanJournalText_(data.setupReason,2000);if(!reason)throw new Error('Alasan dan konfirmasi setup wajib diisi.');
+  const emotion=clean_(data.emotion,80);if(!emotion)throw new Error('Kondisi emosi wajib dipilih.');
+  const result=clean_(data.result,20);if(!MPS_TRADING_JOURNAL.results.includes(result))throw new Error('Hasil transaksi tidak valid.');
+  const lesson=cleanJournalText_(data.lesson,3000);
+  if(journalId&&!/^JRN-[A-F0-9]{20}$/.test(journalId))throw new Error('ID jurnal tidak valid.');
+  if(!journalId&&!/^[A-F0-9]{32}$/.test(clientRequestId))throw new Error('Kunci permintaan jurnal tidak valid. Muat ulang halaman lalu coba lagi.');
+  const lock=LockService.getScriptLock();lock.waitLock(15000);
+  try{
+    const sh=getMpsTradingJournalSheet_(),width=MPS_TRADING_JOURNAL.headers.length,now=new Date();
+    const rows=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,width).getValues():[];
+    if(journalId){
+      let rowIndex=-1;for(let i=0;i<rows.length;i++){if(String(rows[i][0])===journalId){rowIndex=i;break;}}
+      if(rowIndex<0||String(rows[rowIndex][1])!==member.memberId||String(rows[rowIndex][17])!=='Aktif')throw new Error('Catatan jurnal tidak ditemukan.');
+      const old=rows[rowIndex],updated=[journalId,member.memberId,old[2],old[3],now,tradeDate,sheetText_(instrument),direction,sessionName,entry,stop,target,risk,sheetText_(reason),sheetText_(emotion),result,sheetText_(lesson),'Aktif'];
+      sh.getRange(rowIndex+2,1,1,width).setValues([updated]);
+      return {ok:true,journalId:journalId,message:'Perubahan jurnal tersimpan.'};
+    }
+    for(let i=0;i<rows.length;i++){if(String(rows[i][1])===member.memberId&&String(rows[i][2])===clientRequestId)return {ok:true,journalId:String(rows[i][0]),replayed:true,message:'Jurnal sudah tersimpan.'};}
+    const active=rows.filter(function(r){return String(r[1])===member.memberId&&String(r[17])==='Aktif';}).length;
+    if(active>=MPS_TRADING_JOURNAL.maxActivePerMember)throw new Error('Batas catatan jurnal aktif tercapai. Hapus catatan lama terlebih dahulu.');
+    const newId='JRN-'+Utilities.getUuid().replace(/-/g,'').slice(0,20).toUpperCase();
+    sh.appendRow([newId,member.memberId,clientRequestId,now,now,tradeDate,sheetText_(instrument),direction,sessionName,entry,stop,target,risk,sheetText_(reason),sheetText_(emotion),result,sheetText_(lesson),'Aktif']);
+    return {ok:true,journalId:newId,message:'Jurnal tersimpan.'};
+  }finally{try{lock.releaseLock();}catch(ignored){}}
+}
+
+function apiDeleteTradingJournal(session,journalId) {
+  const member=requireMember_(session);
+  consumeRateLimit_('mps_journal_delete_'+sha256_(member.memberId).slice(0,24),20,60,'Penghapusan jurnal terlalu sering. Tunggu satu menit lalu coba lagi.');
+  const id=clean_(journalId,40).toUpperCase();
+  if(!/^JRN-[A-F0-9]{20}$/.test(id))throw new Error('ID jurnal tidak valid.');
+  const lock=LockService.getScriptLock();lock.waitLock(15000);
+  try{
+    const sh=getMpsTradingJournalSheet_();
+    if(sh.getLastRow()<2)throw new Error('Catatan jurnal tidak ditemukan.');
+    const rows=sh.getRange(2,1,sh.getLastRow()-1,MPS_TRADING_JOURNAL.headers.length).getValues();
+    for(let i=0;i<rows.length;i++){
+      if(String(rows[i][0])===id){
+        if(String(rows[i][1])!==member.memberId||String(rows[i][17])!=='Aktif')throw new Error('Catatan jurnal tidak ditemukan.');
+        sh.getRange(i+2,5).setValue(new Date());sh.getRange(i+2,18).setValue('Dihapus');
+        return {ok:true,message:'Jurnal dihapus dari daftar Anda.'};
+      }
+    }
+    throw new Error('Catatan jurnal tidak ditemukan.');
+  }finally{try{lock.releaseLock();}catch(ignored){}}
+}
+
 function getMpsContentSheet_(name, headers) {
   const ss=openDatabase_(),sh=ss.getSheetByName(name);
   if(!sh||sh.getLastRow()<1)return null;
