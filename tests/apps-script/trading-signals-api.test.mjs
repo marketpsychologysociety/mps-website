@@ -84,7 +84,7 @@ function harness(options={}) {
     constantTimeEquals_:(a,b)=>String(a)===String(b),
     sha256_:value=>createHash('sha256').update(String(value)).digest('hex'),
     formatDateForClient_:value=>value instanceof Date?value.toISOString():String(value||''),
-    requireMember_:session=>{if(session!=='member-session')throw new Error('MEMBER_SESSION_REQUIRED');return{memberId:'MPS-AAAAAAAAAA'};},
+    requireVipPortal_:(session,label)=>{if(session==='vip-session')return{memberId:'MPS-AAAAAAAAAA'};if(session==='member-session')throw new Error('VIP_MEMBER_REQUIRED');throw new Error('MEMBER_SESSION_REQUIRED');},
     requireAdmin_:session=>{if(session!=='admin-session')throw new Error('ADMIN_SESSION_REQUIRED');return{actorId:'admin-1',role:'ADMIN'};},
     requireSuperAdmin_:session=>{if(session!=='super-session')throw new Error('SUPER_ADMIN_REQUIRED');return{actorId:'super-1',role:'SUPER_ADMIN'};},
     adminActorRef_:()=> 'super-1',
@@ -187,20 +187,22 @@ test('failed current-state write after durable event is repaired on idempotent r
   assert.equal(h.signals.snapshot()[1][9],'ACTIVE');
 });
 
-test('member read API requires an approved member session and returns filtered signal data only',()=>{
+test('member read API requires a verified VIP session and returns filtered signal data only',()=>{
   const h=harness(),ingest=h.context.ingestTradingSignal_;
   ingest(payload());
   assert.throws(()=>h.context.apiGetTradingSignals('forged-session',{}),/MEMBER_SESSION_REQUIRED/);
-  const result=h.context.apiGetTradingSignals('member-session',{instrument:'XAUUSD'});
+  assert.throws(()=>h.context.apiGetTradingSignals('member-session',{}),/VIP_MEMBER_REQUIRED/);
+  const result=h.context.apiGetTradingSignals('vip-session',{instrument:'XAUUSD'});
   assert.equal(result.ok,true);assert.equal(result.signals.length,1);assert.equal(result.stats.active,1);
   assert.equal(Object.hasOwn(result.signals[0],'botSecret'),false);
 });
 
-test('member history is session-gated and admin health never exposes secrets',()=>{
+test('member history is VIP-session-gated and admin health never exposes secrets',()=>{
   const h=harness(),ingest=h.context.ingestTradingSignal_;
   ingest(payload());
   assert.throws(()=>h.context.apiGetTradingSignalHistory('forged','signal-000001'),/MEMBER_SESSION_REQUIRED/);
-  assert.equal(h.context.apiGetTradingSignalHistory('member-session','signal-000001').history.length,1);
+  assert.throws(()=>h.context.apiGetTradingSignalHistory('member-session','signal-000001'),/VIP_MEMBER_REQUIRED/);
+  assert.equal(h.context.apiGetTradingSignalHistory('vip-session','signal-000001').history.length,1);
   assert.throws(()=>h.context.apiAdminGetTradingSignalsHealth('forged'),/ADMIN_SESSION_REQUIRED/);
   const health=h.context.apiAdminGetTradingSignalsHealth('admin-session');
   assert.equal(health.bots.length,4);assert.equal(health.signalCount,1);
