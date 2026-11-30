@@ -869,8 +869,10 @@ a.btn.btn-gold.mps-neon-pink-text:focus-visible{
       return;
     }
     installPrompt.prompt();
-    try{await installPrompt.userChoice;}catch(_){}
+    let installChoice=null;
+    try{installChoice=await installPrompt.userChoice;}catch(_){}
     installPrompt=null;
+    if(installChoice&&installChoice.outcome==='accepted')btn.hidden=true;
   });
   window.addEventListener('appinstalled',()=>{btn.hidden=true;installPrompt=null;});
 })();
@@ -1294,8 +1296,8 @@ body a.btn.btn-gold.mps-neon-pink-text:focus-visible{
 }
 #mps-tujuan .mps-refresh-actions>a.btn:nth-child(1){animation-delay:0s!important}
 #mps-tujuan .mps-refresh-actions>a.btn:nth-child(2){animation-delay:1.2s!important}
-#mps-keanggotaan .mps-refresh-actions>a.btn:nth-child(1){animation-delay:2.4s!important}
-#mps-keanggotaan .mps-refresh-actions>a.btn:nth-child(2){animation-delay:3.6s!important}
+#mps-keanggotaan .mps-refresh-membership>.mps-refresh-card:nth-child(1) .mps-refresh-actions>a.btn{animation-delay:2.4s!important}
+#mps-keanggotaan .mps-refresh-membership>.mps-refresh-card:nth-child(2) .mps-refresh-actions>a.btn{animation-delay:3.6s!important}
 #mps-exness .mps-refresh-actions>a.btn:nth-child(1){animation-delay:4.8s!important}
 #mps-exness .mps-refresh-actions>a.btn:nth-child(2){animation-delay:6s!important}
 @keyframes mps-important-auto-tap-v4{
@@ -1314,7 +1316,7 @@ body a.btn.btn-gold.mps-neon-pink-text:focus-visible{
     animation:none!important;transform:none!important;padding:10px 12px!important
   }
 }
-body:has(.mps-home-hero) .mps-home-nav .mps-nav-install>.pwa-install-btn{
+body:has(.mps-home-hero) .mps-home-nav .nav-links>li.mps-nav-install>button#installMpsApp{
   display:block!important;width:100%!important;text-align:left!important;
   border:0!important;border-radius:0!important;background:transparent!important;
   color:#d9e9f8!important;padding:10px 12px!important;font:inherit!important;
