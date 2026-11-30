@@ -2007,6 +2007,14 @@ function apiGetVipCalculatorHtml(session) {
   return { ok: true, html: html, expiresIn: MPS.sessionSeconds };
 }
 
+function apiAdminGetVipCalculatorHtml(session) {
+  const admin=requireAdmin_(session);
+  consumeRateLimit_('mps_admin_vip_calculator_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),10,60,'Permintaan preview Calculator admin terlalu sering.');
+  const html=MPS_VIP_CALCULATOR_HTML;
+  if(!html||html.length>100000)throw new Error('File Calculator VIP tidak tersedia atau melebihi batas ukuran.');
+  return {ok:true,html:html,preview:true,expiresIn:300};
+}
+
 /** Re-check active VIP entitlement while the calculator remains open. */
 function apiCheckVipCalculatorAccess(session) {
   const basicMember = requireMember_(session);
@@ -2062,7 +2070,7 @@ function listLearningFiles_(memberId,isAdmin) {
   items.sort((a,b)=>a.sortOrder-b.sortOrder||a.category.localeCompare(b.category)||a.name.localeCompare(b.name));return {ok:true,files:items};
 }
 function apiAdminGetLearningList(session) {
-  const admin=requireSuperAdmin_(session);
+  const admin=requireAdmin_(session);
   consumeRateLimit_('mps_admin_learning_list_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),20,60,'Permintaan katalog Learning admin terlalu sering. Coba lagi sebentar.');
   return listLearningFiles_('ADMIN-PREVIEW',true);
 }
@@ -2250,7 +2258,7 @@ function apiGetLearningFile(session, fileId) {
   return { ok: true, name: file.getName(), mimeType: 'application/pdf', base64: Utilities.base64Encode(bytes) };
 }
 function apiAdminGetLearningFile(session, fileId) {
-  const admin=requireSuperAdmin_(session);
+  const admin=requireAdmin_(session);
   consumeRateLimit_('mps_admin_learning_file_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),8,60,'Unduhan file Learning admin terlalu sering. Coba lagi sebentar.');
   const id = String(fileId || '').trim();
   if (!/^[A-Za-z0-9_-]{15,}$/.test(id)) throw new Error('File materi tidak valid.');
@@ -5207,6 +5215,15 @@ function apiDeleteTradingJournal(session,journalId) {
   }finally{try{lock.releaseLock();}catch(ignored){}}
 }
 
+function apiAdminGetTradingJournalPreview(session) {
+  const admin=requireAdmin_(session);
+  consumeRateLimit_('mps_admin_journal_preview_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),20,60,'Permintaan preview Jurnal admin terlalu sering.');
+  const sh=getMpsTradingJournalSheet_();
+  assertSheetHeaders_(sh,MPS_TRADING_JOURNAL.headers,MPS_TRADING_JOURNAL.sheet);
+  return {ok:true,preview:true,fields:MPS_TRADING_JOURNAL.headers.slice(1,16),privacy:'Admin preview tidak mengembalikan catatan pribadi member.'};
+}
+
+
 function getMpsContentSheet_(name, headers) {
   const ss=openDatabase_(),sh=ss.getSheetByName(name);
   if(!sh||sh.getLastRow()<1)return null;
@@ -5979,6 +5996,20 @@ function apiGetTradingSignalHistory(session,signalId) {
   const last=sheets.events.getLastRow(),events=last>1?sheets.events.getRange(2,1,last-1,MPS_TRADING_SIGNALS.headers.events.length).getValues():[];
   const history=events.filter(function(e){return String(e[1])===id;}).map(function(e){return {eventId:String(e[0]),eventType:String(e[3]),previousStatus:String(e[4]),status:String(e[5]),signalTime:String(e[13]),receivedAt:formatDateForClient_(e[14])};});
   return {ok:true,signalId:id,history:history};
+}
+
+function apiAdminGetTradingSignalsPreview(session,filters) {
+  const admin=requireAdmin_(session);
+  consumeRateLimit_('mps_admin_signal_preview_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),20,60,'Permintaan preview Trading Signals admin terlalu sering.');
+  const sheets=getTradingSignalsSheets_(),last=sheets.signals.getLastRow(),rows=last>1?sheets.signals.getRange(2,1,last-1,MPS_TRADING_SIGNALS.headers.signals.length).getValues():[];
+  const f=filters||{},botFilter=String(f.botId||'').toUpperCase(),instrumentFilter=String(f.instrument||'').toUpperCase(),statusFilter=String(f.status||'').toUpperCase(),tfFilter=String(f.timeframe||'').toUpperCase();
+  const bots=sheets.bots.getLastRow()>1?sheets.bots.getRange(2,1,sheets.bots.getLastRow()-1,2).getDisplayValues():[],botNames={};
+  bots.forEach(function(b){botNames[String(b[0])]=String(b[1]||b[0]);});
+  const signals=rows.map(function(r){return {signalId:String(r[0]),botId:String(r[1]),botName:botNames[String(r[1])]||String(r[1]),instrument:String(r[2]),side:String(r[3]),timeframe:String(r[4]),entry:Number(r[5]),stopLoss:Number(r[6]),takeProfit1:Number(r[7]),takeProfit2:Number(r[8]),status:String(r[9]),signalTime:String(r[10]),updatedAt:formatDateForClient_(r[11])};})
+    .filter(function(x){return (!botFilter||x.botId===botFilter)&&(!instrumentFilter||x.instrument===instrumentFilter)&&(!statusFilter||x.status===statusFilter)&&(!tfFilter||x.timeframe===tfFilter);})
+    .sort(function(a,b){return String(b.signalTime).localeCompare(String(a.signalTime));});
+  const stats={total:signals.length,active:signals.filter(function(x){return x.status==='ACTIVE'||x.status==='TP1_HIT';}).length,tp2:signals.filter(function(x){return x.status==='TP2_HIT';}).length,sl:signals.filter(function(x){return x.status==='SL_HIT';}).length,timeout:signals.filter(function(x){return x.status==='TIMEOUT';}).length};
+  return {ok:true,signals:signals.slice(0,200),stats:stats,generatedAt:new Date().toISOString(),preview:true};
 }
 
 function apiAdminGetTradingSignalsHealth(session) {
