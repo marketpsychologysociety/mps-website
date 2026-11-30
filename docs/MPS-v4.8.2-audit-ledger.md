@@ -1,0 +1,171 @@
+# MPS v4.8.2 — Audit Ledger (working record)
+
+**Audit baseline**
+- Claude source-of-truth commit: `66d745f` (`candidates/Code.gs`).
+- Integrated candidate under review: PR #191, branch `fix/mps-trading-journal-vip-gate`, head `c19dfa656067cf415b98e4cfb225a942c574df89`.
+- PR #191 is still Draft/open; it is not merged and has not been deployed to Apps Script or GitHub Pages.
+- Latest observed CI for PR #191: 109/109 workflow steps succeeded. This is a mocked/static test result, not a live Apps Script, Drive, Telegram, or production test.
+- Production snapshots `apps-script-live/Code.gs` and `apps-script-live/Index.html` remain separate from the candidate.
+
+Severity: **P0** release blocker/security boundary; **P1** high priority; **P2** medium/operational; **P3** polish or policy confirmation.
+
+## P0 — Release blockers
+
+### A-001 — Live Apps Script source snapshot does not enforce VIP gates
+- Evidence: `apps-script-live/Code.gs` has no `requireVipPortal_`; the premium endpoints such as Market Pulse, Learning, Dashboard, Heatmap and Trading Signals use member-level authorization in this snapshot.
+- Candidate PR #191 adds VIP gates, but is unmerged and undeployed.
+- Impact: if the live Apps Script deployment matches this snapshot, an approved non-VIP member may reach premium endpoints.
+- Required: migrate the corrected candidate to Apps Script only after the complete candidate passes audit and tests; then verify deployed version and direct API rejection for non-VIP sessions.
+- Runtime caveat: the actual deployed Apps Script source was not directly readable from this GitHub audit.
+
+### A-002 — Public News API exposes full published analysis without authentication
+- Evidence: `candidates/Code.gs` defines `MPS_PUBLIC_NEWS.includeAnalysis: true`; `apiGetPublicNews()` has no member/VIP authorization and filters only on `Status === 'Published'`. It returns `Summary` and associated `Analysis` fields, including XAUUSD bias and bullish/bearish scenarios.
+- The public News view in `candidates/Index.html` calls this API before login.
+- The API ignores the news `Access` column; its code comment explicitly describes News & Review as fully public.
+- Impact: VIP research/analysis can be scraped by anyone. This conflicts with the approved product rule: public receives teaser only; full News & Review is VIP.
+- Required: public endpoint must return teaser-only fields, no analysis, no full context, and no unrestricted full summary. VIP endpoint must require verified VIP access. Bump the public-news cache key when correcting the boundary.
+
+### A-003 — Member Intelligence returns premium calendar/analysis to non-VIP members
+- Evidence: `buildMpsMemberIntelligence_()` attaches published analysis to news rows without requiring `includeVipContent`; it also returns published calendar rows to every authenticated member. `apiGetMemberIntelligence()` initially requires only `requireMember_()`.
+- `isMpsNewsAccessible_()` permits `PUBLIC` and `MEMBER` rows to non-VIP members and treats blank access as `MEMBER`. Existing tests explicitly assert this behavior.
+- Impact: non-VIP members can receive full news analysis/calendar data, contrary to the VIP-only News & Review/calendar requirement.
+- Required: VIP-only full data and calendar; non-VIP receives no more than public teaser data. Update the existing tests, which currently encode the wrong product boundary.
+
+### A-004 — Active IB verification was lost from the candidate source
+- Evidence: candidate `candidates/Code.gs` has no `apiAdminSetIbVerification()`; `memberHasActiveEntitlement_()` returns true for any row whose deposit status is `Disetujui`, without checking the Membership Plans `IB Verification Status`.
+- Candidate registration creates Active IB plans with verification status `PENDING`, but approval/activation does not require verified IB status and does not update the IB verification fields.
+- The old test `tests/apps-script/rebuild-admin-ib-pin-rollback.test.mjs` reads `rebuild/v4.8.1/Code.gs`, where the IB verification function and entitlement check exist. It does **not** test the candidate source. This explains why CI can pass while the candidate has lost the workflow.
+- Impact: deposit approval alone can be treated as an indefinitely active Active IB entitlement, without verified Exness IB status.
+- Required: restore a candidate-native Admin IB verification workflow, require verified status before approval/activation and entitlement, handle UNVERIFY/review states, and add tests that import `candidates/Code.gs` directly.
+
+## P1 — High-priority functional/security corrections
+
+### A-005 — Active IB plan ledger remains inconsistent
+- Evidence: `activateMemberAfterPin_()` updates the plan row only for Regular members. Active IB plan status and `IB Verification Status` are not transitioned after approval.
+- Required: explicitly reconcile Active IB plan status, verifier, timestamp, review state, and member entitlement atomically; rollback all related rows on failure.
+
+### A-006 — Active IB deposit submission lacks the requested Telegram archive/backup
+- Evidence: `registerMember_()` correctly returns no initial admin Telegram message. However, `saveDeposit_()` also returns an empty `telegramMessage`, so `submitCore_()` sends no admin archive after an Active IB deposit submission. Regular QRIS and Regular renewal flows do create admin Telegram messages.
+- Required: after the deposit transaction commits and the lock is released, send a privacy-minimized admin archive for the registration + deposit submission. Do not send an initial-registration alert. Do not include proof URLs, PINs, passwords, OTPs, or other secrets.
+
+### A-007 — Admin bootstrap has no editor-visible entry point
+- Evidence: candidate has `initializeMPSAdmin_()` only; there is no public `initializeMPSAdmin()` wrapper. Tests currently assert that the public function does not exist.
+- Impact: the underscore function is private/hidden from the Apps Script editor run-function list; the owner has no clear callable entry point for the bootstrap.
+- Required: add a public editor entry point with an explicit active-user/owner check, keep the private implementation, and test that anonymous/non-owner web callers fail closed. Never call bootstrap automatically from HTML.
+
+### A-008 — Journal page still advertises a live route in the candidate's public pages
+- Evidence: PR #191 is based on commit `66d745f` and does not include PR #190's `journal.html` safety update. The base `journal.html` still links to the Apps Script portal. The live `apps-script-live/Index.html` also has a Journal UI gated only by member session, while the live backend snapshot has no Journal APIs.
+- Candidate `Index.html` correctly keeps the Journal UI disabled and the candidate Journal APIs use `requireVipPortal_()`.
+- Required: port the safe disabled Journal copy from PR #190 into the consolidated candidate; retain the candidate portal's disabled state until VIP-positive/negative runtime tests pass.
+
+### A-009 — Candidate test suite is mixed across different source files
+- Evidence: `rebuild-admin-ib-pin-rollback.test.mjs` and other `rebuild-*` tests load `rebuild/v4.8.1/Code.gs`, while `api-contract.test.mjs` reads the candidate. Therefore the green 109-step CI run does not mean every legacy rebuild test exercised `candidates/Code.gs`.
+- Required: retarget relevant tests to the actual candidate source, or clearly separate legacy reconstruction tests from candidate acceptance tests. Candidate release acceptance must run against the exact candidate file.
+
+### A-010 — Journal tests only prove non-VIP rejection, not successful VIP use
+- Evidence: the candidate API contract test checks that all three Journal APIs reject non-VIP sessions before sheet/rate-limit access and checks member-row ownership statically. It does not execute a successful verified-VIP CRUD path.
+- Required: add positive VIP read/create/update/delete tests, cross-member isolation tests, replay/idempotency tests, and rollback tests against candidate source.
+
+### A-011 — Admin preview access does not cover all menu items consistently
+- Evidence: Learning admin list and VIP News preview are Super Admin-only; Calculator and Journal have no admin-preview API; Trading Signals has an admin health endpoint but not a full read-only preview. Other admin menu APIs accept ordinary Admin.
+- Required: provide consistent read-only admin preview for every menu without member ID/PIN; preserve stricter Super Admin requirements for configuration, writes, and destructive actions.
+
+### A-012 — Database Drive privacy check does not traverse the parent chain
+- Evidence: `openDatabase_()` checks the spreadsheet's own `getSharingAccess()` but does not call `assertMpsDriveFileTreePrivate_()`. The Drive audit similarly inspects the spreadsheet itself without traversing ancestors.
+- Required: verify the database file and every parent folder are private before opening it. Extend the storage audit and tests to simulate a private file inside a public/shared parent.
+
+### A-013 — System configuration audit can report a missing VIP group as healthy
+- Evidence: `apiAdminCheckSystemConfiguration()` uses `!vipGroupId || numericPattern`, which returns true when `MPS_TELEGRAM_VIP_CHAT_ID` is empty.
+- It also reports webhook-secret transport as true unconditionally and does not check the Trading Journal sheet schema.
+- Required: missing VIP group must be a failed check when VIP modules are enabled; check journal schema/provisioning and report webhook configuration accurately.
+
+## P2 — Operational, content, and release-readiness findings
+
+### A-014 — Public News teaser experience is incomplete
+- Evidence: News schema has no preview-image field; `apiGetPublicCenter()` currently returns `news: []`; public `news-review.html` is static and does not render a live teaser feed.
+- Required: expose safe public teaser cards with image/fallback, title, category, short summary and source attribution; never include VIP analysis. Preserve VIP full-detail gating.
+
+### A-015 — Public Center is deliberately disabled
+- Evidence: `config.js` has `publicCenter.enabled: false`; backend public-center flag is fail-closed. The public site therefore does not receive the live ticker/announcement feed yet.
+- Status: safe release gate, not an accidental enablement. Do not enable until the candidate is deployed and feed/privacy checks pass.
+
+### A-016 — Duplicate ticker renderer in Apps Script Index expects the wrong field
+- Evidence: backend `apiGetPublicCenter()` returns `MemberName`; the Apps Script candidate Index renderer filters `PublicAlias`. The public GitHub `js/public-center.js` renderer correctly expects `MemberName`.
+- Required: align the Apps Script renderer with the API contract and add a renderer contract test.
+
+### A-017 — VIP authorization cache can remain valid after Telegram removal
+- Evidence: `requireVipPortal_()` caches a successful membership check for 60 seconds under a session-derived key; Telegram leave/kick event does not invalidate that session-derived cache.
+- Required: invalidate member VIP cache on leave/kick or use a member-keyed cache that the webhook can revoke; otherwise document and test the maximum revocation delay.
+
+### A-018 — Journal mutations are not added to the MPS audit log
+- Evidence: Journal save/update/delete functions enforce ownership and VIP access but do not write action audit events.
+- Required: audit metadata-only create/update/delete events (member reference + journal ID + action), without logging trade notes or sensitive journal content.
+
+### A-019 — Journal list scans the entire journal sheet
+- Evidence: `apiGetTradingJournal()` reads all journal rows then filters by member. Per-member active cap exists, but total sheet size is not bounded.
+- Required: introduce bounded/paged reads or a safe member index before production scale; retain member scoping.
+
+### A-020 — Backup/recovery is manual and database-only
+- Evidence: `apiAdminCreateBackup()` creates a manual spreadsheet copy; no scheduled backup trigger was found. Restore creates a database recovery candidate only and explicitly excludes proof files, Learning assets, Script Properties, Apps Script source, triggers, and Telegram webhook configuration.
+- Required: define and test a complete recovery plan, scheduled backup policy, retention, and separate backup of source/configuration/assets. Do not claim full disaster recovery from the spreadsheet-only backup.
+
+### A-021 — Domain-copy monitoring is not implemented in the repository
+- Evidence: no automated domain/site-clone monitoring workflow or scheduled monitor was found.
+- Required: define a monitoring approach and alert destination if this remains an approved security requirement.
+
+### A-022 — Admin login requires TOTP in addition to password
+- Evidence: `apiAdminLogin()` requires valid Admin and Super Admin TOTP secrets. Earlier UX requirement described admin review using the admin password without member ID/PIN.
+- Required: retain strong MFA if security policy approves it, but make the requirement explicit in the Admin UI/onboarding. Do not silently present this as password-only.
+
+### A-023 — Applicant preview can be claimed before deposit/payment submission
+- Evidence: `MPS_PREVIEW.applicantNeedsSubmission: false`; a pending applicant can receive a second 10-minute sample preview before submitting payment/deposit.
+- The pack contains sample metadata only (no PDF, Pulse/Signals data, news analysis, or Calculator code), so this is not full VIP access.
+- Required: confirm alignment with the no-free-trial policy; safest default is to require payment/deposit submission for the applicant preview.
+
+### A-024 — Public pages from PR #190 are not fully carried into PR #191
+- Evidence: PR #191 does not include PR #190's changes to `journal.html`, `join.html`, `news-review.html`, and `heatmap.html`.
+- Required: port the safe copy/disclosure changes into the consolidated candidate. Do not merge both PRs independently.
+
+### A-025 — PR #190 service-worker change should not be copied blindly
+- Evidence: PR #190 removes the `no-cache` exclusion, but the non-code asset branch is cache-first. This can cache a public `no-cache` response and continue serving it without network revalidation.
+- Required: keep the stricter current exclusion, or redesign/test all `no-cache` asset paths before changing service-worker behavior.
+
+### A-026 — Version identifiers are inconsistent/stale
+- Evidence: candidate source still reports `4.8.1-diag7` / `4.8.1`, while the approved target label is `MPS v4.8.2 – Public News & VIP Gate Release`; PR wording also uses a separate v4.9 label.
+- Required: normalize Code.gs, Index.html meta/version display, release notes, and PR title/body to the approved release label after fixes are complete.
+
+### A-027 — Netlify deployment is not represented in this repository
+- Evidence: no `netlify.toml`, Netlify functions, or Netlify deployment workflow was found. The repository has GitHub Pages deployment workflow.
+- Required: verify the actual Netlify site/connection separately; do not claim Netlify has been updated from this repository audit.
+
+### A-028 — Telegram webhook secret is transported in the URL query
+- Evidence: webhook secret is checked via the `mpsw` query parameter because Apps Script does not expose request headers in this flow; configuration comments warn that the full URL must be protected and rotated if exposed.
+- Required: retain strict secret strength/rotation and avoid sharing full webhook URLs. Consider a header-validating proxy/edge function only if an approved Netlify/Cloudflare deployment is available.
+
+### A-029 — Storage audit is partial by design
+- Evidence: Drive audit scans at most 100 files per Proof/Learning folder and reports when the scan is partial; it does not recursively inspect all nested items/ancestor chains.
+- Required: preserve the partial-result warning and add recursive/ancestor-aware checks before treating the audit as complete.
+
+### A-030 — Candidate Journal self-test is incomplete
+- Evidence: `mpsSelfTestPremiumGates()` does not include the three Journal APIs or News access boundaries.
+- Required: add Journal and News public/member/VIP checks to the self-test and candidate acceptance suite.
+
+## Positive checks retained
+- Claude's commit `66d745f` is the baseline; it includes the Trading Journal schema and explicit sheet provisioning.
+- PR #191 candidate uses `requireVipPortal_()` for all three Journal APIs and scopes reads/updates/deletes to the authenticated member.
+- PR #191 includes Drive file-tree privacy helper and owner bootstrap implementation from the security branch.
+- Initial registration stores Application Ref only and returns no Telegram admin message; member ID is provisioned only after deposit/payment submission, while PIN/activation remain approval-gated.
+- Regular QRIS fee is exactly Rp100,000 and remains separate from Exness deposit; Active IB first deposit minimum is Rp500,000.
+- Telegram VIP status writes are driven by `chat_member` transitions; the invite-time `getChatMember` observation is not used to write membership state.
+- Current public calculator prototype is informational/locked; candidate portal Journal UI remains disabled pending end-to-end verification.
+- No production database, Script Properties, Drive assets, Telegram configuration, or live deployments were modified during this audit.
+
+## Required order before release
+1. Correct News/Calendar data boundaries and add leak tests.
+2. Restore Active IB verification and entitlement enforcement in the candidate source.
+3. Fix Admin bootstrap entry point and Admin read-only preview coverage.
+4. Restore deposit Telegram archive and complete storage privacy checks.
+5. Integrate safe public page copy; retain strict service-worker cache rules.
+6. Add Journal positive-VIP tests, audit logging, cache revocation, and self-test coverage.
+7. Normalize version label and verify deployment artifacts.
+8. Run full candidate-only CI, then obtain explicit approval before any production deployment.
