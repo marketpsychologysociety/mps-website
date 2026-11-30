@@ -1,5 +1,5 @@
-/* Konfigurasi publik MPS — v4.8.1.
-   The endpoint is public routing information, not a secret.
+/* Konfigurasi publik MPS — v4.8.2 release preparation.
+   Endpoint is public routing information, not a secret.
    Never put passwords, bot tokens, PINs, or secret API keys in this file. */
 window.MPS_CONFIG = {
   brand: {
@@ -21,16 +21,18 @@ window.MPS_CONFIG = {
     referralUrl: "https://one.toexness.com/a/bdthbxwb2q?platform=mobile"
   },
   previewMode: true,
-  webApp: { endpoint: "" },
+  webApp: { endpoint: "https://script.google.com/macros/s/AKfycbxTv22eh7ZMxhWDU9_9MLsvsnw0lAg0cNdB8zy2BsHaLg5s3yxvBItkPHLhRZQVD_It/exec" },
   publicCenter: {
-    // Keep disabled until the isolated Apps Script candidate is deployed and runtime-tested.
+    // Backend currently returns Not Found for publicCenter=1; keep this fail-closed.
     enabled: false
   },
   form: {
+    // Registration runs inside the Apps Script Web App, not from the static site.
     endpoint: "",
-    fallbackNote: "Pendaftaran online belum terhubung. Silakan buka Portal Anggota MPS atau hubungi admin melalui email resmi."
+    fallbackNote: "Portal pendaftaran MPS dibuka melalui aplikasi resmi."
   },
   depositForm: {
+    // Deposit and proof submission run inside the Apps Script Web App.
     endpoint: "",
     maxFileSizeMB: 5
   },
