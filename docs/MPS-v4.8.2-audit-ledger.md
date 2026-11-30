@@ -1,8 +1,10 @@
 # MPS v4.8.2 — Audit Ledger (working record)
 
-**Audit baseline**
-- Claude source-of-truth commit: `66d745f` (`candidates/Code.gs`).
-- Integrated candidate under review: PR #191, branch `fix/mps-trading-journal-vip-gate`, head `c19dfa656067cf415b98e4cfb225a942c574df89`.
+**Audit baseline (corrected after source cross-check)**
+- Complete uploaded source file: `Code(20261130-114232).gs`, 524,185 bytes, SHA-256 `bc8051e5292536ccbbba7e4821c8b814083c0befb78993c9654b93abc7fffd23`. This file includes the Drive file/folder privacy helpers and owner-only admin bootstrap, and its `sendVipInvite_()` treats `getChatMember` as observation only.
+- Commit `66d745f` (`candidates/Code.gs`) contains the Trading Journal schema/API delta, but is **not safe to use verbatim**: it omits `assertMpsDriveFileTreePrivate_()` and `initializeMPSAdmin_()` and reintroduces `reconcileVipMembershipFromTelegram_()` from invite-time `getChatMember` observation.
+- Rebuild baseline: preserve the complete uploaded source and selectively integrate the Journal schema/provisioning/API changes from the tested PR #191 candidate, while retaining the event-authoritative VIP transition behavior.
+- Integrated candidate under review: PR #191, branch `fix/mps-trading-journal-vip-gate`, latest verified head `386528f92ca5ef6bc01f51c6b5a4fe02b397e658`.
 - PR #191 is still Draft/open; it is not merged and has not been deployed to Apps Script or GitHub Pages.
 - Latest observed CI for PR #191: 109/109 workflow steps succeeded. This is a mocked/static test result, not a live Apps Script, Drive, Telegram, or production test.
 - Production snapshots `apps-script-live/Code.gs` and `apps-script-live/Index.html` remain separate from the candidate.
@@ -169,3 +171,74 @@ Severity: **P0** release blocker/security boundary; **P1** high priority; **P2**
 6. Add Journal positive-VIP tests, audit logging, cache revocation, and self-test coverage.
 7. Normalize version label and verify deployment artifacts.
 8. Run full candidate-only CI, then obtain explicit approval before any production deployment.
+
+
+## Additional findings from continued audit
+
+### A-031 — There is no separate VIP entitlement; every approved member can be invited and pass the VIP gate
+- Evidence: `apiAdminIssuePin()` calls `sendVipInvite_()` after every successful member activation. `apiAdminRetryVipInvite()`, `processVipJoinRequest_()`, and `resolveMpsVipChatMemberTransition_()` check approved/active member status but do not check a separate VIP grant/entitlement. `requireVipMember_()` checks member approval, VIP Access row, and current Telegram group membership, but no separate entitlement record.
+- Impact: Regular and Active IB members can be invited into the VIP group and gain VIP modules merely by joining, contrary to the approved rule that neither membership plan automatically includes VIP.
+- Required: add an explicit, auditable VIP entitlement ledger and Super Admin grant/revoke workflow. Gate invite creation, join-request approval, chat-member transitions, ticker eligibility, and every VIP API on an active entitlement plus current Telegram membership. Remove automatic VIP invitations from ordinary PIN/member activation.
+
+### A-032 — Active IB entitlement does not require verified Exness IB status
+- Evidence: `memberHasActiveEntitlement_()` returns true whenever Database Member deposit status is `Disetujui`; it does not inspect the Membership Plans `IB Verification Status`. Active IB plans are created with `PENDING`, but there is no candidate-native `apiAdminSetIbVerification()` workflow and activation does not transition the Active IB plan to a verified/active state.
+- Impact: deposit approval alone can activate an Active IB member and grant continuing entitlement without verified active Exness IB status.
+- Required: restore a candidate-native IB verification workflow, require verified status for Active IB activation/entitlement, update plan verifier/timestamps/status atomically, and fail closed on UNVERIFY/review-required states. Retarget the old IB rollback tests to the candidate source.
+
+### A-033 — Ordinary member approval automatically triggers VIP invite delivery
+- Evidence: after `activateMemberAfterPin_()`, `apiAdminIssuePin()` unconditionally calls `sendVipInvite_()`; `apiAdminVerify()` invokes PIN issuance after approving a deposit/payment.
+- Impact: even without an explicit VIP purchase/grant, approved Regular and Active IB members are queued for VIP access.
+- Required: decouple member activation/PIN delivery from VIP invite issuance. Invite only after a separate active VIP entitlement is granted.
+
+### A-034 — VIP leave/kick does not hide the public ticker event or invalidate its cache
+- Evidence: `resolveMpsVipChatMemberTransition_()` creates a ticker event on ACTIVE transitions, but the LEFT/DENIED transition does not mark the member's prior ticker event Hidden. The post-transition cache invalidation only runs for ACTIVE; `mps_public_center_v481` can therefore keep serving stale activity for up to its cache TTL.
+- Impact: a former/departed VIP can remain displayed as a current VIP join.
+- Required: hide all visible ticker events for that member on LEFT/KICK/entitlement revoke and invalidate public-center cache on every relevant transition.
+
+### A-035 — Apps Script Index ticker renderer uses a field the backend does not return
+- Evidence: `candidates/Index.html` filters `data.activity` by `PublicAlias`, while `apiGetPublicCenter()` returns `MemberName`. The GitHub Pages renderer uses `MemberName` correctly.
+- Impact: Apps Script portal ticker falls back to generic text instead of showing confirmed VIP member names.
+- Required: align the Apps Script renderer with `MemberName` and add a backend/frontend contract test.
+
+### A-036 — Candidate logout dereferences Journal elements that are not in the candidate DOM
+- Evidence: candidate `Index.html` disables/removes the Journal form and member panel, but `logoutMember()` still calls `mpsJournalEntries.replaceChildren()`, `journalMemberPanel`, `journalLockedPanel`, and `mpsTradingJournalForm.reset()`.
+- Impact: logout can throw a null-reference error and leave client-side cleanup incomplete.
+- Required: remove stale references or restore the complete VIP-gated Journal UI; add a browser test that logs in and logs out from each member route.
+
+### A-037 — Live Apps Script HTML and backend source snapshots are an incompatible pair for Journal
+- Evidence: `apps-script-live/Index.html` contains the active Journal form and calls `apiGetTradingJournal`, `apiSaveTradingJournal`, and `apiDeleteTradingJournal`; `apps-script-live/Code.gs` contains none of those functions. Conversely, candidate Index keeps Journal disabled while candidate backend contains the APIs.
+- Impact: deploying the live HTML with the live backend produces missing-function Journal calls; deploying candidate backend alone does not enable Journal UI.
+- Required: produce one matched Code.gs/Index.html pair. Keep Journal disabled until the positive-VIP and negative-non-VIP acceptance tests pass, then enable only the VIP-aware UI.
+
+### A-038 — Public News cache is not invalidated when news visibility/content changes
+- Evidence: `apiGetPublicNews()` uses a script-cache key, but the admin news review/status/analysis update paths do not remove that key. A public item changed to VIP/Hidden can remain in the cached public response until expiry.
+- Required: use a new cache namespace for the teaser-only response and invalidate it after every news publish, unpublish, access-level, or deletion change.
+
+### A-039 — Public News route bypasses the backend Public Center feature flag
+- Evidence: `doGet()` gates `publicCenter=1` through `MPS_PUBLIC_CENTER_ENABLED`, but `publicNews=1` calls `apiGetPublicNews()` unconditionally.
+- Impact: the News endpoint remains reachable even when the backend Public Center is disabled; this makes the preview/release boundary inconsistent.
+- Required: define an explicit News teaser feature flag or deliberately document News as a separate public service; never let the public endpoint return VIP analysis.
+
+### A-040 — VIP verification accepts any one matching row even if duplicate VIP Access identities exist
+- Evidence: `isVerifiedVipDatabaseState_()` uses `accessRows.some()`; one active matching row is enough even if duplicate rows for the same member/Telegram identity contain conflicting states.
+- Impact: ambiguous or duplicated identity records do not fail closed at the VIP gate, even though transition processing rejects duplicate identities.
+- Required: require exactly one matching member/Telegram/Chat row and reject duplicates or conflicting records.
+
+### A-041 — Journal API documentation comment contradicts its actual VIP guard
+- Evidence: the Journal API comment says “active member” while the three APIs actually call `requireVipPortal_()`.
+- Impact: misleading maintenance documentation can lead a later change to weaken the guard.
+- Required: update the comment and API contract docs to state verified VIP entitlement plus current Telegram membership.
+
+### A-042 — Admin read-only preview still has gaps for Learning, News, Signals, Calculator, and Journal
+- Evidence: ordinary Admin can use some read-only endpoints (Dashboard/Heatmap/Market Pulse), but Learning list/file and VIP News content are Super Admin-only; no Admin Calculator preview or Journal template preview endpoint exists; Trading Signals exposes health rather than a full read-only preview.
+- Required: provide consistent read-only preview for Admin and Super Admin without member ID/PIN, while keeping entitlement grants, settings, uploads, approvals, and destructive actions Super Admin-only.
+
+### A-043 — The public news page is a teaser only in copy, not in the current API contract
+- Evidence: candidate public renderer displays `Summary` and all attached analysis fields (impact, USD impact, XAUUSD bias, bullish/bearish/neutral scenarios, volatility risk, analyst context). Backend sets `includeAnalysis: true` and does not filter the news `Access` field.
+- Impact: public users can retrieve full premium research, not merely a teaser.
+- Required: public response must contain only PUBLIC title/category/short teaser/source attribution; remove all analysis fields and full context. VIP full detail must require explicit VIP entitlement.
+
+### A-044 — Candidate CI does not prove Journal positive-VIP CRUD or the complete release runtime
+- Evidence: Journal contract tests statically inspect guards and execute only the non-VIP rejection path; no verified-VIP create/read/update/delete path is executed. The browser test intentionally expects Journal UI to remain disabled. CI does not run inside the live Apps Script/Drive/Telegram environment.
+- Required: add candidate-native positive/negative Journal runtime harness tests, cross-member isolation, replay/idempotency, rollback, logout/browser tests, and obtain separate Apps Script deployment acceptance before release.
+
