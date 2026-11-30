@@ -478,7 +478,7 @@ test('read-only schema preflight recognizes exact 30-column v4.8 schema and all-
  const h=schemaPreflightHarness([...legacyMemberHeaders,...appendedMemberHeaders]);
  const result=h.run();
  assert.equal(result.ok,true);assert.equal(result.state,'READY_30');assert.equal(result.appendable,false);assert.equal(result.provisioningReady,true);
- assert.equal(result.provisioningChecks.length,7);
+ assert.equal(result.provisioningChecks.length,8);
  assert.deepEqual(h.stats(),{reads:1,writes:0,locks:0});
 });
 test('read-only schema preflight blocks provisioning when an existing storage sheet has a mismatched header',()=>{
@@ -503,7 +503,7 @@ test('read-only schema preflight enforces super-admin before reading database',(
 });
 test('storage schema inspector accepts missing tabs and exact legacy/effect-key schemas but rejects duplicate effect keys',()=>{
  const empty=storageInspectorHarness();
- assert.equal(empty.ok,true);assert.equal(empty.checks.length,7);
+ assert.equal(empty.ok,true);assert.equal(empty.checks.length,8);
  const keyedHeaders=['Timestamp','Actor Role','Actor Ref','Action','Target Ref','Result','Details','Effect Key'];
  const audit={getLastRow:()=>3,getLastColumn:()=>8,getRange:(row,col,nr,nc)=>({getDisplayValues:()=>row===1?[keyedHeaders]:[['same'],['same']]})};
  const bad=storageInspectorHarness({'MPS Audit Logs':audit});
@@ -567,7 +567,7 @@ test('VIP provisioning verifies member schema, creates the webhook journal and d
  const h=vipProvisionHarness();
  const result=h.run();
  assert.equal(result.ok,true);
- assert.deepEqual(h.stats(),{inserts:4,flushes:4,telegramAccessCalls:1,contentCalls:2,migrations:2,memberSheetCalls:1,triggerCreates:1});
+ assert.deepEqual(h.stats(),{inserts:5,flushes:5,telegramAccessCalls:1,contentCalls:3,migrations:2,memberSheetCalls:1,triggerCreates:1});
 });
 test('candidate Index exposes guarded migration controls only for super-admin and requires explicit confirmations',()=>{
  assert.match(candidateIndex,/<section class="panel" id="memberSchemaMaintenance" data-super-admin-only/);
