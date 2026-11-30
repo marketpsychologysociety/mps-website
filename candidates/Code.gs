@@ -2097,8 +2097,8 @@ function validateMarketPulseSource_(source) {
   const expectedKeys='asOf,dataEnd,dataStart,instrument,periods,source,timeframe,timezone';
   if(!data||Object.keys(data).sort().join(',')!==expectedKeys)throw new Error('Properti dataset MPS MARKET PULSE tidak sesuai skema.');
   if(data.instrument!=='XAUUSD'||data.timeframe!=='M5'||data.timezone!=='Asia/Jakarta')throw new Error('Dataset wajib XAUUSD M5 dengan zona waktu WIB (UTC+7).');
-  const allowedSources=[{provider:'Binance Spot',symbol:'PAXGUSDT',description:'Gold-market proxy; not a broker forex XAUUSD feed.'},{provider:'MPS Admin Dataset',symbol:'XAUUSD',description:'Chrono Heatmap Pro XAUUSD M5 dataset supplied by MPS admin; provenance not independently verified.'}];
-  if(!data.source||Object.keys(data.source).sort().join(',')!=='description,provider,symbol'||!allowedSources.some(function(s){return s.provider===data.source.provider&&s.symbol===data.source.symbol&&s.description===data.source.description;}))throw new Error('Provenance dataset tidak termasuk daftar yang diizinkan MPS (Binance Spot PAXGUSDT atau MPS Admin Dataset).');
+  const allowedSources=[{provider:'Binance Spot',symbol:'PAXGUSDT',description:'Gold-market proxy; not a broker forex XAUUSD feed.'}];
+  if(!data.source||Object.keys(data.source).sort().join(',')!=='description,provider,symbol'||!allowedSources.some(function(s){return s.provider===data.source.provider&&s.symbol===data.source.symbol&&s.description===data.source.description;}))throw new Error('Provenance wajib Binance Spot PAXGUSDT sebagai proksi emas; bukan feed XAUUSD broker forex.');
   function validWibTimestamp(value,candleBoundary){
     const m=typeof value==='string'?value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})\+07:00$/):null;
     if(!m)return false;
