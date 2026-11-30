@@ -1,4 +1,6 @@
-const CACHE_NAME='mps-public-shell-v7';
+// Naikkan angka versi (v8 -> v9, dst.) setiap kali file di CORE_ASSETS berubah,
+// terutama ikon/logo yang memakai strategi cache-first.
+const CACHE_NAME='mps-public-shell-v8';
 const CACHE_PREFIX='mps-public-shell-';
 const BASE=self.registration.scope;
 const CORE_ASSETS=[
@@ -10,7 +12,8 @@ const CORE_ASSETS=[
   'assets/logo.svg',
   'assets/favicon.svg',
   'assets/mps-app-icon.svg',
-  'assets/mps-app-icon-512.png'
+  'assets/mps-app-icon-512.png',
+  'assets/mps-app-icon-192.png'
 ].map(path=>new URL(path,BASE).href);
 
 // Explicit allowlist: never cache arbitrary same-origin paths or dynamic endpoints.
@@ -22,7 +25,8 @@ const PUBLIC_ASSET_PATHS=new Set([
   '/assets/logo.svg',
   '/assets/favicon.svg',
   '/assets/mps-app-icon.svg',
-  '/assets/mps-app-icon-512.png'
+  '/assets/mps-app-icon-512.png',
+  '/assets/mps-app-icon-192.png'
 ]);
 const OFFLINE_URL=new URL('offline.html',BASE).href;
 
