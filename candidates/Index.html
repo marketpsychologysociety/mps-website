@@ -240,12 +240,14 @@
       <div class="section-head"><div><div class="eyebrow">MPS market intelligence</div><h2>News &amp; Review</h2></div><p>Makro · Geopolitik · XAUUSD</p></div>
       <div id="newsPublicPreview" class="panel">
         <div class="item-top"><div><h3>Market Intelligence — Member Only</h3><p class="muted" style="font-size:12px">Pantau NFP, FOMC, CPI, kebijakan The Fed, suku bunga, konflik internasional, dan katalis utama XAUUSD.</p></div><span class="badge">PREVIEW</span></div>
+        <div class="public-news-hero" style="margin:14px 0;border-radius:14px;overflow:hidden;position:relative"><img src="../assets/mps-hero-bull-bear-1024.webp" alt="MPS market intelligence preview" loading="lazy" style="width:100%;max-height:190px;object-fit:cover;display:block"><div style="position:absolute;inset:auto 0 0;padding:12px 16px;background:linear-gradient(transparent,rgba(4,10,20,.92));color:#fff;font-weight:800">MPS MARKET INTELLIGENCE · XAUUSD</div></div>
         <div class="features" style="margin-top:14px">
           <article class="feature"><div class="num">01 / MACRO</div><h3>NFP · CPI · PCE</h3><p>Fakta rilis, ekspektasi, perubahan data, dan konteks USD.</p></article>
           <article class="feature"><div class="num">02 / CENTRAL BANK</div><h3>FOMC · FED</h3><p>Keputusan suku bunga, pernyataan, dan pidato pejabat bank sentral.</p></article>
           <article class="feature"><div class="num">03 / GEOPOLITICS</div><h3>Global Risk</h3><p>Konflik, sanksi, energi, dan risiko volatilitas emas.</p></article>
         </div>
-        <div class="notice">Berita lengkap, sumber, ringkasan terverifikasi, analisis dampak, dan skenario XAUUSD hanya tersedia untuk member MPS yang sudah Berhasil.</div>
+        <div class="notice">Teaser publik menampilkan ringkasan singkat dari berita berstatus PUBLIC. Analisis lengkap, kalender ekonomi, dan skenario XAUUSD hanya tersedia bagi member dengan hak VIP aktif.</div>
+        <h3 style="margin-top:18px">Teaser Berita Terbaru</h3><div id="publicNewsTeasers" class="list" style="margin-top:12px"><div class="muted">Memuat teaser berita...</div></div>
         <div class="actions"><button class="btn" type="button" data-go="learning">LOGIN MEMBER</button><button class="btn secondary" type="button" data-go="register">GABUNG MPS</button></div>
       </div>
       <div id="newsMemberPanel" class="panel hidden">
@@ -604,8 +606,23 @@
 
     function toWibDateTimeInput(value){if(!value)return '';const d=new Date(value);if(isNaN(d.getTime()))return '';const p={};new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d).forEach(x=>{if(x.type!=='literal')p[x.type]=x.value});return p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute}
     function addSafeLink(parent,url,label){if(!/^https:\/\//i.test(String(url||'')))return;const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label||'Buka sumber';a.style.color='var(--gold2)';parent.append(a)}
+    function renderPublicNewsTeasers(items){
+      const host=$('publicNewsTeasers');host.replaceChildren();
+      if(!items||!items.length){const p=document.createElement('p');p.className='muted';p.textContent='Belum ada berita publik yang disetujui untuk ditampilkan.';host.append(p);return}
+      items.forEach(item=>{
+        const card=document.createElement('article');card.className='feature';card.style.marginBottom='10px';
+        const meta=document.createElement('div');meta.className='num';meta.textContent=(item.Category||'MARKET NEWS')+' · '+(item.Source||'MPS');
+        const title=document.createElement('h3');title.textContent=item.Title||'Market update';
+        const summary=document.createElement('p');summary.textContent=item.Summary||'Ringkasan publik belum tersedia.';
+        const footer=document.createElement('div');footer.className='item-top';footer.style.marginTop='10px';
+        const date=document.createElement('span');date.className='muted';date.style.fontSize='11px';date.textContent=item.PublishedAt||'';
+        footer.append(date);
+        if(item.SourceURL){const link=document.createElement('a');link.href=item.SourceURL;link.target='_blank';link.rel='noopener noreferrer';link.textContent='BACA SUMBER';link.className='text-link';footer.append(link)}
+        card.append(meta,title,summary,footer);host.append(card);
+      });
+    }
     async function loadNews(){
-      if(!state.memberSession&&!state.adminSession){$('newsPublicPreview').classList.remove('hidden');$('newsMemberPanel').classList.add('hidden');return}
+      if(!state.memberSession&&!state.adminSession){$('newsPublicPreview').classList.remove('hidden');$('newsMemberPanel').classList.add('hidden');try{const p=await api('apiGetPublicNews');renderPublicNewsTeasers(p.news||[])}catch(e){$('publicNewsTeasers').textContent='Teaser berita belum dapat dimuat: '+e.message;}return}
       $('newsPublicPreview').classList.add('hidden');$('newsMemberPanel').classList.remove('hidden');$('newsWelcome').textContent=state.adminSession?'MPS Intelligence · PREVIEW ADMIN':'MPS Intelligence · '+state.memberName;
       $('newsItems').textContent='Memuat berita...';$('calendarItems').textContent='Memuat kalender...';$('briefingItems').textContent='Memuat briefing...';
       try{
@@ -613,7 +630,7 @@
         const data=state.intelligence;
         const news=$('newsItems');news.replaceChildren();
         if(!(data.news||[]).length)news.textContent='Belum ada berita yang dipublikasikan admin.';
-        (data.news||[]).forEach(item=>{const card=document.createElement('article');card.className='item';const h=document.createElement('h3');h.textContent=item.Title||'Berita pasar';const meta=document.createElement('div');meta.className='hint';meta.textContent=[item.Source,item.Category,item['Published At']?new Date(item['Published At']).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'})+' WIB':'',item.Verification].filter(Boolean).join(' · ');const p=document.createElement('p');p.textContent=item.Summary||'Ringkasan sumber belum tersedia.';card.append(h,meta,p);const a=item.Analysis;if(a){const impact=document.createElement('p');impact.textContent='Dampak: '+(a['Impact Summary']||'—')+' · USD: '+(a['USD Impact']||'—')+' · Bias XAUUSD: '+(a['XAUUSD Bias']||'—');card.append(impact);[['Skenario bullish',a['Bullish Scenario']],['Skenario bearish',a['Bearish Scenario']],['Skenario netral',a['Neutral Scenario']],['Volatilitas & risiko',a['Volatility & Risk']]].forEach(([label,value])=>{const line=document.createElement('p');line.textContent=label+': '+(value||'—');card.append(line)});if(a['Analyst Context']){const context=document.createElement('p');context.textContent='Konteks analis: '+a['Analyst Context'];card.append(context)}}addSafeLink(card,item['Source URL'],'Baca sumber asli');news.append(card)});
+        (data.news||[]).forEach(item=>{const card=document.createElement('article');card.className='item';const h=document.createElement('h3');h.textContent=item.Title||'Berita pasar';const meta=document.createElement('div');meta.className='hint';meta.textContent=[item.Source,item.Category,(item.PublishedAt||item['Published At'])?new Date(item.PublishedAt||item['Published At']).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'})+' WIB':'',item.Verification].filter(Boolean).join(' · ');const p=document.createElement('p');p.textContent=item.Summary||'Ringkasan sumber belum tersedia.';card.append(h,meta,p);const a=item.Analysis;if(a){const impact=document.createElement('p');impact.textContent='Dampak: '+(a['Impact Summary']||'—')+' · USD: '+(a['USD Impact']||'—')+' · Bias XAUUSD: '+(a['XAUUSD Bias']||'—');card.append(impact);[['Skenario bullish',a['Bullish Scenario']],['Skenario bearish',a['Bearish Scenario']],['Skenario netral',a['Neutral Scenario']],['Volatilitas & risiko',a['Volatility & Risk']]].forEach(([label,value])=>{const line=document.createElement('p');line.textContent=label+': '+(value||'—');card.append(line)});if(a['Analyst Context']){const context=document.createElement('p');context.textContent='Konteks analis: '+a['Analyst Context'];card.append(context)}}addSafeLink(card,item.SourceURL||item['Source URL'],'Baca sumber asli');news.append(card)});
         const cal=$('calendarItems');cal.replaceChildren();if(!(data.calendar||[]).length)cal.textContent='Belum ada jadwal ekonomi yang dipublikasikan.';
         (data.calendar||[]).forEach(item=>{const card=document.createElement('article');card.className='item';const h=document.createElement('h3');h.textContent=item['Event Name']||'Economic event';const p=document.createElement('p');p.textContent=[item['Event Date']?new Date(item['Event Date']).toLocaleDateString('id-ID',{dateStyle:'full',timeZone:'Asia/Jakarta'}):'',item['Event Time WIB']?item['Event Time WIB']+' WIB':'',item.Country,item.Impact?'Impact: '+item.Impact:'',item.Forecast?'Forecast: '+item.Forecast:'',item.Previous?'Previous: '+item.Previous:'',item.Actual?'Actual: '+item.Actual:''].filter(Boolean).join(' · ');card.append(h,p);addSafeLink(card,item['Source URL'],'Sumber event');cal.append(card)});
         const vipNotices=data.announcements||[];if(vipNotices.length)showPublicAnnouncement(vipNotices[0]);vipNotices.forEach(item=>{const card=document.createElement('article');card.className='item';const h=document.createElement('h3');h.textContent=item.Title||'Pengumuman VIP';const p=document.createElement('p');p.textContent=item.Body||'';card.append(h,p);$('briefingItems').prepend(card)});
