@@ -5138,18 +5138,21 @@ function journalEntryFromRow_(r) {
     setupReason:String(r[13]||''),emotion:String(r[14]||''),result:String(r[15]||''),lesson:String(r[16]||'')};
 }
 
+function findMpsJournalRowsByValue_(sheet,column,value) {
+  const last=sheet.getLastRow();if(last<2)return [];
+  return sheet.getRange(2,column,last-1,1).createTextFinder(String(value)).matchEntireCell(true).matchCase(true).findAll().map(function(cell){return cell.getRow();});
+}
+
 function apiGetTradingJournal(session) {
   const member=requireVipPortal_(session,'Trading Journal');
   consumeRateLimit_('mps_journal_get_'+sha256_(member.memberId).slice(0,24),30,60,'Jurnal dimuat terlalu sering. Tunggu satu menit lalu coba lagi.');
-  const sh=getMpsTradingJournalSheet_();
-  if(sh.getLastRow()<2)return {ok:true,entries:[],total:0,truncated:false};
-  const rows=sh.getRange(2,1,sh.getLastRow()-1,MPS_TRADING_JOURNAL.headers.length).getValues();
-  const mine=rows.filter(function(r){return String(r[1]||'')===member.memberId&&String(r[17]||'')==='Aktif';});
-  mine.sort(function(a,b){const ta=a[3] instanceof Date?a[3].getTime():0,tb=b[3] instanceof Date?b[3].getTime():0;return tb-ta;});
-  const shown=mine.slice(0,MPS_TRADING_JOURNAL.maxList);
-  return {ok:true,entries:shown.map(journalEntryFromRow_),total:mine.length,truncated:mine.length>shown.length};
+  const sh=getMpsTradingJournalSheet_(),width=MPS_TRADING_JOURNAL.headers.length;
+  const rows=findMpsJournalRowsByValue_(sh,2,member.memberId).map(function(row){return sh.getRange(row,1,1,width).getValues()[0];})
+    .filter(function(r){return String(r[1]||'')===member.memberId&&String(r[17]||'')==='Aktif';});
+  rows.sort(function(a,b){const ta=a[3] instanceof Date?a[3].getTime():0,tb=b[3] instanceof Date?b[3].getTime():0;return tb-ta;});
+  const shown=rows.slice(0,MPS_TRADING_JOURNAL.maxList),audit=recordMpsAudit_('VIP',member.memberId,'JOURNAL_READ','TRADING_JOURNAL','SUCCESS','Jumlah catatan yang dibaca: '+rows.length+'. Isi jurnal tidak dicatat.');
+  return {ok:true,entries:shown.map(journalEntryFromRow_),total:rows.length,truncated:rows.length>shown.length,auditWarning:audit?'':'Audit baca jurnal tidak dapat dikonfirmasi.'};
 }
-
 function apiSaveTradingJournal(session,data) {
   const member=requireVipPortal_(session,'Trading Journal');
   consumeRateLimit_('mps_journal_save_'+sha256_(member.memberId).slice(0,24),20,60,'Jurnal disimpan terlalu sering. Tunggu satu menit lalu coba lagi.');
@@ -5167,54 +5170,64 @@ function apiSaveTradingJournal(session,data) {
   const entry=parseJournalNumber_(data.entryPrice,'Harga masuk',true,false),stop=parseJournalNumber_(data.stopLoss,'Stop Loss',false,false),target=parseJournalNumber_(data.takeProfit,'Take Profit',false,false);
   const riskRaw=String(data.riskPercent==null?'':data.riskPercent).trim().replace(',','.');
   if(!/^\d{1,3}(\.\d{1,2})?$/.test(riskRaw)||Number(riskRaw)<0.01||Number(riskRaw)>100)throw new Error('Risiko rencana harus antara 0,01% dan 100%.');
-  const risk=Number(riskRaw);
-  const reason=cleanJournalText_(data.setupReason,2000);if(!reason)throw new Error('Alasan dan konfirmasi setup wajib diisi.');
+  const risk=Number(riskRaw),reason=cleanJournalText_(data.setupReason,2000);
+  if(!reason)throw new Error('Alasan dan konfirmasi setup wajib diisi.');
   const emotion=clean_(data.emotion,80);if(!emotion)throw new Error('Kondisi emosi wajib dipilih.');
   const result=clean_(data.result,20);if(!MPS_TRADING_JOURNAL.results.includes(result))throw new Error('Hasil transaksi tidak valid.');
   const lesson=cleanJournalText_(data.lesson,3000);
   if(journalId&&!/^JRN-[A-F0-9]{20}$/.test(journalId))throw new Error('ID jurnal tidak valid.');
   if(!journalId&&!/^[A-F0-9]{32}$/.test(clientRequestId))throw new Error('Kunci permintaan jurnal tidak valid. Muat ulang halaman lalu coba lagi.');
-  const lock=LockService.getScriptLock();lock.waitLock(15000);
+  const lock=LockService.getScriptLock();lock.waitLock(15000);let out=null;
   try{
     const sh=getMpsTradingJournalSheet_(),width=MPS_TRADING_JOURNAL.headers.length,now=new Date();
-    const rows=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,width).getValues():[];
     if(journalId){
-      let rowIndex=-1;for(let i=0;i<rows.length;i++){if(String(rows[i][0])===journalId){rowIndex=i;break;}}
-      if(rowIndex<0||String(rows[rowIndex][1])!==member.memberId||String(rows[rowIndex][17])!=='Aktif')throw new Error('Catatan jurnal tidak ditemukan.');
-      const old=rows[rowIndex],updated=[journalId,member.memberId,old[2],old[3],now,tradeDate,sheetText_(instrument),direction,sessionName,entry,stop,target,risk,sheetText_(reason),sheetText_(emotion),result,sheetText_(lesson),'Aktif'];
-      sh.getRange(rowIndex+2,1,1,width).setValues([updated]);
-      return {ok:true,journalId:journalId,message:'Perubahan jurnal tersimpan.'};
+      const matches=findMpsJournalRowsByValue_(sh,1,journalId);
+      if(matches.length!==1)throw new Error('Catatan jurnal tidak ditemukan atau ID jurnal duplikat.');
+      const row=matches[0],old=sh.getRange(row,1,1,width).getValues()[0];
+      if(String(old[1])!==member.memberId||String(old[17])!=='Aktif')throw new Error('Catatan jurnal tidak ditemukan.');
+      const updated=[journalId,member.memberId,old[2],old[3],now,tradeDate,sheetText_(instrument),direction,sessionName,entry,stop,target,risk,sheetText_(reason),sheetText_(emotion),result,sheetText_(lesson),'Aktif'];
+      sh.getRange(row,1,1,width).setValues([updated]);SpreadsheetApp.flush();
+      out={ok:true,journalId:journalId,message:'Perubahan jurnal tersimpan.',action:'UPDATED'};
+    }else{
+      const requestRows=findMpsJournalRowsByValue_(sh,3,clientRequestId);
+      if(requestRows.length){
+        if(requestRows.length!==1)throw new Error('Kunci permintaan jurnal duplikat. Hubungi Admin MPS.');
+        const replay=sh.getRange(requestRows[0],1,1,width).getValues()[0];
+        if(String(replay[1])!==member.memberId)throw new Error('Kunci permintaan jurnal sudah digunakan.');
+        out={ok:true,journalId:String(replay[0]),replayed:true,message:'Jurnal sudah tersimpan.',action:'REPLAY'};
+      }else{
+        const memberRows=findMpsJournalRowsByValue_(sh,2,member.memberId).map(function(row){return sh.getRange(row,18).getDisplayValue();});
+        const active=memberRows.filter(function(status){return String(status)==='Aktif';}).length;
+        if(active>=MPS_TRADING_JOURNAL.maxActivePerMember)throw new Error('Batas catatan jurnal aktif tercapai. Hapus catatan lama terlebih dahulu.');
+        const newId='JRN-'+Utilities.getUuid().replace(/-/g,'').slice(0,20).toUpperCase();
+        sh.appendRow([newId,member.memberId,clientRequestId,now,now,tradeDate,sheetText_(instrument),direction,sessionName,entry,stop,target,risk,sheetText_(reason),sheetText_(emotion),result,sheetText_(lesson),'Aktif']);
+        SpreadsheetApp.flush();out={ok:true,journalId:newId,message:'Jurnal tersimpan.',action:'CREATED'};
+      }
     }
-    for(let i=0;i<rows.length;i++){if(String(rows[i][1])===member.memberId&&String(rows[i][2])===clientRequestId)return {ok:true,journalId:String(rows[i][0]),replayed:true,message:'Jurnal sudah tersimpan.'};}
-    const active=rows.filter(function(r){return String(r[1])===member.memberId&&String(r[17])==='Aktif';}).length;
-    if(active>=MPS_TRADING_JOURNAL.maxActivePerMember)throw new Error('Batas catatan jurnal aktif tercapai. Hapus catatan lama terlebih dahulu.');
-    const newId='JRN-'+Utilities.getUuid().replace(/-/g,'').slice(0,20).toUpperCase();
-    sh.appendRow([newId,member.memberId,clientRequestId,now,now,tradeDate,sheetText_(instrument),direction,sessionName,entry,stop,target,risk,sheetText_(reason),sheetText_(emotion),result,sheetText_(lesson),'Aktif']);
-    return {ok:true,journalId:newId,message:'Jurnal tersimpan.'};
   }finally{try{lock.releaseLock();}catch(ignored){}}
+  if(out&&out.action!=='REPLAY'){
+    const audit=recordMpsAudit_('VIP',member.memberId,'JOURNAL_'+out.action,out.journalId,'SUCCESS','Perubahan metadata jurnal disimpan; isi transaksi tidak dicatat.');
+    if(!audit)out.auditWarning='Audit perubahan jurnal tidak dapat dikonfirmasi.';
+  }
+  if(out)delete out.action;
+  return out;
 }
-
 function apiDeleteTradingJournal(session,journalId) {
   const member=requireVipPortal_(session,'Trading Journal');
   consumeRateLimit_('mps_journal_delete_'+sha256_(member.memberId).slice(0,24),20,60,'Penghapusan jurnal terlalu sering. Tunggu satu menit lalu coba lagi.');
   const id=clean_(journalId,40).toUpperCase();
   if(!/^JRN-[A-F0-9]{20}$/.test(id))throw new Error('ID jurnal tidak valid.');
-  const lock=LockService.getScriptLock();lock.waitLock(15000);
+  const lock=LockService.getScriptLock();lock.waitLock(15000);let deleted=false;
   try{
-    const sh=getMpsTradingJournalSheet_();
-    if(sh.getLastRow()<2)throw new Error('Catatan jurnal tidak ditemukan.');
-    const rows=sh.getRange(2,1,sh.getLastRow()-1,MPS_TRADING_JOURNAL.headers.length).getValues();
-    for(let i=0;i<rows.length;i++){
-      if(String(rows[i][0])===id){
-        if(String(rows[i][1])!==member.memberId||String(rows[i][17])!=='Aktif')throw new Error('Catatan jurnal tidak ditemukan.');
-        sh.getRange(i+2,5).setValue(new Date());sh.getRange(i+2,18).setValue('Dihapus');
-        return {ok:true,message:'Jurnal dihapus dari daftar Anda.'};
-      }
-    }
-    throw new Error('Catatan jurnal tidak ditemukan.');
+    const sh=getMpsTradingJournalSheet_(),matches=findMpsJournalRowsByValue_(sh,1,id);
+    if(matches.length!==1)throw new Error('Catatan jurnal tidak ditemukan atau ID jurnal duplikat.');
+    const row=matches[0],values=sh.getRange(row,1,1,MPS_TRADING_JOURNAL.headers.length).getValues()[0];
+    if(String(values[1])!==member.memberId||String(values[17])!=='Aktif')throw new Error('Catatan jurnal tidak ditemukan.');
+    sh.getRange(row,5).setValue(new Date());sh.getRange(row,18).setValue('Dihapus');SpreadsheetApp.flush();deleted=true;
   }finally{try{lock.releaseLock();}catch(ignored){}}
+  const audit=recordMpsAudit_('VIP',member.memberId,'JOURNAL_DELETED',id,'SUCCESS','Catatan dihapus secara soft-delete; isi transaksi tidak dicatat.');
+  return {ok:deleted,message:'Jurnal dihapus dari daftar Anda.',auditWarning:audit?'':'Audit penghapusan jurnal tidak dapat dikonfirmasi.'};
 }
-
 function apiAdminGetTradingJournalPreview(session) {
   const admin=requireAdmin_(session);
   consumeRateLimit_('mps_admin_journal_preview_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),20,60,'Permintaan preview Jurnal admin terlalu sering.');
