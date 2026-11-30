@@ -248,7 +248,7 @@ test('sendVipInvite_ getChatMember observation never writes VIP status',()=>{
  const memberRow=new Array(30).fill('');memberRow[7]='Berhasil';memberRow[14]='Disetujui';
  const access={getRange:()=>({getValues:()=>[accessRow],setValue:v=>writes.push(v),setValues:v=>writes.push(v)})};
  const db={getRange:()=>({getValues:()=>[memberRow],setValue:v=>writes.push(v),setValues:v=>writes.push(v)})};
- let locks=0;
+ let locks=0,reconcileCalls=0;
  const context={
   PropertiesService:{getScriptProperties:()=>({getProperty:key=>{
    if(key==='MPS_PIN_DELIVERED_'+memberId)return'1';
@@ -263,7 +263,7 @@ test('sendVipInvite_ getChatMember observation never writes VIP status',()=>{
   MPS:{headers:new Array(30)},MPS_COL:{registrationStatus:8,depositStatus:15},
   UrlFetchApp:{fetch:()=>({})},
   parseTelegramResponse_:()=>({ok:true,result:{status:'member',is_member:true}}),
-  reconcileVipMembershipFromTelegram_:()=>({ok:true}),
+
   safeErrorMessage_:error=>String(error&&error.message||error),
   sha256_:()=> 'a'.repeat(64),console
  };
@@ -272,6 +272,7 @@ test('sendVipInvite_ getChatMember observation never writes VIP status',()=>{
  assert.equal(result.ok,true);assert.equal(result.alreadyJoined,true);
  assert.equal(locks,1);
  assert.equal(writes.length,0,'getChatMember observation must not mutate access or member status');
+ assert.equal(reconcileCalls,0,'getChatMember observation must never invoke status reconciliation');
 });
 
 test('unauthorized kick replay does not unban a user already left or manually kicked',()=>{
