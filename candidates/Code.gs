@@ -830,6 +830,115 @@ function getAdminSession_(session) {
 function adminRole_(session) { return getAdminSession_(session).role; }
 function adminActorRef_(session) { return getAdminSession_(session).actorId; }
 function requireAdmin_(session) { return getAdminSession_(session); }
+
+function initializeMPSAdmin_() {
+  const props=PropertiesService.getScriptProperties();
+  const scriptId=ScriptApp.getScriptId();
+  const scriptFile=DriveApp.getFileById(scriptId);
+  const owner=scriptFile&&scriptFile.getOwner();
+  const ownerEmail=owner&&owner.getEmail?String(owner.getEmail()||'').trim().toLowerCase():'';
+  const actorEmail=String(Session.getEffectiveUser().getEmail()||'').trim().toLowerCase();
+  if(!ownerEmail||!actorEmail||ownerEmail!==actorEmail)
+    throw new Error('Bootstrap hanya boleh dijalankan oleh pemilik file Apps Script dari editor. Akses owner tidak dapat diverifikasi.');
+
+  const adminToken=String(props.getProperty('MPS_ADMIN_TOKEN')||'');
+  let classes=0;
+  if(/[a-z]/.test(adminToken))classes++;
+  if(/[A-Z]/.test(adminToken))classes++;
+  if(/[0-9]/.test(adminToken))classes++;
+  if(/[^A-Za-z0-9]/.test(adminToken))classes++;
+  if(adminToken.length<32||classes<3)
+    throw new Error('MPS_ADMIN_TOKEN yang sudah ada belum memenuhi syarat minimal 32 karakter dan 3 kelompok karakter. Bootstrap dibatalkan tanpa perubahan.');
+
+  const protectedKeys=[
+    'MPS_SUPER_ADMIN_TOKEN','MPS_ADMIN_TOTP_SECRET','MPS_SUPER_ADMIN_TOTP_SECRET',
+    'MPS_ADMIN_TOTP_LAST_STEP','MPS_SUPER_ADMIN_TOTP_LAST_STEP',
+    'MPS_OWNER_BOOTSTRAP_STATE','MPS_OWNER_BOOTSTRAP_COMPLETED_AT','MPS_OWNER_BOOTSTRAP_FILE_ID'
+  ];
+  const alreadyConfigured=protectedKeys.filter(function(key){return props.getProperty(key)!==null;});
+  if(alreadyConfigured.length)
+    throw new Error('Bootstrap tidak dijalankan: konfigurasi Admin/MFA atau penanda bootstrap sudah ada. Tidak ada properti yang ditimpa.');
+
+  function randomHex(uuidCount) {
+    let out='';
+    for(let i=0;i<uuidCount;i++)out+=Utilities.getUuid().replace(/-/g,'').toLowerCase();
+    if(!/^[a-f0-9]+$/.test(out))throw new Error('Sumber acak tidak valid.');
+    return out;
+  }
+  function toBase32(hex) {
+    const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    let buffer=0,bits=0,out='';
+    for(let i=0;i<hex.length;i+=2){
+      buffer=(buffer<<8)|parseInt(hex.substr(i,2),16);
+      bits+=8;
+      while(bits>=5){bits-=5;out+=alphabet.charAt((buffer>>bits)&31);}
+    }
+    if(bits>0)out+=alphabet.charAt((buffer<<(5-bits))&31);
+    return out;
+  }
+  const superAdminToken='MPS-'+randomHex(3)+'!';
+  const adminTotpSecret=toBase32(randomHex(2).slice(0,40));
+  const superTotpSecret=toBase32(randomHex(2).slice(0,40));
+  if(superAdminToken===adminToken||adminTotpSecret===superTotpSecret||
+     !isValidTotpSecret_(adminTotpSecret)||!isValidTotpSecret_(superTotpSecret))
+    throw new Error('Pembuatan kredensial awal gagal pada pemeriksaan internal. Tidak ada perubahan dilakukan.');
+
+  const createdAt=new Date().toISOString();
+  const fileName='MPS-ADMIN-BOOTSTRAP-ONE-TIME-'+createdAt.replace(/[:.]/g,'-')+'.txt';
+  const handoff=[
+    'MARKET PSYCHOLOGY SOCIETY — ONE-TIME ADMIN CREDENTIAL HANDOFF',
+    'Dibuat: '+createdAt,
+    '',
+    'SIMPAN kredensial ini di tempat aman. Jangan kirim melalui chat, email, atau grup.',
+    'Setelah berhasil login dan mencatat secret MFA di aplikasi Authenticator, hapus file ini dari Drive.',
+    '',
+    'ADMIN PASSWORD: (tidak dibuat ulang; gunakan MPS_ADMIN_TOKEN yang sudah tersimpan)',
+    '',
+    'SUPER ADMIN PASSWORD:',
+    superAdminToken,
+    '',
+    'ADMIN MFA — masukkan secret Base32 ini ke aplikasi Authenticator:',
+    adminTotpSecret,
+    '',
+    'SUPER ADMIN MFA — masukkan secret Base32 ini ke aplikasi Authenticator:',
+    superTotpSecret,
+    '',
+    'Akun Admin dan Super Admin menggunakan password dan secret MFA yang berbeda.',
+    'Jangan bagikan akses ke file ini. Jika file tidak dapat dibuka sebagai PRIVATE, bootstrap seharusnya dibatalkan.'
+  ].join('\n');
+
+  let handoffFile=null;
+  try {
+    props.setProperty('MPS_OWNER_BOOTSTRAP_STATE','PREPARING');
+    handoffFile=DriveApp.createFile(fileName,handoff,MimeType.PLAIN_TEXT);
+    handoffFile.setSharing(DriveApp.Access.PRIVATE,DriveApp.Permission.NONE);
+    if(String(handoffFile.getSharingAccess())!==String(DriveApp.Access.PRIVATE))
+      throw new Error('File serah-terima kredensial tidak dapat dipastikan PRIVATE.');
+
+    props.setProperty('MPS_SUPER_ADMIN_TOKEN',superAdminToken);
+    props.setProperty('MPS_ADMIN_TOTP_SECRET',adminTotpSecret);
+    props.setProperty('MPS_SUPER_ADMIN_TOTP_SECRET',superTotpSecret);
+    props.setProperty('MPS_OWNER_BOOTSTRAP_FILE_ID',handoffFile.getId());
+    props.setProperty('MPS_OWNER_BOOTSTRAP_COMPLETED_AT',createdAt);
+    props.deleteProperty('MPS_OWNER_BOOTSTRAP_STATE');
+
+    const url=handoffFile.getUrl();
+    Logger.log('MPS Admin bootstrap selesai. Buka file kredensial privat milik owner: '+url);
+    return {ok:true,message:'Bootstrap selesai. Buka file Drive privat yang dibuat untuk owner; URL juga tersedia di Execution log.',fileUrl:url};
+  } catch(err) {
+    const cleanupErrors=[];
+    [
+      'MPS_SUPER_ADMIN_TOKEN','MPS_ADMIN_TOTP_SECRET','MPS_SUPER_ADMIN_TOTP_SECRET',
+      'MPS_OWNER_BOOTSTRAP_FILE_ID','MPS_OWNER_BOOTSTRAP_COMPLETED_AT','MPS_OWNER_BOOTSTRAP_STATE'
+    ].forEach(function(key){
+      try{props.deleteProperty(key);}catch(cleanErr){cleanupErrors.push(key);}
+    });
+    if(handoffFile)try{handoffFile.setTrashed(true);}catch(fileErr){cleanupErrors.push('private handoff file');}
+    if(cleanupErrors.length)
+      throw new Error('Bootstrap gagal dan pembersihan tidak lengkap: '+cleanupErrors.join(', ')+'. Hentikan percobaan ulang dan audit Script Properties serta Drive secara manual.');
+    throw new Error('Bootstrap gagal; perubahan baru telah dibersihkan. '+String(err&&err.message||err));
+  }
+}
 function requireSuperAdmin_(session) {
   const info=getAdminSession_(session);
   if(info.role!=='SUPER_ADMIN') throw new Error('Akses ditolak. Tindakan ini hanya tersedia untuk Super Admin.');
@@ -1677,21 +1786,40 @@ function apiGetLearningList(session) {
     'Permintaan daftar materi terlalu sering. Tunggu satu menit lalu coba kembali.');
   return listLearningFiles_(member.memberId,false);
 }
+function assertMpsDriveFileTreePrivate_(file,label) {
+  if(!file||typeof file.getId!=='function'||typeof file.getParents!=='function')
+    throw new Error('Struktur file '+String(label||'MPS')+' tidak dapat diverifikasi. Akses dihentikan.');
+  if(typeof file.getSharingAccess!=='function'||String(file.getSharingAccess())!==String(DriveApp.Access.PRIVATE))
+    throw new Error('File '+String(label||'MPS')+' tidak PRIVATE. Akses dihentikan.');
+  const seen={},stack=[],parents=file.getParents(),name=String(label||'MPS Drive file');
+  while(parents.hasNext())stack.push(parents.next());
+  while(stack.length){
+    const folder=stack.pop(),id=String(folder.getId()||'');
+    if(!id)throw new Error('ID folder induk '+name+' tidak dapat diverifikasi. Akses dihentikan.');
+    if(seen[id])continue;
+    seen[id]=true;
+    if(typeof folder.getSharingAccess!=='function'||String(folder.getSharingAccess())!==String(DriveApp.Access.PRIVATE))
+      throw new Error('Folder induk '+name+' atau rantai induknya tidak PRIVATE. Akses dihentikan.');
+    const ancestors=folder.getParents();
+    while(ancestors.hasNext())stack.push(ancestors.next());
+  }
+  return true;
+}
+
 function listLearningFiles_(memberId,isAdmin) {
   const folderId=getLearningFolderId_(),folder=DriveApp.getFolderById(folderId);
-  if(String(folder.getSharingAccess())!==String(DriveApp.Access.PRIVATE))throw new Error('Folder Learning tidak PRIVATE. Akses materi dihentikan sampai folder diamankan.');
+  assertMpsDriveFileTreePrivate_(folder,'Folder Learning');
   const files=folder.getFiles();
   const catalogRows=readMpsContentRows_(MPS_LEARNING_CATALOG.sheet,MPS_LEARNING_CATALOG.headers),catalog={};catalogRows.forEach(r=>{catalog[String(r['File ID'])]=r;});
   const progressRows=memberId&&memberId!=='ADMIN-PREVIEW'?readMpsContentRows_(MPS_LEARNING_PROGRESS.sheet,MPS_LEARNING_PROGRESS.headers):[],progress={};
   progressRows.forEach(r=>{if(String(r['Member ID'])===String(memberId))progress[String(r['File ID'])]=r;});
   const items=[];while(files.hasNext()){
-    const f=files.next();if(f.getMimeType()!==MimeType.PDF||f.isTrashed()||f.getSize()>MPS.maxLearningFileBytes||String(f.getSharingAccess())!==String(DriveApp.Access.PRIVATE))continue;
+    const f=files.next();assertMpsDriveFileTreePrivate_(f,'Learning PDF');if(f.getMimeType()!==MimeType.PDF||f.isTrashed()||f.getSize()>MPS.maxLearningFileBytes)continue;
     const id=f.getId(),meta=catalog[id]||{},status=String(meta.Status||'Draft');if(!isAdmin&&status!=='Published')continue;
     const pr=progress[id]||{};items.push({id:id,name:String(meta.Title||f.getName()),originalName:f.getName(),size:f.getSize(),updated:formatDateForClient_(f.getLastUpdated()),category:String(meta.Category||'Uncategorized'),level:String(meta.Level||'All Levels'),description:String(meta.Description||''),sortOrder:Number(meta['Sort Order']||999),status:status,completed:String(pr.Completed)==='true'||pr.Completed===true});
   }
   items.sort((a,b)=>a.sortOrder-b.sortOrder||a.category.localeCompare(b.category)||a.name.localeCompare(b.name));return {ok:true,files:items};
 }
-
 function apiAdminGetLearningList(session) {
   const admin=requireSuperAdmin_(session);
   consumeRateLimit_('mps_admin_learning_list_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),20,60,'Permintaan katalog Learning admin terlalu sering. Coba lagi sebentar.');
@@ -1710,7 +1838,9 @@ function apiAdminSaveLearningCatalog(session,payload) {
   return {ok:true,message:'Katalog materi Learning diperbarui.',auditWarning:auditWritten?'':'Penulisan atau pemeliharaan audit log tidak dapat dikonfirmasi; Super Admin perlu memeriksa MPS Audit Logs.'};
 }
 function apiAdminUploadLearningFile(session,payload) {
-  requireSuperAdmin_(session);payload=payload||{};
+  const admin=requireSuperAdmin_(session);
+  consumeRateLimit_('mps_admin_learning_upload_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),3,900,'Unggahan PDF Learning terlalu sering. Coba lagi dalam 15 menit.');
+  payload=payload||{};
   const name=clean_(payload.name,120).replace(/[\/:*?"<>|]/g,'_');
   const title=clean_(payload.title||name.replace(/\.pdf$/i,''),140),category=clean_(payload.category||'Other',60),level=clean_(payload.level||'All Levels',40),description=cleanNewsText_(payload.description,700),status=String(payload.status||'Draft'),order=Number(payload.sortOrder||999);
   if(!/\.pdf$/i.test(name)||!title||!['Published','Draft','Hidden'].includes(status)||!Number.isFinite(order)||order<0)throw new Error('Nama file, judul, status, atau urutan PDF tidak valid.');
@@ -1722,7 +1852,7 @@ function apiAdminUploadLearningFile(session,payload) {
   const tail=rawPdf.slice(-2048);if(tail.indexOf('%%EOF')<0)throw new Error('Struktur akhir PDF tidak valid.');
   if(/\/(?:JavaScript|JS|OpenAction|AA|Launch|EmbeddedFile|RichMedia|XFA)\b/i.test(rawPdf))throw new Error('PDF memuat penanda active content atau embedded action yang tidak diizinkan. Ekspor ulang sebagai PDF statis.');
   const folderId=getLearningFolderId_(),folder=DriveApp.getFolderById(folderId),blob=Utilities.newBlob(bytes,MimeType.PDF,name);let file=null;
-  if(String(folder.getSharingAccess())!==String(DriveApp.Access.PRIVATE))throw new Error('Folder Learning tidak PRIVATE. Amankan folder sebelum mengunggah materi.');
+  assertMpsDriveFileTreePrivate_(folder,'Folder Learning');
   let catalogSheet=null,catalogRow=0;
   try{
     file=folder.createFile(blob);
@@ -1741,12 +1871,14 @@ function apiAdminUploadLearningFile(session,payload) {
   const auditWritten=recordMpsAudit_(adminRole_(session),adminActorRef_(session),'LEARNING_PDF_UPLOADED',file.getId(),'SUCCESS','PDF privat diunggah ke folder Learning; ukuran '+bytes.length+' byte.');
   return {ok:true,fileId:file.getId(),name:file.getName(),message:'PDF berhasil diunggah ke folder Learning privat dan masuk katalog.',auditWarning:auditWritten?'':'Penulisan atau pemeliharaan audit log tidak dapat dikonfirmasi; Super Admin perlu memeriksa MPS Audit Logs.'};
 }
-
 function apiAdminDeleteLearningFile(session,fileId) {
-  requireSuperAdmin_(session);
+  const admin=requireSuperAdmin_(session);
+  consumeRateLimit_('mps_admin_learning_delete_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),5,900,'Penghapusan PDF Learning terlalu sering. Coba lagi dalam 15 menit.');
   const id=String(fileId||'').trim();if(!/^[A-Za-z0-9_-]{15,}$/.test(id))throw new Error('File ID tidak valid.');
-  const folderId=getLearningFolderId_(),file=DriveApp.getFileById(id);
+  const folderId=getLearningFolderId_(),folder=DriveApp.getFolderById(folderId),file=DriveApp.getFileById(id);
   if(file.isTrashed()||file.getMimeType()!==MimeType.PDF)throw new Error('File bukan PDF Learning aktif.');
+  assertMpsDriveFileTreePrivate_(folder,'Folder Learning');
+  assertMpsDriveFileTreePrivate_(file,'Learning PDF');
   let inFolder=false,parents=file.getParents();while(parents.hasNext())if(parents.next().getId()===folderId)inFolder=true;
   if(!inFolder)throw new Error('File berada di luar folder Learning; penghapusan ditolak.');
   const name=file.getName();if(/^MPS Market Pulse/i.test(name))throw new Error('File Market Pulse dan backup-nya dilindungi dari Learning Manager.');
@@ -1755,7 +1887,6 @@ function apiAdminDeleteLearningFile(session,fileId) {
   const auditWritten=recordMpsAudit_(adminRole_(session),adminActorRef_(session),'LEARNING_PDF_TRASHED',id,'SUCCESS','PDF dipindahkan ke Trash Drive; metadata katalog dipertahankan agar status akses tetap sama jika file dipulihkan.');
   return {ok:true,message:'PDF dipindahkan ke Trash Drive. File dapat dipulihkan dari Trash.',auditWarning:auditWritten?'':'Penulisan atau pemeliharaan audit log tidak dapat dikonfirmasi; Super Admin perlu memeriksa MPS Audit Logs.'};
 }
-
 function apiAdminValidateMarketPulseUpload(session,payload) {
   const admin=requireSuperAdmin_(session);
   consumeRateLimit_('mps_admin_pulse_validate_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),10,60,'Validasi Market Pulse terlalu sering. Coba lagi sebentar.');
@@ -1769,7 +1900,8 @@ function apiAdminValidateMarketPulseUpload(session,payload) {
 }
 
 function apiAdminUploadMarketPulse(session,payload) {
-  requireSuperAdmin_(session);
+  const admin=requireSuperAdmin_(session);
+  consumeRateLimit_('mps_admin_pulse_publish_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),3,900,'Publikasi Market Pulse terlalu sering. Coba lagi dalam 15 menit.');
   const lock=LockService.getScriptLock();lock.waitLock(20000);
   try{return adminUploadMarketPulseCore_(session,payload);}finally{lock.releaseLock();}
 }
@@ -1863,7 +1995,8 @@ function apiGetLearningFile(session, fileId) {
   if(!visible)throw new Error('Materi tidak tersedia untuk member ini.');
   const folderId = getLearningFolderId_();
   const file = DriveApp.getFileById(id);
-  if (file.isTrashed() || file.getMimeType() !== MimeType.PDF || file.getSize() > MPS.maxLearningFileBytes || String(file.getSharingAccess())!==String(DriveApp.Access.PRIVATE)) {
+  assertMpsDriveFileTreePrivate_(file,'Learning PDF');
+  if (file.isTrashed() || file.getMimeType() !== MimeType.PDF || file.getSize() > MPS.maxLearningFileBytes) {
     throw new Error('File tidak tersedia atau melebihi batas ukuran 8 MB.');
   }
   let inFolder = false;
@@ -1875,7 +2008,6 @@ function apiGetLearningFile(session, fileId) {
   if (prefix.join(',') !== '37,80,68,70,45') throw new Error('Isi file bukan PDF yang valid.');
   return { ok: true, name: file.getName(), mimeType: 'application/pdf', base64: Utilities.base64Encode(bytes) };
 }
-
 function apiAdminGetLearningFile(session, fileId) {
   const admin=requireSuperAdmin_(session);
   consumeRateLimit_('mps_admin_learning_file_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),8,60,'Unduhan file Learning admin terlalu sering. Coba lagi sebentar.');
@@ -1885,7 +2017,8 @@ function apiAdminGetLearningFile(session, fileId) {
   const folder = DriveApp.getFolderById(folderId);
   if(String(folder.getSharingAccess())!==String(DriveApp.Access.PRIVATE))throw new Error('Folder Learning tidak PRIVATE. Akses file admin dihentikan sampai folder diamankan.');
   const file = DriveApp.getFileById(id);
-  if (file.isTrashed() || file.getMimeType() !== MimeType.PDF || file.getSize() > MPS.maxLearningFileBytes || String(file.getSharingAccess())!==String(DriveApp.Access.PRIVATE)) {
+  assertMpsDriveFileTreePrivate_(file,'Learning PDF');
+  if (file.isTrashed() || file.getMimeType() !== MimeType.PDF || file.getSize() > MPS.maxLearningFileBytes) {
     throw new Error('File tidak tersedia atau melebihi batas ukuran 8 MB.');
   }
   let inFolder = false;
@@ -1897,8 +2030,6 @@ function apiAdminGetLearningFile(session, fileId) {
   if (prefix.join(',') !== '37,80,68,70,45') throw new Error('Isi file bukan PDF yang valid.');
   return { ok: true, name: file.getName(), mimeType: 'application/pdf', base64: Utilities.base64Encode(bytes) };
 }
-
-
 function assertMpsDriveFolderTreePrivate_(folder,label) {
   if(!folder||typeof folder.getId!=='function'||typeof folder.getParents!=='function')throw new Error('Struktur folder '+String(label||'MPS')+' tidak dapat diverifikasi. Akses dihentikan.');
   const seen={},stack=[folder],name=String(label||'MPS Drive folder');
@@ -2751,29 +2882,6 @@ function telegramSendToChat_(chatId, message) {
  * Dipakai bila akun sudah ada di grup (mis. pemilik/admin grup, atau sudah bergabung sebelum webhook aktif)
  * sehingga tidak pernah ada update chat_member. Hanya menulis bila identitas Telegram sudah terikat ke member.
  */
-function reconcileVipMembershipFromTelegram_(memberId, telegramUserId) {
-  const lock = LockService.getScriptLock(); lock.waitLock(10000);
-  let changed = false;
-  try {
-    const sh = getTelegramAccessSheet_(), row = findTelegramAccessByMemberId_(sh, memberId);
-    if (!row) return false;
-    const v = sh.getRange(row, 1, 1, 11).getValues()[0];
-    if (!v[1] || String(v[1]) !== String(telegramUserId) || String(v[1]) !== String(v[2])) return false;
-    const db = getMemberSheet_(), mrow = findMemberById_(db, memberId);
-    if (!mrow) return false;
-    const m = db.getRange(mrow, 1, 1, MPS.headers.length).getValues()[0];
-    if (String(m[MPS_COL.registrationStatus - 1]) !== 'Berhasil') return false;
-    const now = new Date();
-    if (String(v[6]) !== 'Aktif') { sh.getRange(row, 7).setValue('Aktif'); sh.getRange(row, 10).setValue(now); changed = true; }
-    if (String(m[29]) !== 'Aktif' || !(m[27] instanceof Date) || String(m[28]) !== String(telegramUserId)) {
-      db.getRange(mrow, 28, 1, 3).setValues([[(m[27] instanceof Date) ? m[27] : now, String(telegramUserId), 'Aktif']]); changed = true;
-    }
-    SpreadsheetApp.flush();
-  } finally { lock.releaseLock(); }
-  if (changed) { try { recordMpsAudit_('SYSTEM', 'TELEGRAM', 'VIP_MEMBERSHIP_RECONCILED', memberId, 'SUCCESS', 'Keanggotaan grup VIP diverifikasi langsung lewat Telegram getChatMember.'); } catch (e) {} }
-  return changed;
-}
-
 function sendVipInvite_(memberId) {
   const props=PropertiesService.getScriptProperties(),token=props.getProperty('MPS_TELEGRAM_BOT_TOKEN'),group=props.getProperty('MPS_TELEGRAM_VIP_CHAT_ID');
   if(props.getProperty('MPS_PIN_DELIVERED_'+memberId)!=='1')return {ok:false,error:'PIN belum berhasil dikirim secara privat. Undangan VIP ditahan.'};
@@ -2799,7 +2907,6 @@ function sendVipInvite_(memberId) {
       if(status==='member'||status==='administrator'||status==='creator'||(status==='restricted'&&data.result.is_member===true)){
         // getChatMember is an observation, not a status-change event.
         // The authoritative chat_member update owns both spreadsheet status writes.
-        try{reconcileVipMembershipFromTelegram_(memberId,String(v[1]));}catch(reconErr){console.error('VIP reconcile: '+safeErrorMessage_(reconErr));}
         return {ok:true,alreadyJoined:true};
       }
       if(status==='kicked')return {ok:false,error:'Akun Telegram ini sedang diblokir dari grup VIP. Admin harus meninjau blokir secara manual.'};
@@ -4077,7 +4184,7 @@ function apiAdminCheckSystemConfiguration(session) {
   add('Admin MFA replay protection state',validMfaReplayState(adminMfaLastStep)&&validMfaReplayState(superMfaLastStep),
     'Status replay protection diperiksa tanpa menampilkan counter atau secret.');
 
-  add('Telegram webhook secret transport',true,'Secret webhook divalidasi melalui pathInfo Apps Script, bukan query string. Tetap lindungi URL lengkap dan rotasi secret jika pernah terekspos.');
+  add('Telegram webhook secret transport',true,'Secret webhook divalidasi melalui parameter khusus mpsw. Jangan gunakan token bot sebagai secret dan rotasi secret jika URL webhook terekspos.');
   add('Pemisahan kredensial Admin',!!(adminSecret&&superSecret&&adminSecret!==superSecret),'Token Admin dan Super Admin harus berbeda.');
   const botToken=String(props.getProperty('MPS_TELEGRAM_BOT_TOKEN')||'');
   add('Telegram bot token format',/^\d{5,15}:[A-Za-z0-9_-]{20,}$/.test(botToken),'Format token diperiksa tanpa menampilkan nilainya.');
