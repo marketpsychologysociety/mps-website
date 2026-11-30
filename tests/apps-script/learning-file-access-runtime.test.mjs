@@ -34,7 +34,7 @@ function harness({catalogStatus='Published',privateFile='PRIVATE',privateFolder=
     getLearningFolderId_:()=> 'learning-folder',
     readMpsContentRows_:(sheet)=>sheet==='MPS Learning Catalog'?catalog:[],
     formatDateForClient_:()=> '2026-11-01',
-    requireMember_:()=>{if(!authorized)throw Error('MEMBER_AUTH_REQUIRED');return{memberId:'MPS-ABCDEF1234'};},
+    requireVipPortal_:()=>{if(!authorized)throw Error('MEMBER_AUTH_REQUIRED');return{memberId:'MPS-ABCDEF1234'};},
     requireSuperAdmin_:()=>{if(adminRole!=='SUPER_ADMIN')throw Error('SUPER_ADMIN_REQUIRED');return{role:adminRole,actorId:adminRole};},
     consumeRateLimit_:()=>{},sha256_:()=> 'a'.repeat(64),
     Utilities:{base64Encode:()=> 'UEZERg=='}
