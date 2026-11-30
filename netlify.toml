@@ -44,3 +44,63 @@
   to = "/404.html"
   status = 404
   force = true
+
+[[redirects]]
+  from = "/backups"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/backups/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/bagian-gs"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/bagian-gs/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/google-apps-script-v4.8.1-journal-candidate"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/google-apps-script-v4.8.1-journal-candidate/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/rebuild"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/rebuild/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/tests"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/tests/*"
+  to = "/404.html"
+  status = 404
+  force = true
