@@ -321,7 +321,7 @@ try {
   if (!mobileMenu.installButton) failures.push('PWA install control missing in mobile navigation');
   if (mobileMenu.menuRight > mobileMenu.viewportWidth) failures.push('Mobile navigation extends beyond viewport');
   const mobileMenuStyles = await mobilePage.evaluate(() => {
-    const join = document.querySelector('#navLinks > li > .nav-join');
+    const join = document.querySelector('#navLinks > li > a.mps-nav-register');
     const toggle = document.getElementById('navToggle');
     if (!join || !toggle) return { ok: false };
     const link = getComputedStyle(join), menu = getComputedStyle(toggle);
