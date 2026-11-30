@@ -2887,29 +2887,6 @@ function telegramSendToChat_(chatId, message) {
  * Dipakai bila akun sudah ada di grup (mis. pemilik/admin grup, atau sudah bergabung sebelum webhook aktif)
  * sehingga tidak pernah ada update chat_member. Hanya menulis bila identitas Telegram sudah terikat ke member.
  */
-function reconcileVipMembershipFromTelegram_(memberId, telegramUserId) {
-  const lock = LockService.getScriptLock(); lock.waitLock(10000);
-  let changed = false;
-  try {
-    const sh = getTelegramAccessSheet_(), row = findTelegramAccessByMemberId_(sh, memberId);
-    if (!row) return false;
-    const v = sh.getRange(row, 1, 1, 11).getValues()[0];
-    if (!v[1] || String(v[1]) !== String(telegramUserId) || String(v[1]) !== String(v[2])) return false;
-    const db = getMemberSheet_(), mrow = findMemberById_(db, memberId);
-    if (!mrow) return false;
-    const m = db.getRange(mrow, 1, 1, MPS.headers.length).getValues()[0];
-    if (String(m[MPS_COL.registrationStatus - 1]) !== 'Berhasil') return false;
-    const now = new Date();
-    if (String(v[6]) !== 'Aktif') { sh.getRange(row, 7).setValue('Aktif'); sh.getRange(row, 10).setValue(now); changed = true; }
-    if (String(m[29]) !== 'Aktif' || !(m[27] instanceof Date) || String(m[28]) !== String(telegramUserId)) {
-      db.getRange(mrow, 28, 1, 3).setValues([[(m[27] instanceof Date) ? m[27] : now, String(telegramUserId), 'Aktif']]); changed = true;
-    }
-    SpreadsheetApp.flush();
-  } finally { lock.releaseLock(); }
-  if (changed) { try { recordMpsAudit_('SYSTEM', 'TELEGRAM', 'VIP_MEMBERSHIP_RECONCILED', memberId, 'SUCCESS', 'Keanggotaan grup VIP diverifikasi langsung lewat Telegram getChatMember.'); } catch (e) {} }
-  return changed;
-}
-
 function sendVipInvite_(memberId) {
   const props=PropertiesService.getScriptProperties(),token=props.getProperty('MPS_TELEGRAM_BOT_TOKEN'),group=props.getProperty('MPS_TELEGRAM_VIP_CHAT_ID');
   if(props.getProperty('MPS_PIN_DELIVERED_'+memberId)!=='1')return {ok:false,error:'PIN belum berhasil dikirim secara privat. Undangan VIP ditahan.'};
@@ -2935,7 +2912,6 @@ function sendVipInvite_(memberId) {
       if(status==='member'||status==='administrator'||status==='creator'||(status==='restricted'&&data.result.is_member===true)){
         // getChatMember is an observation, not a status-change event.
         // The authoritative chat_member update owns both spreadsheet status writes.
-        try{reconcileVipMembershipFromTelegram_(memberId,String(v[1]));}catch(reconErr){console.error('VIP reconcile: '+safeErrorMessage_(reconErr));}
         return {ok:true,alreadyJoined:true};
       }
       if(status==='kicked')return {ok:false,error:'Akun Telegram ini sedang diblokir dari grup VIP. Admin harus meninjau blokir secara manual.'};
