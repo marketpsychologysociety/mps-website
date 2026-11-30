@@ -1,4 +1,4 @@
-/* Konfigurasi publik MPS — v4.8.2.
+/* Konfigurasi publik MPS — backend target 4.8.1-diag7.
    The endpoint is public routing information, not a secret.
    Never put passwords, bot tokens, PINs, or secret API keys in this file. */
 window.MPS_CONFIG = {
