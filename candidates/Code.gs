@@ -1504,7 +1504,7 @@ function apiAdminSetIbVerification(session, applicationRef, decision, adminNote)
   if(!['VERIFY','UNVERIFY'].includes(action))throw new Error('Keputusan verifikasi Exness IB tidak valid.');
   if(!note)throw new Error('Catatan verifikasi IB wajib diisi.');
   const lock=LockService.getScriptLock();lock.waitLock(15000);
-  let planSheet=null,planRow=0,planBefore=null,memberSheet=null,memberRow=0,memberBefore=null,memberId='';
+  let planSheet=null,planRow=0,planBefore=null,memberSheet=null,memberRow=0,memberBefore=null,memberNext=null,memberId='';
   try{
     planSheet=getMpsMembershipPlansSheet_();planRow=findUniqueMpsTransitionRow_(planSheet,1,ref);
     if(!planRow)throw new Error('Ledger paket keanggotaan tidak ditemukan.');
@@ -1515,30 +1515,31 @@ function apiAdminSetIbVerification(session, applicationRef, decision, adminNote)
     const app=apps.getRange(appRow,1,1,MPS_APPLICATIONS.headers.length).getValues()[0];
     memberId=String(app[8]||'').trim().toUpperCase();
     memberSheet=getMemberSheet_();
-    if(memberId) {
-      memberRow=findUniqueMpsTransitionRow_(memberSheet,MPS_COL.id,memberId);
-      if(memberRow)memberBefore=memberSheet.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];
-    }
-    const now=new Date(),next=planBefore.slice();
+    if(memberId){memberRow=findUniqueMpsTransitionRow_(memberSheet,MPS_COL.id,memberId);if(memberRow)memberBefore=memberSheet.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];}
+    const now=new Date(),next=planBefore.slice(),depositApproved=!!(memberBefore&&String(memberBefore[MPS_COL.depositStatus-1])==='Disetujui');
+    const pinDelivered=!!(memberId&&PropertiesService.getScriptProperties().getProperty('MPS_PIN_DELIVERED_'+memberId)==='1');
     next[4]=action==='VERIFY'?'Terverifikasi':'Tidak Terverifikasi';
     next[5]=sheetText_(adminActorRef_(session));next[6]=now;next[10]=sheetText_(note);next[11]=now;
-    const depositApproved=!!(memberBefore&&String(memberBefore[MPS_COL.depositStatus-1])==='Disetujui');
-    const pinDelivered=!!(memberId&&PropertiesService.getScriptProperties().getProperty('MPS_PIN_DELIVERED_'+memberId)==='1');
     if(action==='VERIFY'){
-      if(depositApproved&&memberBefore&&String(memberBefore[MPS_COL.registrationStatus-1])==='Berhasil'){
-        next[7]='Aktif';if(!next[8])next[8]=now;next[9]='';
-        if(memberRow&&String(memberBefore[MPS_COL.registrationStatus-1])==='Menunggu Verifikasi IB')memberSheet.getRange(memberRow,MPS_COL.registrationStatus).setValue('Berhasil');
-      }else if(depositApproved){next[7]='Menunggu Aktivasi';}
-      else {next[7]='Menunggu Deposit';}
+      if(depositApproved&&memberBefore){
+        const wasActive=String(memberBefore[MPS_COL.registrationStatus-1])==='Berhasil'&&pinDelivered;
+        next[7]=wasActive?'Aktif':'Menunggu Aktivasi';
+        if(wasActive){if(!next[8])next[8]=now;next[9]='';}
+        else if(String(memberBefore[MPS_COL.registrationStatus-1])==='Menunggu Verifikasi IB'){
+          memberNext=memberBefore.slice();memberNext[MPS_COL.registrationStatus-1]=pinDelivered?'Berhasil':'Menunggu Aktivasi';memberNext[17]=now;
+        }
+      }else next[7]='Menunggu Deposit';
     }else{
       next[7]='Perlu Pemeriksaan Ulang';
       if(memberRow&&memberBefore&&String(memberBefore[MPS_COL.registrationStatus-1])==='Berhasil'){
-        const memberNext=memberBefore.slice();memberNext[MPS_COL.registrationStatus-1]='Menunggu Verifikasi IB';memberNext[17]=now;memberNext[29]='Akses Ditolak';
-        memberSheet.getRange(memberRow,1,1,MPS.headers.length).setValues([memberNext]);
+        memberNext=memberBefore.slice();memberNext[MPS_COL.registrationStatus-1]='Menunggu Verifikasi IB';memberNext[17]=now;memberNext[29]='Akses Ditolak';
       }
     }
-    try{planSheet.getRange(planRow,1,1,next.length).setValues([next]);SpreadsheetApp.flush();}
-    catch(writeErr){
+    try{
+      if(memberNext)memberSheet.getRange(memberRow,1,1,MPS.headers.length).setValues([memberNext]);
+      planSheet.getRange(planRow,1,1,next.length).setValues([next]);
+      SpreadsheetApp.flush();
+    }catch(writeErr){
       const rollbackErrors=[];
       try{planSheet.getRange(planRow,1,1,planBefore.length).setValues([planBefore]);}catch(e){rollbackErrors.push('membership plan: '+safeErrorMessage_(e));}
       if(memberRow&&memberBefore)try{memberSheet.getRange(memberRow,1,1,memberBefore.length).setValues([memberBefore]);}catch(e){rollbackErrors.push('member: '+safeErrorMessage_(e));}
@@ -1563,7 +1564,8 @@ function apiAdminSetIbVerification(session, applicationRef, decision, adminNote)
     }
   }
   const written=recordMpsAudit_(admin.role,admin.actorId,'ACTIVE_IB_'+action,ref,'SUCCESS',note);
-  return {ok:true,applicationRef:ref,memberId:memberId,status:action==='VERIFY'?'Terverifikasi':'Tidak Terverifikasi',planStatus:action==='VERIFY'?(memberBefore&&String(memberBefore[MPS_COL.registrationStatus-1])==='Berhasil'&&depositApproved?'Aktif':depositApproved?'Menunggu Aktivasi':'Menunggu Deposit'):'Perlu Pemeriksaan Ulang',readyForPin:action==='VERIFY'&&depositApproved&&pinDelivered===false,auditWarning:written?'':'Penulisan audit log tidak dapat dikonfirmasi.'};
+  const currentPlan=planSheet.getRange(planRow,1,1,MPS_MEMBERSHIP_PLANS.headers.length).getValues()[0];
+  return {ok:true,applicationRef:ref,memberId:memberId,status:action==='VERIFY'?'Terverifikasi':'Tidak Terverifikasi',planStatus:String(currentPlan[7]||''),readyForPin:action==='VERIFY'&&depositApproved&&currentPlan[7]==='Menunggu Aktivasi',auditWarning:written?'':'Penulisan audit log tidak dapat dikonfirmasi.'};
 }
 
 function apiAdminIssuePin(session, memberId) {
