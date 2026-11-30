@@ -732,12 +732,39 @@ function mpsRegularMemberState_(memberRow,allowPendingActivation){
   const active=approved&&planStatus==='Aktif'&&Number.isFinite(expiry.getTime())&&expiry.getTime()>Date.now();
   return {isRegular:true,active:active,approved:approved&&(active||(allowPendingActivation&&pending)),pending:pending,expired:approved&&planStatus==='Aktif'&&Number.isFinite(expiry.getTime())&&expiry.getTime()<=Date.now(),planRow:planRow,paymentRow:paymentRow,expiry:expiry};
 }
+function getMpsActiveIbPlanState_(memberRow) {
+  const ref=String(memberRow&&memberRow[24]||'').trim().toUpperCase();
+  if(!/^MPS-APP-[A-F0-9]{20}$/.test(ref))return {isActiveIb:false,verified:false,active:false,planRow:0};
+  const plans=getMpsMembershipPlansSheet_(),row=findMpsPlanRow_(plans,ref);
+  if(!row)return {isActiveIb:false,verified:false,active:false,planRow:0};
+  const values=plans.getRange(row,1,1,MPS_MEMBERSHIP_PLANS.headers.length).getValues()[0];
+  const isActiveIb=String(values[1]||'').toUpperCase()==='ACTIVE_IB';
+  if(!isActiveIb)return {isActiveIb:false,verified:false,active:false,planRow:row,values:values};
+  const verified=String(values[4]||'')==='Terverifikasi',status=String(values[7]||'');
+  let notExpired=true;
+  if(values[9]!==''&&values[9]!=null){const expiry=values[9] instanceof Date?values[9]:new Date(values[9]);notExpired=!isNaN(expiry.getTime())&&expiry.getTime()>Date.now();}
+  return {isActiveIb:true,verified:verified,active:verified&&status==='Aktif'&&notExpired,approvedForActivation:verified&&['Menunggu Deposit','Menunggu Aktivasi','Aktif'].includes(status),planRow:row,values:values,status:status};
+}
+
 function memberHasActiveEntitlement_(memberRow){
-  if(String(memberRow[MPS_COL.depositStatus-1]||'')==='Disetujui')return true;
+  const depositStatus=String(memberRow&&memberRow[MPS_COL.depositStatus-1]||'');
+  if(depositStatus==='Disetujui'){
+    // Legacy approved-deposit members without an Application Ref are retained
+    // until an admin maps them to a modern plan; new Active IB applications fail closed.
+    if(!String(memberRow[24]||'').trim())return true;
+    const ib=getMpsActiveIbPlanState_(memberRow);
+    return ib.isActiveIb&&ib.active;
+  }
   return mpsRegularMemberState_(memberRow,false).active;
 }
+
 function memberHasApprovedPaymentForActivation_(memberRow){
-  if(String(memberRow[MPS_COL.depositStatus-1]||'')==='Disetujui')return true;
+  const depositStatus=String(memberRow&&memberRow[MPS_COL.depositStatus-1]||'');
+  if(depositStatus==='Disetujui'){
+    if(!String(memberRow[24]||'').trim())return true;
+    const ib=getMpsActiveIbPlanState_(memberRow);
+    return ib.isActiveIb&&ib.approvedForActivation;
+  }
   return mpsRegularMemberState_(memberRow,true).approved;
 }
 
@@ -750,7 +777,8 @@ function activateMemberAfterPin_(memberId) {
     memberBefore=memberSheet.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];
     const isRegularMember=String(memberBefore[MPS_COL.depositStatus-1])==='Tidak Berlaku - Regular QRIS';
     const regularState=isRegularMember?mpsRegularMemberState_(memberBefore,true):{isRegular:false,approved:false};
-    if(String(memberBefore[MPS_COL.depositStatus-1])!=='Disetujui'&&!regularState.approved)throw new Error('Pembayaran atau deposit belum disetujui; aktivasi ditolak.');
+    const ibState=!isRegularMember&&String(memberBefore[MPS_COL.depositStatus-1])==='Disetujui'?getMpsActiveIbPlanState_(memberBefore):{isActiveIb:false,verified:false,active:false,approvedForActivation:false};
+    if(!memberHasApprovedPaymentForActivation_(memberBefore))throw new Error('Pembayaran/deposit belum disetujui atau status Exness IB belum terverifikasi; aktivasi ditolak.');
     if(PropertiesService.getScriptProperties().getProperty('MPS_PIN_DELIVERED_'+memberId)!=='1')throw new Error('Pengiriman PIN belum terkonfirmasi.');
     const memberApplicationRef=String(memberBefore[24]||'');
     if(isRegularMember){
@@ -759,6 +787,13 @@ function activateMemberAfterPin_(memberId) {
       if(!planRow)throw new Error('Ledger paket Regular tidak ditemukan; aktivasi dibatalkan tanpa mengubah status member.');
       planSnapshot=planSheet.getRange(planRow,1,1,MPS_MEMBERSHIP_PLANS.headers.length).getValues()[0];
       if(String(planSnapshot[0]||'')!==memberApplicationRef||String(planSnapshot[1]||'')!=='REGULAR'||Number(planSnapshot[3]||0)!==100000||!['Menunggu Aktivasi','Aktif'].includes(String(planSnapshot[7]||'')))throw new Error('Status atau relasi ledger Regular tidak cocok; aktivasi dibatalkan.');
+    }else if(ibState.isActiveIb){
+      planSheet=getMpsMembershipPlansSheet_();planRow=Number(ibState.planRow||findMpsPlanRow_(planSheet,memberApplicationRef));
+      if(!planRow)throw new Error('Ledger Active IB tidak ditemukan; aktivasi dibatalkan tanpa mengubah status member.');
+      planSnapshot=planSheet.getRange(planRow,1,1,MPS_MEMBERSHIP_PLANS.headers.length).getValues()[0];
+      if(String(planSnapshot[0]||'')!==memberApplicationRef||String(planSnapshot[1]||'')!=='ACTIVE_IB'||String(planSnapshot[4]||'')!=='Terverifikasi'||!['Menunggu Deposit','Menunggu Aktivasi','Aktif'].includes(String(planSnapshot[7]||'')))throw new Error('Verifikasi Exness IB atau status ledger tidak cocok; aktivasi dibatalkan.');
+    }else if(String(memberBefore[MPS_COL.depositStatus-1])==='Disetujui'&&memberApplicationRef){
+      throw new Error('Ledger Active IB tidak ditemukan atau tidak valid; aktivasi dibatalkan.');
     }
     const existingApplicationSheet=openDatabase_().getSheetByName(MPS_APPLICATIONS.sheet);
     if(existingApplicationSheet){apps=getMpsApplicationsSheet_();appRow=findMpsApplicationRowByMember_(apps,memberId);}
@@ -789,7 +824,12 @@ function activateMemberAfterPin_(memberId) {
       memberSheet.getRange(memberRow,1,1,MPS.headers.length).setValues([memberNext]);
       if(appRow){apps.getRange(appRow,8).setValue('Berhasil');apps.getRange(appRow,15).setValue(now);}
       if(depRow){depSheet.getRange(depRow,10).setValue('Berhasil');depSheet.getRange(depRow,14).setValue(now);}
-      if(planRow&&String(planSnapshot[7]||'')==='Menunggu Aktivasi'){planSheet.getRange(planRow,8).setValue('Aktif');planSheet.getRange(planRow,9).setValue(now);planSheet.getRange(planRow,10).setValue(new Date(now.getTime()+30*86400000));planSheet.getRange(planRow,12).setValue(now);}
+      if(planRow&&String(planSnapshot[7]||'')!=='Aktif'){
+        planSheet.getRange(planRow,8).setValue('Aktif');
+        if(isRegularMember){planSheet.getRange(planRow,9).setValue(now);planSheet.getRange(planRow,10).setValue(new Date(now.getTime()+30*86400000));}
+        else if(ibState.isActiveIb){planSheet.getRange(planRow,9).setValue(now);planSheet.getRange(planRow,10).clearContent();}
+        planSheet.getRange(planRow,12).setValue(now);
+      }
     }catch(writeErr){
       const rollbackErrors=[];
       if(depRow&&depSnapshot)try{depSheet.getRange(depRow,1,1,depSnapshot.length).setValues([depSnapshot]);}catch(e){rollbackErrors.push('deposit: '+safeErrorMessage_(e));}
