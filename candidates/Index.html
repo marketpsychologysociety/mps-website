@@ -184,8 +184,34 @@
     </section>
 
     <section class="page" id="page-journal">
-      <div class="section-head"><div><div class="eyebrow">MPS DISCIPLINE WORKSPACE</div><h2>Trading Journal</h2></div><p>Fitur sementara dinonaktifkan</p></div>
-      <div class="panel"><div class="journal-lock"><strong>Trading Journal belum tersedia.</strong><p>Fitur ini akan dibuka kembali setelah otorisasi VIP, penyimpanan privat, dan seluruh pengujian backend selesai diverifikasi. Tidak ada catatan transaksi yang dapat dibuat, dibaca, diubah, atau dihapus melalui halaman ini.</p></div></div>
+      <div class="section-head"><div><div class="eyebrow">MPS DISCIPLINE WORKSPACE</div><h2>Trading Journal &amp; Disiplin</h2></div><p>Catat proses · Jaga risiko · Evaluasi diri</p></div>
+      <div class="panel" id="journalLockedPanel"><div class="journal-lock"><strong>🔒 Jurnal khusus MPS VIP.</strong><p>Keanggotaan Regular atau Active IB tidak otomatis memberikan hak VIP. Setiap permintaan jurnal diperiksa oleh backend. Catatan pribadi hanya dapat dibaca dan diubah oleh pemiliknya.</p><div class="actions"><button class="btn" type="button" data-go="learning">LOGIN / LIHAT KEANGGOTAAN</button></div></div></div>
+      <div class="panel hidden" id="journalMemberPanel">
+        <div class="item-top"><div><div class="eyebrow">TRADE PROCESS RECORD</div><h3>Jurnal Perdagangan Saya</h3><p class="muted" style="font-size:12px">Satu keputusan, satu catatan. Profit tidak otomatis berarti proses sudah benar.</p></div><div class="actions"><button class="btn secondary" id="journalRefresh" type="button">MUAT ULANG</button><button class="btn secondary" id="journalLogout" type="button">KELUAR</button></div></div>
+        <form id="mpsTradingJournalForm" style="margin-top:14px">
+          <input type="hidden" name="journalId"><input type="hidden" name="clientRequestId">
+          <div class="form-grid">
+            <div class="field"><label>Tanggal transaksi *</label><input type="date" name="tradeDate" required></div>
+            <div class="field"><label>Instrumen *</label><input name="instrument" maxlength="20" value="XAUUSD" required></div>
+            <div class="field"><label>Arah posisi *</label><select name="direction" required><option value="BUY">BUY</option><option value="SELL">SELL</option></select></div>
+            <div class="field"><label>Sesi pasar *</label><select name="session" required><option>Asia</option><option>London</option><option>New York</option><option>Overlap</option><option>Lainnya</option></select></div>
+            <div class="field"><label>Harga masuk *</label><input type="number" name="entryPrice" step="any" min="0.00000001" required></div>
+            <div class="field"><label>Stop Loss</label><input type="number" name="stopLoss" step="any" min="0"></div>
+            <div class="field"><label>Take Profit</label><input type="number" name="takeProfit" step="any" min="0"></div>
+            <div class="field"><label>Risiko rencana (%) *</label><input type="number" name="riskPercent" step="0.01" min="0.01" max="100" required></div>
+            <div class="field"><label>Kondisi emosi *</label><select name="emotion" required><option value="">Pilih kondisi</option><option>Tenang</option><option>Disiplin</option><option>Ragu</option><option>Takut</option><option>FOMO</option><option>Serakah</option><option>Balas Dendam</option><option>Lelah</option></select></div>
+            <div class="field"><label>Hasil transaksi *</label><select name="result" required><option>Belum ditutup</option><option>Profit</option><option>Loss</option><option>Break Even</option></select></div>
+            <div class="field full"><label>Alasan dan konfirmasi setup *</label><textarea name="setupReason" rows="3" maxlength="2000" required placeholder="Tuliskan alasan entry, konfirmasi, dan kondisi market."></textarea></div>
+            <div class="field full"><label>Pelajaran / evaluasi</label><textarea name="lesson" rows="3" maxlength="3000" placeholder="Apa yang akan dipertahankan atau diperbaiki?"></textarea></div>
+          </div>
+          <div class="actions"><button class="btn" id="journalSaveButton" type="submit">SIMPAN JURNAL</button><button class="btn secondary hidden" id="journalCancelEdit" type="button">BATAL EDIT</button></div>
+        </form>
+        <div id="journalFormNotice" class="notice hidden" role="status" aria-live="polite"></div>
+        <div class="divider" style="height:1px;background:var(--line);margin:20px 0"></div>
+        <div class="item-top"><h3>Riwayat Jurnal Saya</h3><span id="journalCountNote" class="muted" style="font-size:11px"></span></div>
+        <div id="mpsJournalEntries" class="list" style="margin-top:12px"><div class="muted">Memuat jurnal...</div></div>
+      </div>
+      <div class="panel hidden" id="journalAdminPreview"><div class="eyebrow">ADMIN READ-ONLY PREVIEW</div><h3>Template Trading Journal</h3><p class="muted" style="font-size:12px">Preview ini menampilkan struktur form tanpa membuka catatan pribadi member.</p><div id="journalAdminFields" class="list"></div></div>
     </section>
 
     <section class="page" id="page-pulse">
