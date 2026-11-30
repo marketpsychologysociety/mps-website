@@ -4171,9 +4171,8 @@ function apiGetPublicCenter() {
 
 /** VIP endpoint: membutuhkan sesi member yang sudah Berhasil dan deposit Disetujui. */
 function isMpsNewsAccessible_(access, includeVipContent) {
-  const level=String(access||'MEMBER').trim().toUpperCase();
-  if(level==='VIP')return includeVipContent===true;
-  return ['PUBLIC','MEMBER'].includes(level);
+  const level=String(access||'PUBLIC').trim().toUpperCase();
+  return includeVipContent===true?['PUBLIC','MEMBER','VIP'].includes(level):level==='PUBLIC';
 }
 
 function buildMpsMemberIntelligence_(member, includeVipContent) {
@@ -4739,6 +4738,7 @@ function syncMpsNewsCore_() {
     MPS_CONTENT_LAST_SYNC_STATUS: failed.length ? ('Sebagian sumber gagal: '+failed.join(' | ')) : 'Semua sumber yang dikonfigurasi berhasil diperiksa.'
   });
   removeMpsCacheBestEffort_('mps_public_center_v481','public center content update');
+  invalidateMpsPublicNewsCache_();
   return {ok:true,officialImported:imported,globalNewsForReview:reviewed,failed:failed,lastSync:PropertiesService.getScriptProperties().getProperty('MPS_CONTENT_LAST_SYNC')};
 }
 
@@ -4890,6 +4890,7 @@ function apiAdminSaveNewsReview(session, id, decision, category, summary) {
     throw new Error('Review berita gagal; snapshot berita berhasil dipulihkan: '+safeErrorMessage_(writeErr));
   }
   removeMpsCacheBestEffort_('mps_public_center_v481','public center content update');
+  invalidateMpsPublicNewsCache_();
   const auditWritten=recordMpsAudit_(adminRole_(session),adminActorRef_(session),'NEWS_REVIEW_'+choice.toUpperCase(),id,'SUCCESS','Status berita diubah oleh admin.');
   return {ok:true,message:choice==='publish'?'Berita dipublikasikan.':'Berita disembunyikan.',auditWarning:auditWritten?'':'Penulisan atau pemeliharaan audit log tidak dapat dikonfirmasi; Super Admin perlu memeriksa MPS Audit Logs.'};
   }finally{lock.releaseLock();}
@@ -5011,7 +5012,7 @@ function apiAdminSetContentStatus(session,type,id,status) {
       if(!validHttpsUrl_(values[7]))throw new Error('Iklan harus memiliki URL tujuan HTTPS yang valid.');
       if(!['Public Home','Website publik','Member Area','VIP Community'].includes(String(values[8]||'')))throw new Error('Placement iklan tidak valid.');
     }
-    sh.getRange(row, cfg[2]).setValue(status);removeMpsCacheBestEffort_('mps_public_center_v481','public center content update');
+    sh.getRange(row, cfg[2]).setValue(status);removeMpsCacheBestEffort_('mps_public_center_v481','public center content update');if(type==='news')invalidateMpsPublicNewsCache_();
     recordMpsAudit_(adminRole_(session),adminActorRef_(session),'CONTENT_STATUS_CHANGED',String(type)+':'+String(id),'SUCCESS','Status konten diubah menjadi '+status+'.');
     return {ok:true,message:'Status konten diperbarui.'};
   }finally{lock.releaseLock();}
