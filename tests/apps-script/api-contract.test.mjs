@@ -124,6 +124,8 @@ test('Public Center direct route is default-deny unless an exact backend Script 
 });
 
 test('every literal frontend google.script.run API call has a matching backend function',()=>{
+  assert.match(html,/Trading Journal belum tersedia/);
+  assert.doesNotMatch(html,/api\(\s*['"]api(?:Get|Save|Delete)TradingJournal/,'disabled Trading Journal must not call storage APIs');
   assert.ok(calls.length>=40,'expected the complete frontend API inventory');
   const missing=calls.filter(name=>!definitions.has(name));
   assert.deepEqual(missing,[]);
