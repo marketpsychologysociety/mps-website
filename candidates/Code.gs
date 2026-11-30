@@ -1382,6 +1382,66 @@ function adminVerifyApplication_(session,applicationRef,action,note) {
   return result;
 }
 
+function apiAdminSetVipEntitlement(session, memberId, decision, expiresAtText, reason) {
+  const admin=requireSuperAdmin_(session),memberKey=clean_(memberId,40).toUpperCase(),action=String(decision||'').trim().toUpperCase(),note=clean_(reason,400);
+  if(!/^MPS-(?:[A-F0-9]{8}|[A-F0-9]{10})$/.test(memberKey))throw new Error('ID Member tidak valid.');
+  if(!['GRANT','REVOKE'].includes(action))throw new Error('Keputusan hak VIP tidak valid.');
+  if(!note)throw new Error('Alasan pemberian atau pencabutan hak VIP wajib dicatat.');
+  let expiry=null;
+  if(String(expiresAtText||'').trim()){
+    const value=String(expiresAtText).trim();
+    if(!validDate_(value))throw new Error('Tanggal berakhir VIP harus menggunakan format YYYY-MM-DD.');
+    expiry=Utilities.parseDate(value,'Asia/Jakarta','yyyy-MM-dd');
+    expiry.setHours(23,59,59,999);
+    if(expiry.getTime()<=Date.now())throw new Error('Tanggal berakhir VIP harus berada di masa depan.');
+  }
+  const db=getMemberSheet_(),memberRow=findMemberById_(db,memberKey);
+  if(!memberRow)throw new Error('Member tidak ditemukan.');
+  const member=db.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];
+  if(String(member[MPS_COL.registrationStatus-1])!=='Berhasil'||!memberHasActiveEntitlement_(member))throw new Error('Hak VIP hanya dapat diberikan kepada member MPS yang keanggotaannya aktif dan tervalidasi.');
+  const lock=LockService.getScriptLock();lock.waitLock(15000);
+  let row=0,before=null,now=new Date();
+  try{
+    const sh=getMpsVipEntitlementsSheet_();
+    row=findUniqueMpsTransitionRow_(sh,1,memberKey);
+    if(action==='REVOKE'&&!row)throw new Error('Hak VIP aktif tidak ditemukan untuk dicabut.');
+    if(row)before=sh.getRange(row,1,1,MPS_VIP_ENTITLEMENTS.headers.length).getValues()[0];
+    const next=action==='GRANT'
+      ?[memberKey,'Aktif',now,admin.actorId||admin.role,expiry||'', '',sheetText_(note),now]
+      :before.slice();
+    if(action==='REVOKE'){next[1]='Dicabut';next[5]=now;next[6]=sheetText_(note);next[7]=now;}
+    try{
+      if(row)sh.getRange(row,1,1,MPS_VIP_ENTITLEMENTS.headers.length).setValues([next]);
+      else sh.appendRow(next);
+      SpreadsheetApp.flush();
+    }catch(writeErr){
+      try{if(row&&before)sh.getRange(row,1,1,before.length).setValues([before]);else{const created=findUniqueMpsTransitionRow_(sh,1,memberKey);if(created)sh.deleteRow(created);}}
+      catch(rollbackErr){throw new Error('Perubahan hak VIP gagal dan rollback tidak lengkap. Hentikan percobaan ulang dan rekonsiliasi sheet MPS VIP Entitlements.');}
+      throw writeErr;
+    }
+  }finally{lock.releaseLock();}
+  removeMpsCacheBestEffort_('mps_vipportal_member_'+sha256_(memberKey).slice(0,40),'VIP entitlement changed');
+  removeMpsCacheBestEffort_('mps_public_center_v481','VIP entitlement changed');
+  if(action==='REVOKE')hideMpsVipTickerEventsForMember_(memberKey);
+  let followup={ok:true};
+  if(action==='GRANT'){
+    try{followup=sendVipInvite_(memberKey);}catch(e){followup={ok:false,error:safeErrorMessage_(e)};}
+    if(followup.ok&&followup.queued){try{runMpsVipFollowupQueue_(5);}catch(e){console.error('VIP grant invite queue deferred: '+safeErrorMessage_(e));}}
+  }else{
+    try{
+      const access=getTelegramAccessSheet_(),accessRow=findTelegramAccessByMemberId_(access,memberKey);
+      if(accessRow){
+        const a=access.getRange(accessRow,1,1,11).getValues()[0],group=String(PropertiesService.getScriptProperties().getProperty('MPS_TELEGRAM_VIP_CHAT_ID')||'');
+        if(group&&a[1])enqueueMpsVipFollowup_({taskKey:'vip-revoke-remove:'+memberKey+':'+now.getTime(),intentKey:'vip-entitlement-revoke:'+memberKey+':'+now.getTime(),action:'REMOVE_MEMBER',groupId:group,telegramUserId:String(a[1])});
+        if(group&&a[7])enqueueMpsVipFollowup_({taskKey:'vip-revoke-link:'+memberKey+':'+now.getTime(),intentKey:'vip-entitlement-revoke:'+memberKey+':'+now.getTime(),action:'REVOKE_INVITE',groupId:group,inviteLink:String(a[7])});
+        if(group){try{runMpsVipFollowupQueue_(10);}catch(e){console.error('VIP revoke follow-up deferred: '+safeErrorMessage_(e));}}
+      }
+    }catch(e){followup={ok:false,error:safeErrorMessage_(e)};}
+  }
+  const auditWritten=recordMpsAudit_(admin.role,admin.actorId,'VIP_ENTITLEMENT_'+action,memberKey,'SUCCESS',note);
+  return {ok:true,status:action==='GRANT'?'Aktif':'Dicabut',inviteQueued:!!followup.queued,followupOk:followup.ok!==false,followupError:followup.error||'',auditWarning:auditWritten?'':'Penulisan audit log tidak dapat dikonfirmasi.'};
+}
+
 function apiAdminRetryVipInvite(session, memberId) {
   requireAdmin_(session);
   const memberKey=clean_(memberId,40).toUpperCase();if(!/^MPS-(?:[A-F0-9]{8}|[A-F0-9]{10})$/.test(memberKey))throw new Error('ID Member tidak valid.');
@@ -1438,12 +1498,10 @@ function apiAdminIssuePin(session, memberId) {
     try{activateMemberAfterPin_(memberKey);activationCompleted=true;}
     catch(activeErr){console.error('Member activation after PIN: '+safeErrorMessage_(activeErr));}
   }
-  let inviteResult=null;
-  if(activationCompleted){try{inviteResult=sendVipInvite_(memberKey);}catch(inviteErr){inviteResult={ok:false,error:safeErrorMessage_(inviteErr)};}}
-  const pinAuditResult=!pinCurrent?'DELIVERY_UNCONFIRMED':(activationCompleted&&inviteResult&&inviteResult.ok&&inviteResult.queued?'PARTIAL':(activationCompleted&&inviteResult&&inviteResult.ok?'SUCCESS':'PARTIAL'));
-  const pinAuditDetails='PIN baru dikirim dan penyimpanannya '+(pinCurrent?'terkonfirmasi':'belum terkonfirmasi')+'; aktivasi '+(activationCompleted?'selesai':'belum dapat dipastikan')+'; '+(inviteResult&&inviteResult.ok&&inviteResult.queued?'undangan VIP masuk antrean dan menunggu konfirmasi Telegram.':inviteResult&&inviteResult.ok?'undangan VIP berhasil dikirim.':'undangan VIP belum berhasil dimasukkan ke antrean atau belum dapat dipastikan.')+' Isi PIN tidak dicatat dalam audit.';
+  const pinAuditResult=!pinCurrent?'DELIVERY_UNCONFIRMED':(activationCompleted?'SUCCESS':'PARTIAL');
+  const pinAuditDetails='PIN baru dikirim dan penyimpanannya '+(pinCurrent?'terkonfirmasi':'belum terkonfirmasi')+'; aktivasi '+(activationCompleted?'selesai':'belum dapat dipastikan')+'. Penerbitan PIN tidak memberikan hak VIP dan tidak mengirim undangan grup. Isi PIN tidak dicatat dalam audit.';
   const auditWritten=recordMpsAudit_(adminRole_(session),adminActorRef_(session),'PIN_REISSUED',memberKey,pinAuditResult,pinAuditDetails);
-  const response={ok:!!pinCurrent,delivered:!!pinCurrent,activationCompleted:activationCompleted,inviteSent:!!(inviteResult&&inviteResult.ok&&!inviteResult.queued),inviteQueued:!!(inviteResult&&inviteResult.queued),reconciliationRequired:!!pinCurrent&&!activationCompleted,message:!pinCurrent?'PIN terkirim, tetapi verifikasi penyimpanan PIN belum berhasil. Hubungi admin untuk pemeriksaan.':!activationCompleted?'PIN berhasil dikirim dan tersimpan, tetapi aktivasi member belum dapat dipastikan. Jangan kirim PIN ulang; minta Super Admin memeriksa status aktivasi.':'PIN baru berhasil dikirim secara privat ke Telegram member.'+(inviteResult&&inviteResult.queued?' Undangan VIP masuk antrean dan menunggu konfirmasi pengiriman.':inviteResult&&inviteResult.ok?' Undangan VIP juga dikirim.':inviteResult?' PIN terkirim, tetapi antrean undangan belum berhasil: '+inviteResult.error:'')};
+  const response={ok:!!pinCurrent,delivered:!!pinCurrent,activationCompleted:activationCompleted,inviteSent:false,inviteQueued:false,reconciliationRequired:!!pinCurrent&&!activationCompleted,message:!pinCurrent?'PIN terkirim, tetapi verifikasi penyimpanan PIN belum berhasil. Hubungi admin untuk pemeriksaan.':!activationCompleted?'PIN berhasil dikirim dan tersimpan, tetapi aktivasi member belum dapat dipastikan. Jangan kirim PIN ulang; minta Super Admin memeriksa status aktivasi.':'PIN baru berhasil dikirim secara privat ke Telegram member. Hak VIP, jika diberikan, dikelola secara terpisah oleh Super Admin.'};
   if(!auditWritten)response.auditWarning='Penulisan atau pemeliharaan audit log tidak dapat dikonfirmasi; Super Admin perlu memeriksa MPS Audit Logs.';
   return response;
 }
