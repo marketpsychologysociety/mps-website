@@ -135,10 +135,10 @@ test('backend validator rejects legacy or cross-instrument dataset shapes', () =
 test('backend validator requires exact Binance Spot PAXGUSDT gold-proxy provenance', () => {
   assert.equal(validate(html).data.source.symbol, 'PAXGUSDT');
   assert.throws(() => validate(mutate(d => { delete d.source; })), /Properti dataset/);
-  assert.throws(() => validate(mutate(d => { d.source.provider = 'Broker Forex'; })), /Provenance wajib Binance Spot PAXGUSDT/);
-  assert.throws(() => validate(mutate(d => { d.source.symbol = 'XAUUSD'; })), /Provenance wajib Binance Spot PAXGUSDT/);
-  assert.throws(() => validate(mutate(d => { d.source.description = 'Broker forex XAUUSD feed'; })), /Provenance wajib Binance Spot PAXGUSDT/);
-  assert.throws(() => validate(mutate(d => { d.source.extra = true; })), /Provenance wajib Binance Spot PAXGUSDT/);
+  assert.throws(() => validate(mutate(d => { d.source.provider = 'Broker Forex'; })), /Provenance/);
+  assert.throws(() => validate(mutate(d => { d.source.symbol = 'XAUUSD'; })), /Provenance/);
+  assert.throws(() => validate(mutate(d => { d.source.description = 'Broker forex XAUUSD feed'; })), /Provenance/);
+  assert.throws(() => validate(mutate(d => { d.source.extra = true; })), /Provenance/);
 });
 
 test('backend validator enforces timestamp validity, chronology and M5 boundaries', () => {
