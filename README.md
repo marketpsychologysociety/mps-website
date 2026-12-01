@@ -59,3 +59,13 @@ Sebelum rilis produksi, lakukan:
 6. Uji navigasi, upload bukti, login, Learning, dan Market Pulse pada Android.
 
 **Penting:** Audit statis bukan sertifikasi keamanan dan tidak boleh dilaporkan sebagai pengujian produksi yang telah berhasil.
+
+## Status kandidat rilis MPS v4.8.2 — 1 Desember 2026
+
+- Kandidat backend: `candidates/Code.gs`, versi internal `4.8.2`.
+- Kandidat portal Apps Script: `candidates/Index.html`, penanda frontend `4.8.2`.
+- Konfigurasi publik `config.js` menargetkan backend v4.8.2. Mode pratinjau masih aktif (`previewMode: true`), Public Center nonaktif, dan endpoint formulir serta deposit masih kosong.
+- URL pada `webApp.endpoint` belum dinyatakan terverifikasi oleh pemilik melalui pemeriksaan `/exec?health=1`. Jangan menonaktifkan mode pratinjau atau mengaktifkan formulir sebelum pemilik memverifikasi endpoint tersebut.
+- Trading Journal khusus VIP; endpoint baca dan simpan jurnal pada kandidat backend sama-sama memeriksa hak akses VIP di server.
+- Kandidat belum digabung ke `main` dan belum dipasang ke deployment Apps Script produksi. Uji runtime Apps Script, Google Sheets/Drive, Telegram, dan penerimaan alur Android masih **BELUM DIUJI**.
+- Netlify menggunakan branch produksi `main`; perubahan kandidat di folder backend bukan konten publik Netlify. Deploy Preview PR hanya memvalidasi hasil build situs statis, bukan menjalankan Apps Script.
