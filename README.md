@@ -69,3 +69,4 @@ Sebelum rilis produksi, lakukan:
 - Trading Journal khusus VIP; endpoint baca dan simpan jurnal pada kandidat backend sama-sama memeriksa hak akses VIP di server.
 - Kandidat belum digabung ke `main` dan belum dipasang ke deployment Apps Script produksi. Uji runtime Apps Script, Google Sheets/Drive, Telegram, dan penerimaan alur Android masih **BELUM DIUJI**.
 - Netlify menggunakan branch produksi `main`; perubahan kandidat di folder backend bukan konten publik Netlify. Deploy Preview PR hanya memvalidasi hasil build situs statis, bukan menjalankan Apps Script.
+- News Sync bersifat fail-closed: berita sumber resmi dan item GDELT/agregator tidak otomatis menjadi publik. Item GDELT masuk antrean `Review` dengan akses awal `VIP`; Super Admin dapat mengubah akses tiap berita menjadi `PUBLIC` atau `VIP` secara eksplisit. Teaser publik tetap mensyaratkan status `Published` dan akses `PUBLIC`.
