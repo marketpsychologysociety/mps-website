@@ -231,7 +231,7 @@ test('all member-only data APIs enforce a server-side member session',()=>{
   const functions=[...source.matchAll(/\bfunction\s+([A-Za-z_$][\w$]*)\s*\(/g)];
   const body=name=>{const i=functions.findIndex(m=>m[1]===name);assert.ok(i>=0,name);return source.slice(functions[i].index,functions[i+1]?.index??source.length);};
   for(const name of ['apiGetLearningList','apiGetLearningFile','apiGetMarketPulse','apiGetDashboard','apiGetHeatmap','apiGetMemberIntelligence']) {
-    assert.match(body(name),/requireVipPortal_\(/,name);
+    assert.match(body(name),name==='apiGetMemberIntelligence'?/requireMember_\(/:/requireVipPortal_\(/,name);
   }
 });
 test('direct Market Pulse member API rejects forged or missing sessions before reading Drive data',()=>{
