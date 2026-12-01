@@ -412,7 +412,7 @@ test('member Learning and analytics endpoints enforce per-member request throttl
   };
   for(const [name,key] of Object.entries(expected)){
     const source=body(name);
-    assert.match(source,['apiGetLearningList','apiGetLearningFile','apiMemberSetLearningProgress'].includes(name)?/requireVipPortal_\(/:/requireMember_\(/,name+' must authorize the correct member tier first');
+    assert.match(source,['apiGetLearningList','apiGetLearningFile','apiMemberSetLearningProgress','apiGetDashboard','apiGetHeatmap'].includes(name)?/requireVipPortal_\(/:/requireMember_\(/,name+' must authorize the correct member tier first');
     assert.ok(source.includes(key),name+' must use a per-member throttle key');
     assert.match(source,/consumeRateLimit_\(/,name+' must enforce a request limit');
   }
