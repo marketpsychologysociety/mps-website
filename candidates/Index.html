@@ -1053,7 +1053,7 @@
     if(!main||!nav)return;
     const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
     const COLORS=['#b44dff','#38e1ff','#ff2fd1','#5b6bff','#19c7a0','#ff8a3d','#9b5cff','#1fb6ff','#e03aa8','#6a8dff','#35d6c2','#d46bff'];
-    const btn=el('button',null,'Roda Undian');btn.dataset.page='wheel';nav.appendChild(btn);if(INITIAL_PAGE==='wheel')btn.click();
+    const btn=el('button',null,'Roda Undian');btn.dataset.page='wheel';nav.appendChild(btn);
     const sec=el('section','page');sec.id='page-wheel';
     const head=el('div','section-head'),hl=el('div');hl.append(el('div','eyebrow','MPS VIP Community'),el('h2',null,'Roda Undian Member VIP'));head.append(hl,el('p',null,'Undian dijalankan server · hasil tercatat'));
     const info=el('div','panel');
@@ -1157,6 +1157,7 @@
       go('wheel');load();
     });
     draw([]);
+    if(INITIAL_PAGE==='wheel')btn.click();
   })();
   </script>
   <script id="mps-publicnews-v49">
