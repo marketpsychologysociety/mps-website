@@ -85,6 +85,7 @@ function harness(options={}) {
     sha256_:value=>createHash('sha256').update(String(value)).digest('hex'),
     formatDateForClient_:value=>value instanceof Date?value.toISOString():String(value||''),
     requireMember_:session=>{if(session!=='member-session')throw new Error('MEMBER_SESSION_REQUIRED');return{memberId:'MPS-AAAAAAAAAA'};},
+    requireVipPortal_:session=>{if(session!=='member-session')throw new Error('MEMBER_SESSION_REQUIRED');return{memberId:'MPS-AAAAAAAAAA'};},
     requireAdmin_:session=>{if(session!=='admin-session')throw new Error('ADMIN_SESSION_REQUIRED');return{actorId:'admin-1',role:'ADMIN'};},
     requireSuperAdmin_:session=>{if(session!=='super-session')throw new Error('SUPER_ADMIN_REQUIRED');return{actorId:'super-1',role:'SUPER_ADMIN'};},
     adminActorRef_:()=> 'super-1',
