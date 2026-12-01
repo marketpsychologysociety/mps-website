@@ -30,6 +30,7 @@ function joinHarness(fetchImpl){
  const memberSheet={getRange:()=>({getValues:()=>[memberRow]})};
  const context={
   console,MPS:{headers:new Array(30)},MPS_COL:{id:1,registrationStatus:8,depositStatus:15},
+   hasActiveMpsVipEntitlement_:()=>true,
   PropertiesService:{getScriptProperties:()=>({getProperty:key=>({MPS_TELEGRAM_VIP_CHAT_ID:'-1001234567890',MPS_TELEGRAM_BOT_TOKEN:'123456:TEST_TOKEN_NOT_REAL'})[key]||''})},
   getTelegramAccessSheet_:()=>accessSheet,findUniqueMpsTransitionRow_:(sheet,col,value)=>sheet===accessSheet?2:2,
   getMemberSheet_:()=>memberSheet,
@@ -192,6 +193,7 @@ test('in-lock resolver selects ACTIVE with real safe member name and ticker only
  const access={getRange:()=>({getValues:()=>[accessData]})},db={getRange:()=>({getValues:()=>[memberData]})};
  const context={
   MPS:{headers:new Array(30)},MPS_COL:{id:1,registrationStatus:8,depositStatus:15,accountName:9,nickname:3},
+   hasActiveMpsVipEntitlement_:()=>true,
   getMpsExistingVipAccessSheetForTransition_:()=>access,getMemberSheet_:()=>db,
   findUniqueMpsTransitionRow_:(sheet,col,value)=>sheet===access?2:2,
   clean_:v=>String(v),isSafePublicIdentity_:()=>true
@@ -207,6 +209,7 @@ test('unauthorized active member is DENIED and ticker is suppressed',()=>{
  const access={getRange:()=>({getValues:()=>[accessData]})},db={getRange:()=>({getValues:()=>[memberData]})};
  const context={
   MPS:{headers:new Array(30)},MPS_COL:{id:1,registrationStatus:8,depositStatus:15,accountName:9,nickname:3},
+   hasActiveMpsVipEntitlement_:()=>true,
   getMpsExistingVipAccessSheetForTransition_:()=>access,getMemberSheet_:()=>db,
   findUniqueMpsTransitionRow_:()=>2,clean_:v=>String(v),isSafePublicIdentity_:()=>true
  };
@@ -261,9 +264,10 @@ test('sendVipInvite_ getChatMember observation never writes VIP status',()=>{
   getTelegramAccessSheet_:()=>access,findTelegramAccessByMemberId_:()=>2,
   getMemberSheet_:()=>db,findMemberById_:()=>2,
   MPS:{headers:new Array(30)},MPS_COL:{registrationStatus:8,depositStatus:15},
+   hasActiveMpsVipEntitlement_:()=>true,
   UrlFetchApp:{fetch:()=>({})},
   parseTelegramResponse_:()=>({ok:true,result:{status:'member',is_member:true}}),
-  sha256_:()=> 'a'.repeat(64),safeErrorMessage_:e=>String(e&&e.message||e),console
+  sha256_:()=> 'a'.repeat(64),safeErrorMessage_:error=>String(error&&error.message||error),console
  };
  vm.createContext(context);vm.runInContext(source,context,{timeout:1000});
  const result=context.sendVipInvite_(memberId);
@@ -373,6 +377,7 @@ test('unauthorized restricted member with is_member=true is also scheduled for r
  const access={getRange:()=>({getValues:()=>[accessData]})},db={getRange:()=>({getValues:()=>[memberData]})};
  const context={
   MPS:{headers:new Array(30)},MPS_COL:{id:1,registrationStatus:8,depositStatus:15,accountName:9,nickname:3},
+   hasActiveMpsVipEntitlement_:()=>true,
   getMpsExistingVipAccessSheetForTransition_:()=>access,getMemberSheet_:()=>db,
   findUniqueMpsTransitionRow_:()=>2,clean_:v=>String(v),isSafePublicIdentity_:()=>true
  };
@@ -406,7 +411,8 @@ function auditPruneHarness({allKeyed=false}={}) {
   }),
   deleteRows:(start,count)=>rows.splice(start-1,count)
  };
- const context={MPS_AUDIT_LOGS:{sheet:'MPS Audit Logs',headers:['Timestamp','Actor Role','Actor Ref','Action','Target Ref','Result','Details']},getMpsContentSheet_:()=>sheet,clean_:v=>String(v),sheetText_:v=>String(v),cleanNewsText_:v=>String(v),safeErrorMessage_:e=>String(e),console};
+ const context={MPS_VIP_ENTITLEMENTS:{sheet:'MPS VIP Entitlements',headers:['Member ID','Status','Granted At','Granted By','Expires At','Revoked At','Reason','Updated At']},
+  MPS_AUDIT_LOGS:{sheet:'MPS Audit Logs',headers:['Timestamp','Actor Role','Actor Ref','Action','Target Ref','Result','Details']},getMpsContentSheet_:()=>sheet,clean_:v=>String(v),sheetText_:v=>String(v),cleanNewsText_:v=>String(v),safeErrorMessage_:e=>String(e),console};
  vm.createContext(context);vm.runInContext(extract('recordMpsAudit_','apiAdminCheckSystemConfiguration'),context,{timeout:1000});
  return{run:()=>context.recordMpsAudit_('ADMIN','actor','ACTION','target','SUCCESS','detail'),rows};
 }
@@ -438,6 +444,7 @@ function schemaPreflightHarness(headers,{sheetExists=true,adminAllowed=true,stor
  const ss={getSheetByName:name=>name==='Database Member'?(sheetExists?dbSheet:null):(storageSheets[name]||null)};
  const context={
   MPS:{headers:[...legacyMemberHeaders,...appendedMemberHeaders]},
+  MPS_VIP_ENTITLEMENTS:{sheet:'MPS VIP Entitlements',headers:['Member ID','Status','Granted At','Granted By','Expires At','Revoked At','Reason','Updated At']},
   MPS_AUDIT_LOGS:{sheet:'MPS Audit Logs',headers:['Timestamp','Actor Role','Actor Ref','Action','Target Ref','Result','Details']},
   MPS_VIP_TICKER_EVENTS:{sheet:'MPS VIP Ticker Events',headers:['Event ID','Created At','Member ID','Member Name','Event Text','Status']},
   requireSuperAdmin_:()=>{if(!adminAllowed)throw new Error('SUPER_ADMIN_REQUIRED');},
@@ -452,6 +459,7 @@ function schemaPreflightHarness(headers,{sheetExists=true,adminAllowed=true,stor
 }
 function storageInspectorHarness(storageSheets={}) {
  const context={
+  MPS_VIP_ENTITLEMENTS:{sheet:'MPS VIP Entitlements',headers:['Member ID','Status','Granted At','Granted By','Expires At','Revoked At','Reason','Updated At']},
   MPS_AUDIT_LOGS:{sheet:'MPS Audit Logs',headers:['Timestamp','Actor Role','Actor Ref','Action','Target Ref','Result','Details']},
   MPS_VIP_TICKER_EVENTS:{sheet:'MPS VIP Ticker Events',headers:['Event ID','Created At','Member ID','Member Name','Event Text','Status']},
   vmSheets:storageSheets
@@ -470,7 +478,7 @@ test('read-only schema preflight recognizes exact 30-column v4.8 schema and all-
  const h=schemaPreflightHarness([...legacyMemberHeaders,...appendedMemberHeaders]);
  const result=h.run();
  assert.equal(result.ok,true);assert.equal(result.state,'READY_30');assert.equal(result.appendable,false);assert.equal(result.provisioningReady,true);
- assert.equal(result.provisioningChecks.length,7);
+ assert.equal(result.provisioningChecks.length,8);
  assert.deepEqual(h.stats(),{reads:1,writes:0,locks:0});
 });
 test('read-only schema preflight blocks provisioning when an existing storage sheet has a mismatched header',()=>{
@@ -495,7 +503,7 @@ test('read-only schema preflight enforces super-admin before reading database',(
 });
 test('storage schema inspector accepts missing tabs and exact legacy/effect-key schemas but rejects duplicate effect keys',()=>{
  const empty=storageInspectorHarness();
- assert.equal(empty.ok,true);assert.equal(empty.checks.length,7);
+ assert.equal(empty.ok,true);assert.equal(empty.checks.length,8);
  const keyedHeaders=['Timestamp','Actor Role','Actor Ref','Action','Target Ref','Result','Details','Effect Key'];
  const audit={getLastRow:()=>3,getLastColumn:()=>8,getRange:(row,col,nr,nc)=>({getDisplayValues:()=>row===1?[keyedHeaders]:[['same'],['same']]})};
  const bad=storageInspectorHarness({'MPS Audit Logs':audit});
@@ -533,6 +541,7 @@ function vipProvisionHarness({badVipHeader=false,badMemberHeader=false}={}) {
  };
  const context={
   MPS:{headers:[...legacyMemberHeaders,...appendedMemberHeaders]},
+  MPS_VIP_ENTITLEMENTS:{sheet:'MPS VIP Entitlements',headers:['Member ID','Status','Granted At','Granted By','Expires At','Revoked At','Reason','Updated At']},
   MPS_AUDIT_LOGS:{sheet:'MPS Audit Logs',headers:['Timestamp','Actor Role','Actor Ref','Action','Target Ref','Result','Details']},
   MPS_VIP_TICKER_EVENTS:{sheet:'MPS VIP Ticker Events',headers:['Event ID','Created At','Member ID','Member Name','Event Text','Status']},
   requireSuperAdmin_:()=>true,
@@ -558,7 +567,7 @@ test('VIP provisioning verifies member schema, creates the webhook journal and d
  const h=vipProvisionHarness();
  const result=h.run();
  assert.equal(result.ok,true);
- assert.deepEqual(h.stats(),{inserts:4,flushes:4,telegramAccessCalls:1,contentCalls:2,migrations:2,memberSheetCalls:1,triggerCreates:1});
+ assert.deepEqual(h.stats(),{inserts:5,flushes:5,telegramAccessCalls:1,contentCalls:3,migrations:2,memberSheetCalls:1,triggerCreates:1});
 });
 test('candidate Index exposes guarded migration controls only for super-admin and requires explicit confirmations',()=>{
  assert.match(candidateIndex,/<section class="panel" id="memberSchemaMaintenance" data-super-admin-only/);

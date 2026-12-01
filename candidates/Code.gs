@@ -97,116 +97,6 @@ function isMpsPublicCenterEnabled_() {
 }
 
 /** Web app entry point. */
-/** Owner-only one-time bootstrap for distinct Admin/Super Admin credentials and MFA. */
-function initializeMPSAdmin_() {
-  const props=PropertiesService.getScriptProperties();
-  const scriptId=ScriptApp.getScriptId();
-  const scriptFile=DriveApp.getFileById(scriptId);
-  const owner=scriptFile&&scriptFile.getOwner();
-  const ownerEmail=owner&&owner.getEmail?String(owner.getEmail()||'').trim().toLowerCase():'';
-  const actorEmail=String(Session.getEffectiveUser().getEmail()||'').trim().toLowerCase();
-  if(!ownerEmail||!actorEmail||ownerEmail!==actorEmail)
-    throw new Error('Bootstrap hanya boleh dijalankan oleh pemilik file Apps Script dari editor. Akses owner tidak dapat diverifikasi.');
-
-  const adminToken=String(props.getProperty('MPS_ADMIN_TOKEN')||'');
-  let classes=0;
-  if(/[a-z]/.test(adminToken))classes++;
-  if(/[A-Z]/.test(adminToken))classes++;
-  if(/[0-9]/.test(adminToken))classes++;
-  if(/[^A-Za-z0-9]/.test(adminToken))classes++;
-  if(adminToken.length<32||classes<3)
-    throw new Error('MPS_ADMIN_TOKEN yang sudah ada belum memenuhi syarat minimal 32 karakter dan 3 kelompok karakter. Bootstrap dibatalkan tanpa perubahan.');
-
-  const protectedKeys=[
-    'MPS_SUPER_ADMIN_TOKEN','MPS_ADMIN_TOTP_SECRET','MPS_SUPER_ADMIN_TOTP_SECRET',
-    'MPS_ADMIN_TOTP_LAST_STEP','MPS_SUPER_ADMIN_TOTP_LAST_STEP',
-    'MPS_OWNER_BOOTSTRAP_STATE','MPS_OWNER_BOOTSTRAP_COMPLETED_AT','MPS_OWNER_BOOTSTRAP_FILE_ID'
-  ];
-  const alreadyConfigured=protectedKeys.filter(function(key){return props.getProperty(key)!==null;});
-  if(alreadyConfigured.length)
-    throw new Error('Bootstrap tidak dijalankan: konfigurasi Admin/MFA atau penanda bootstrap sudah ada. Tidak ada properti yang ditimpa.');
-
-  function randomHex(uuidCount) {
-    let out='';
-    for(let i=0;i<uuidCount;i++)out+=Utilities.getUuid().replace(/-/g,'').toLowerCase();
-    if(!/^[a-f0-9]+$/.test(out))throw new Error('Sumber acak tidak valid.');
-    return out;
-  }
-  function toBase32(hex) {
-    const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-    let buffer=0,bits=0,out='';
-    for(let i=0;i<hex.length;i+=2){
-      buffer=(buffer<<8)|parseInt(hex.substr(i,2),16);
-      bits+=8;
-      while(bits>=5){bits-=5;out+=alphabet.charAt((buffer>>bits)&31);}
-    }
-    if(bits>0)out+=alphabet.charAt((buffer<<(5-bits))&31);
-    return out;
-  }
-  const superAdminToken='MPS-'+randomHex(3)+'!';
-  const adminTotpSecret=toBase32(randomHex(2).slice(0,40));
-  const superTotpSecret=toBase32(randomHex(2).slice(0,40));
-  if(superAdminToken===adminToken||adminTotpSecret===superTotpSecret||
-     !isValidTotpSecret_(adminTotpSecret)||!isValidTotpSecret_(superTotpSecret))
-    throw new Error('Pembuatan kredensial awal gagal pada pemeriksaan internal. Tidak ada perubahan dilakukan.');
-
-  const createdAt=new Date().toISOString();
-  const fileName='MPS-ADMIN-BOOTSTRAP-ONE-TIME-'+createdAt.replace(/[:.]/g,'-')+'.txt';
-  const handoff=[
-    'MARKET PSYCHOLOGY SOCIETY — ONE-TIME ADMIN CREDENTIAL HANDOFF',
-    'Dibuat: '+createdAt,
-    '',
-    'SIMPAN kredensial ini di tempat aman. Jangan kirim melalui chat, email, atau grup.',
-    'Setelah berhasil login dan mencatat secret MFA di aplikasi Authenticator, hapus file ini dari Drive.',
-    '',
-    'ADMIN PASSWORD: (tidak dibuat ulang; gunakan MPS_ADMIN_TOKEN yang sudah tersimpan)',
-    '',
-    'SUPER ADMIN PASSWORD:',
-    superAdminToken,
-    '',
-    'ADMIN MFA — masukkan secret Base32 ini ke aplikasi Authenticator:',
-    adminTotpSecret,
-    '',
-    'SUPER ADMIN MFA — masukkan secret Base32 ini ke aplikasi Authenticator:',
-    superTotpSecret,
-    '',
-    'Akun Admin dan Super Admin menggunakan password dan secret MFA yang berbeda.',
-    'Jangan bagikan akses ke file ini. Jika file tidak dapat dibuka sebagai PRIVATE, bootstrap seharusnya dibatalkan.'
-  ].join('\n');
-
-  let handoffFile=null;
-  try {
-    props.setProperty('MPS_OWNER_BOOTSTRAP_STATE','PREPARING');
-    handoffFile=DriveApp.createFile(fileName,handoff,MimeType.PLAIN_TEXT);
-    handoffFile.setSharing(DriveApp.Access.PRIVATE,DriveApp.Permission.NONE);
-    if(String(handoffFile.getSharingAccess())!==String(DriveApp.Access.PRIVATE))
-      throw new Error('File serah-terima kredensial tidak dapat dipastikan PRIVATE.');
-
-    props.setProperty('MPS_SUPER_ADMIN_TOKEN',superAdminToken);
-    props.setProperty('MPS_ADMIN_TOTP_SECRET',adminTotpSecret);
-    props.setProperty('MPS_SUPER_ADMIN_TOTP_SECRET',superTotpSecret);
-    props.setProperty('MPS_OWNER_BOOTSTRAP_FILE_ID',handoffFile.getId());
-    props.setProperty('MPS_OWNER_BOOTSTRAP_COMPLETED_AT',createdAt);
-    props.deleteProperty('MPS_OWNER_BOOTSTRAP_STATE');
-
-    const url=handoffFile.getUrl();
-    Logger.log('MPS Admin bootstrap selesai. Buka file kredensial privat milik owner: '+url);
-    return {ok:true,message:'Bootstrap selesai. Buka file Drive privat yang dibuat untuk owner; URL juga tersedia di Execution log.',fileUrl:url};
-  } catch(err) {
-    const cleanupErrors=[];
-    [
-      'MPS_SUPER_ADMIN_TOKEN','MPS_ADMIN_TOTP_SECRET','MPS_SUPER_ADMIN_TOTP_SECRET',
-      'MPS_OWNER_BOOTSTRAP_FILE_ID','MPS_OWNER_BOOTSTRAP_COMPLETED_AT','MPS_OWNER_BOOTSTRAP_STATE'
-    ].forEach(function(key){
-      try{props.deleteProperty(key);}catch(cleanErr){cleanupErrors.push(key);}
-    });
-    if(handoffFile)try{handoffFile.setTrashed(true);}catch(fileErr){cleanupErrors.push('private handoff file');}
-    if(cleanupErrors.length)
-      throw new Error('Bootstrap gagal dan pembersihan tidak lengkap: '+cleanupErrors.join(', ')+'. Hentikan percobaan ulang dan audit Script Properties serta Drive secara manual.');
-    throw new Error('Bootstrap gagal; perubahan baru telah dibersihkan. '+String(err&&err.message||err));
-  }
-}
-
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (p.publicCenter === '1') {
@@ -396,6 +286,30 @@ function findMpsApplicationRowByMember_(sh,id) {
 function getMpsMemberLinksSheet_() { return getMpsSheetStrict_(MPS_MEMBER_LINKS.sheet,MPS_MEMBER_LINKS.headers); }
 function getMpsRequestLedgerSheet_() { return getMpsSheetStrict_(MPS_REQUEST_LEDGER.sheet,MPS_REQUEST_LEDGER.headers); }
 function getMpsMembershipPlansSheet_() { return getMpsSheetStrict_(MPS_MEMBERSHIP_PLANS.sheet,MPS_MEMBERSHIP_PLANS.headers); }
+function getMpsVipEntitlementsSheet_() { return getMpsSheetStrict_(MPS_VIP_ENTITLEMENTS.sheet,MPS_VIP_ENTITLEMENTS.headers); }
+function getMpsVipEntitlementState_(memberId) {
+  const ss=openDatabase_(),sh=ss.getSheetByName(MPS_VIP_ENTITLEMENTS.sheet);
+  if(!sh||sh.getLastRow()<2)return {active:false,row:0,reason:'NO_ENTITLEMENT'};
+  const actual=sh.getRange(1,1,1,MPS_VIP_ENTITLEMENTS.headers.length).getDisplayValues()[0].map(function(v){return String(v||'').trim();});
+  if(MPS_VIP_ENTITLEMENTS.headers.some(function(h,i){return actual[i]!==h;}))throw new Error('Struktur VIP Entitlements tidak cocok. Akses VIP dihentikan.');
+  const row=findUniqueMpsTransitionRow_(sh,1,String(memberId||''));
+  if(!row)return {active:false,row:0,reason:'NO_ENTITLEMENT'};
+  const values=sh.getRange(row,1,1,MPS_VIP_ENTITLEMENTS.headers.length).getValues()[0];
+  const status=String(values[1]||'').trim(),grantedAt=values[2],grantedBy=String(values[3]||'').trim(),expiresAt=values[4];
+  const validGrantDate=grantedAt instanceof Date&&!isNaN(grantedAt.getTime());
+  let notExpired=true;
+  if(expiresAt!==''&&expiresAt!=null){const expiry=expiresAt instanceof Date?expiresAt:new Date(expiresAt);notExpired=!isNaN(expiry.getTime())&&expiry.getTime()>=Date.now();}
+  const active=status==='Aktif'&&validGrantDate&&!!grantedBy&&notExpired;
+  return {active:active,row:row,values:values,reason:active?'ACTIVE':status||'INVALID'};
+}
+function hasActiveMpsVipEntitlement_(memberId) { return getMpsVipEntitlementState_(memberId).active===true; }
+function hideMpsVipTickerEventsForMember_(memberId) {
+  const sh=getMpsContentSheet_(MPS_VIP_TICKER_EVENTS.sheet,MPS_VIP_TICKER_EVENTS.headers);
+  if(!sh||sh.getLastRow()<2)return 0;
+  const rows=sh.getRange(2,1,sh.getLastRow()-1,MPS_VIP_TICKER_EVENTS.headers.length).getDisplayValues();let hidden=0;
+  rows.forEach(function(r,i){if(String(r[2]||'')===String(memberId)&&String(r[5]||'')==='Visible'){sh.getRange(i+2,6).setValue('Hidden');hidden++;}});
+  return hidden;
+}
 function getMpsRegularPaymentsSheet_() { return getMpsSheetStrict_(MPS_REGULAR_PAYMENTS.sheet,MPS_REGULAR_PAYMENTS.headers); }
 function getMpsRegularRenewalsSheet_() { return getMpsSheetStrict_(MPS_REGULAR_RENEWALS.sheet,MPS_REGULAR_RENEWALS.headers); }
 function findMpsPlanRow_(sh,applicationRef) {
@@ -818,12 +732,37 @@ function mpsRegularMemberState_(memberRow,allowPendingActivation){
   const active=approved&&planStatus==='Aktif'&&Number.isFinite(expiry.getTime())&&expiry.getTime()>Date.now();
   return {isRegular:true,active:active,approved:approved&&(active||(allowPendingActivation&&pending)),pending:pending,expired:approved&&planStatus==='Aktif'&&Number.isFinite(expiry.getTime())&&expiry.getTime()<=Date.now(),planRow:planRow,paymentRow:paymentRow,expiry:expiry};
 }
+function getMpsActiveIbPlanState_(memberRow) {
+  const ref=String(memberRow&&memberRow[24]||'').trim().toUpperCase();
+  if(!/^MPS-APP-[A-F0-9]{20}$/.test(ref))return {isActiveIb:false,verified:false,active:false,planRow:0};
+  const plans=getMpsMembershipPlansSheet_(),row=findUniqueMpsTransitionRow_(plans,1,ref);
+  if(!row)return {isActiveIb:false,verified:false,active:false,planRow:0};
+  const values=plans.getRange(row,1,1,MPS_MEMBERSHIP_PLANS.headers.length).getValues()[0];
+  const isActiveIb=String(values[1]||'').toUpperCase()==='ACTIVE_IB';
+  if(!isActiveIb)return {isActiveIb:false,verified:false,active:false,planRow:row,values:values};
+  const verified=String(values[4]||'')==='Terverifikasi',status=String(values[7]||'');
+  let notExpired=true;
+  if(values[9]!==''&&values[9]!=null){const expiry=values[9] instanceof Date?values[9]:new Date(values[9]);notExpired=!isNaN(expiry.getTime())&&expiry.getTime()>Date.now();}
+  return {isActiveIb:true,verified:verified,active:verified&&status==='Aktif'&&notExpired,approvedForActivation:verified&&['Menunggu Deposit','Menunggu Aktivasi','Aktif'].includes(status),planRow:row,values:values,status:status};
+}
+
 function memberHasActiveEntitlement_(memberRow){
-  if(String(memberRow[MPS_COL.depositStatus-1]||'')==='Disetujui')return true;
+  const depositStatus=String(memberRow&&memberRow[MPS_COL.depositStatus-1]||'');
+  if(depositStatus==='Disetujui'){
+    if(!String(memberRow[24]||'').trim())return false;
+    const ib=getMpsActiveIbPlanState_(memberRow);
+    return ib.isActiveIb&&ib.active;
+  }
   return mpsRegularMemberState_(memberRow,false).active;
 }
+
 function memberHasApprovedPaymentForActivation_(memberRow){
-  if(String(memberRow[MPS_COL.depositStatus-1]||'')==='Disetujui')return true;
+  const depositStatus=String(memberRow&&memberRow[MPS_COL.depositStatus-1]||'');
+  if(depositStatus==='Disetujui'){
+    if(!String(memberRow[24]||'').trim())return false;
+    const ib=getMpsActiveIbPlanState_(memberRow);
+    return ib.isActiveIb&&ib.approvedForActivation;
+  }
   return mpsRegularMemberState_(memberRow,true).approved;
 }
 
@@ -836,7 +775,8 @@ function activateMemberAfterPin_(memberId) {
     memberBefore=memberSheet.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];
     const isRegularMember=String(memberBefore[MPS_COL.depositStatus-1])==='Tidak Berlaku - Regular QRIS';
     const regularState=isRegularMember?mpsRegularMemberState_(memberBefore,true):{isRegular:false,approved:false};
-    if(String(memberBefore[MPS_COL.depositStatus-1])!=='Disetujui'&&!regularState.approved)throw new Error('Pembayaran atau deposit belum disetujui; aktivasi ditolak.');
+    const ibState=!isRegularMember&&String(memberBefore[MPS_COL.depositStatus-1])==='Disetujui'?getMpsActiveIbPlanState_(memberBefore):{isActiveIb:false,verified:false,active:false,approvedForActivation:false};
+    if(!memberHasApprovedPaymentForActivation_(memberBefore))throw new Error('Pembayaran/deposit belum disetujui atau status Exness IB belum terverifikasi; aktivasi ditolak.');
     if(PropertiesService.getScriptProperties().getProperty('MPS_PIN_DELIVERED_'+memberId)!=='1')throw new Error('Pengiriman PIN belum terkonfirmasi.');
     const memberApplicationRef=String(memberBefore[24]||'');
     if(isRegularMember){
@@ -845,6 +785,13 @@ function activateMemberAfterPin_(memberId) {
       if(!planRow)throw new Error('Ledger paket Regular tidak ditemukan; aktivasi dibatalkan tanpa mengubah status member.');
       planSnapshot=planSheet.getRange(planRow,1,1,MPS_MEMBERSHIP_PLANS.headers.length).getValues()[0];
       if(String(planSnapshot[0]||'')!==memberApplicationRef||String(planSnapshot[1]||'')!=='REGULAR'||Number(planSnapshot[3]||0)!==100000||!['Menunggu Aktivasi','Aktif'].includes(String(planSnapshot[7]||'')))throw new Error('Status atau relasi ledger Regular tidak cocok; aktivasi dibatalkan.');
+    }else if(ibState.isActiveIb){
+      planSheet=getMpsMembershipPlansSheet_();planRow=Number(ibState.planRow||findMpsPlanRow_(planSheet,memberApplicationRef));
+      if(!planRow)throw new Error('Ledger Active IB tidak ditemukan; aktivasi dibatalkan tanpa mengubah status member.');
+      planSnapshot=planSheet.getRange(planRow,1,1,MPS_MEMBERSHIP_PLANS.headers.length).getValues()[0];
+      if(String(planSnapshot[0]||'')!==memberApplicationRef||String(planSnapshot[1]||'')!=='ACTIVE_IB'||String(planSnapshot[4]||'')!=='Terverifikasi'||!['Menunggu Deposit','Menunggu Aktivasi','Aktif'].includes(String(planSnapshot[7]||'')))throw new Error('Verifikasi Exness IB atau status ledger tidak cocok; aktivasi dibatalkan.');
+    }else if(String(memberBefore[MPS_COL.depositStatus-1])==='Disetujui'&&memberApplicationRef){
+      throw new Error('Ledger Active IB tidak ditemukan atau tidak valid; aktivasi dibatalkan.');
     }
     const existingApplicationSheet=openDatabase_().getSheetByName(MPS_APPLICATIONS.sheet);
     if(existingApplicationSheet){apps=getMpsApplicationsSheet_();appRow=findMpsApplicationRowByMember_(apps,memberId);}
@@ -875,7 +822,12 @@ function activateMemberAfterPin_(memberId) {
       memberSheet.getRange(memberRow,1,1,MPS.headers.length).setValues([memberNext]);
       if(appRow){apps.getRange(appRow,8).setValue('Berhasil');apps.getRange(appRow,15).setValue(now);}
       if(depRow){depSheet.getRange(depRow,10).setValue('Berhasil');depSheet.getRange(depRow,14).setValue(now);}
-      if(planRow&&String(planSnapshot[7]||'')==='Menunggu Aktivasi'){planSheet.getRange(planRow,8).setValue('Aktif');planSheet.getRange(planRow,9).setValue(now);planSheet.getRange(planRow,10).setValue(new Date(now.getTime()+30*86400000));planSheet.getRange(planRow,12).setValue(now);}
+      if(planRow&&String(planSnapshot[7]||'')!=='Aktif'){
+        planSheet.getRange(planRow,8).setValue('Aktif');
+        if(isRegularMember){planSheet.getRange(planRow,9).setValue(now);planSheet.getRange(planRow,10).setValue(new Date(now.getTime()+30*86400000));}
+        else if(ibState.isActiveIb){planSheet.getRange(planRow,9).setValue(now);planSheet.getRange(planRow,10).clearContent();}
+        planSheet.getRange(planRow,12).setValue(now);
+      }
     }catch(writeErr){
       const rollbackErrors=[];
       if(depRow&&depSnapshot)try{depSheet.getRange(depRow,1,1,depSnapshot.length).setValues([depSnapshot]);}catch(e){rollbackErrors.push('deposit: '+safeErrorMessage_(e));}
@@ -940,6 +892,115 @@ function getAdminSession_(session) {
 function adminRole_(session) { return getAdminSession_(session).role; }
 function adminActorRef_(session) { return getAdminSession_(session).actorId; }
 function requireAdmin_(session) { return getAdminSession_(session); }
+
+function initializeMPSAdmin_() {
+  const props=PropertiesService.getScriptProperties();
+  const scriptId=ScriptApp.getScriptId();
+  const scriptFile=DriveApp.getFileById(scriptId);
+  const owner=scriptFile&&scriptFile.getOwner();
+  const ownerEmail=owner&&owner.getEmail?String(owner.getEmail()||'').trim().toLowerCase():'';
+  const actorEmail=String(Session.getEffectiveUser().getEmail()||'').trim().toLowerCase();
+  if(!ownerEmail||!actorEmail||ownerEmail!==actorEmail)
+    throw new Error('Bootstrap hanya boleh dijalankan oleh pemilik file Apps Script dari editor. Akses owner tidak dapat diverifikasi.');
+
+  const adminToken=String(props.getProperty('MPS_ADMIN_TOKEN')||'');
+  let classes=0;
+  if(/[a-z]/.test(adminToken))classes++;
+  if(/[A-Z]/.test(adminToken))classes++;
+  if(/[0-9]/.test(adminToken))classes++;
+  if(/[^A-Za-z0-9]/.test(adminToken))classes++;
+  if(adminToken.length<32||classes<3)
+    throw new Error('MPS_ADMIN_TOKEN yang sudah ada belum memenuhi syarat minimal 32 karakter dan 3 kelompok karakter. Bootstrap dibatalkan tanpa perubahan.');
+
+  const protectedKeys=[
+    'MPS_SUPER_ADMIN_TOKEN','MPS_ADMIN_TOTP_SECRET','MPS_SUPER_ADMIN_TOTP_SECRET',
+    'MPS_ADMIN_TOTP_LAST_STEP','MPS_SUPER_ADMIN_TOTP_LAST_STEP',
+    'MPS_OWNER_BOOTSTRAP_STATE','MPS_OWNER_BOOTSTRAP_COMPLETED_AT','MPS_OWNER_BOOTSTRAP_FILE_ID'
+  ];
+  const alreadyConfigured=protectedKeys.filter(function(key){return props.getProperty(key)!==null;});
+  if(alreadyConfigured.length)
+    throw new Error('Bootstrap tidak dijalankan: konfigurasi Admin/MFA atau penanda bootstrap sudah ada. Tidak ada properti yang ditimpa.');
+
+  function randomHex(uuidCount) {
+    let out='';
+    for(let i=0;i<uuidCount;i++)out+=Utilities.getUuid().replace(/-/g,'').toLowerCase();
+    if(!/^[a-f0-9]+$/.test(out))throw new Error('Sumber acak tidak valid.');
+    return out;
+  }
+  function toBase32(hex) {
+    const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    let buffer=0,bits=0,out='';
+    for(let i=0;i<hex.length;i+=2){
+      buffer=(buffer<<8)|parseInt(hex.substr(i,2),16);
+      bits+=8;
+      while(bits>=5){bits-=5;out+=alphabet.charAt((buffer>>bits)&31);}
+    }
+    if(bits>0)out+=alphabet.charAt((buffer<<(5-bits))&31);
+    return out;
+  }
+  const superAdminToken='MPS-'+randomHex(3)+'!';
+  const adminTotpSecret=toBase32(randomHex(2).slice(0,40));
+  const superTotpSecret=toBase32(randomHex(2).slice(0,40));
+  if(superAdminToken===adminToken||adminTotpSecret===superTotpSecret||
+     !isValidTotpSecret_(adminTotpSecret)||!isValidTotpSecret_(superTotpSecret))
+    throw new Error('Pembuatan kredensial awal gagal pada pemeriksaan internal. Tidak ada perubahan dilakukan.');
+
+  const createdAt=new Date().toISOString();
+  const fileName='MPS-ADMIN-BOOTSTRAP-ONE-TIME-'+createdAt.replace(/[:.]/g,'-')+'.txt';
+  const handoff=[
+    'MARKET PSYCHOLOGY SOCIETY — ONE-TIME ADMIN CREDENTIAL HANDOFF',
+    'Dibuat: '+createdAt,
+    '',
+    'SIMPAN kredensial ini di tempat aman. Jangan kirim melalui chat, email, atau grup.',
+    'Setelah berhasil login dan mencatat secret MFA di aplikasi Authenticator, hapus file ini dari Drive.',
+    '',
+    'ADMIN PASSWORD: (tidak dibuat ulang; gunakan MPS_ADMIN_TOKEN yang sudah tersimpan)',
+    '',
+    'SUPER ADMIN PASSWORD:',
+    superAdminToken,
+    '',
+    'ADMIN MFA — masukkan secret Base32 ini ke aplikasi Authenticator:',
+    adminTotpSecret,
+    '',
+    'SUPER ADMIN MFA — masukkan secret Base32 ini ke aplikasi Authenticator:',
+    superTotpSecret,
+    '',
+    'Akun Admin dan Super Admin menggunakan password dan secret MFA yang berbeda.',
+    'Jangan bagikan akses ke file ini. Jika file tidak dapat dibuka sebagai PRIVATE, bootstrap seharusnya dibatalkan.'
+  ].join('\n');
+
+  let handoffFile=null;
+  try {
+    props.setProperty('MPS_OWNER_BOOTSTRAP_STATE','PREPARING');
+    handoffFile=DriveApp.createFile(fileName,handoff,MimeType.PLAIN_TEXT);
+    handoffFile.setSharing(DriveApp.Access.PRIVATE,DriveApp.Permission.NONE);
+    if(String(handoffFile.getSharingAccess())!==String(DriveApp.Access.PRIVATE))
+      throw new Error('File serah-terima kredensial tidak dapat dipastikan PRIVATE.');
+
+    props.setProperty('MPS_SUPER_ADMIN_TOKEN',superAdminToken);
+    props.setProperty('MPS_ADMIN_TOTP_SECRET',adminTotpSecret);
+    props.setProperty('MPS_SUPER_ADMIN_TOTP_SECRET',superTotpSecret);
+    props.setProperty('MPS_OWNER_BOOTSTRAP_FILE_ID',handoffFile.getId());
+    props.setProperty('MPS_OWNER_BOOTSTRAP_COMPLETED_AT',createdAt);
+    props.deleteProperty('MPS_OWNER_BOOTSTRAP_STATE');
+
+    const url=handoffFile.getUrl();
+    Logger.log('MPS Admin bootstrap selesai. Buka file kredensial privat milik owner: '+url);
+    return {ok:true,message:'Bootstrap selesai. Buka file Drive privat yang dibuat untuk owner; URL juga tersedia di Execution log.',fileUrl:url};
+  } catch(err) {
+    const cleanupErrors=[];
+    [
+      'MPS_SUPER_ADMIN_TOKEN','MPS_ADMIN_TOTP_SECRET','MPS_SUPER_ADMIN_TOTP_SECRET',
+      'MPS_OWNER_BOOTSTRAP_FILE_ID','MPS_OWNER_BOOTSTRAP_COMPLETED_AT','MPS_OWNER_BOOTSTRAP_STATE'
+    ].forEach(function(key){
+      try{props.deleteProperty(key);}catch(cleanErr){cleanupErrors.push(key);}
+    });
+    if(handoffFile)try{handoffFile.setTrashed(true);}catch(fileErr){cleanupErrors.push('private handoff file');}
+    if(cleanupErrors.length)
+      throw new Error('Bootstrap gagal dan pembersihan tidak lengkap: '+cleanupErrors.join(', ')+'. Hentikan percobaan ulang dan audit Script Properties serta Drive secara manual.');
+    throw new Error('Bootstrap gagal; perubahan baru telah dibersihkan. '+String(err&&err.message||err));
+  }
+}
 function requireSuperAdmin_(session) {
   const info=getAdminSession_(session);
   if(info.role!=='SUPER_ADMIN') throw new Error('Akses ditolak. Tindakan ini hanya tersedia untuk Super Admin.');
@@ -961,29 +1022,38 @@ function apiAdminLogout(session) {
 function apiAdminList(session) {
   const admin=requireAdmin_(session);
   consumeRateLimit_('mps_admin_list_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),30,60,'Permintaan data admin terlalu sering. Coba lagi sebentar.');
-  const sheet=getMemberSheet_(),apps=getMpsApplicationsSheet_(),depositsSheet=getMpsDepositsSheet_(),vip=getTelegramAccessSheet_();
+  const sheet=getMemberSheet_(),apps=getMpsApplicationsSheet_(),depositsSheet=getMpsDepositsSheet_(),vip=getTelegramAccessSheet_(),plans=getMpsMembershipPlansSheet_();
+  const planByRef=Object.create(null);
+  if(plans.getLastRow()>1)plans.getRange(2,1,plans.getLastRow()-1,MPS_MEMBERSHIP_PLANS.headers.length).getValues().forEach(function(p){const ref=String(p[0]||'');if(!ref)return;if(planByRef[ref])planByRef[ref].duplicate=true;else planByRef[ref]={plan:String(p[1]||''),ibVerificationStatus:String(p[4]||''),planStatus:String(p[7]||''),duplicate:false};});
   const appRows=apps.getLastRow()>1?apps.getRange(2,1,apps.getLastRow()-1,MPS_APPLICATIONS.headers.length).getValues().filter(a=>/^MPS-APP-[A-F0-9]{20}$/.test(String(a[0]||''))):[];
   const appByRef={},registrations=[];
-  appRows.forEach(a=>{const ref=String(a[0]||''),item={applicationRef:ref,registeredAt:formatDateForClient_(a[1]),nickname:String(a[2]||''),telegram:String(a[3]||''),country:String(a[4]||''),goal:String(a[5]||''),adminNote:String(a[13]||''),status:String(a[7]||''),memberId:String(a[8]||''),telegramStatus:String(a[10]||'Belum Terhubung')};appByRef[ref]=item;if(['Menunggu Deposit','Menunggu Pembayaran','Deposit Ditolak','Pembayaran Ditolak'].includes(item.status))registrations.push(item);});
+  appRows.forEach(a=>{const ref=String(a[0]||''),plan=planByRef[ref]||{},item={applicationRef:ref,registeredAt:formatDateForClient_(a[1]),nickname:String(a[2]||''),telegram:String(a[3]||''),country:String(a[4]||''),goal:String(a[5]||''),adminNote:String(a[13]||''),status:String(a[7]||''),memberId:String(a[8]||''),telegramStatus:String(a[10]||'Belum Terhubung'),membershipPlan:plan.plan||'',ibVerificationStatus:plan.ibVerificationStatus||'',planStatus:plan.duplicate?'DUPLICATE':(plan.planStatus||'')};appByRef[ref]=item;if(['Menunggu Deposit','Menunggu Pembayaran','Deposit Ditolak','Pembayaran Ditolak'].includes(item.status))registrations.push(item);});
   const accessById={};if(vip.getLastRow()>1)vip.getRange(2,1,vip.getLastRow()-1,11).getValues().forEach((a,i)=>{const id=String(a[0]||'').toUpperCase();if(id)accessById[id]={row:i+2,data:a};});
   const deposits=[];if(depositsSheet.getLastRow()>1){depositsSheet.getRange(2,1,depositsSheet.getLastRow()-1,MPS_DEPOSITS.headers.length).getValues().forEach(d=>{
     const ref=String(d[0]||''),app=appByRef[ref];if(!app||!['Menunggu Telegram','Menunggu Validasi Admin'].includes(String(d[9]||'')))return;
     const access=accessById[ref.toUpperCase()];
-    deposits.push({applicationRef:ref,memberId:app.memberId||ref,issuedMemberId:app.memberId||'',registeredAt:app.registeredAt,nickname:app.nickname,telegram:app.telegram,country:app.country,goal:app.goal,accountName:String(d[2]||''),mt5Login:String(d[3]||''),accountType:String(d[4]||''),amount:Number(d[5]||0),depositDate:formatDateForClient_(d[6]),depositStatus:String(d[9]||''),registrationStatus:String(app.status||''),adminNote:String(d[12]||app.adminNote||''),telegramStatus:access?'Terverifikasi':'Belum Terhubung',vipStatus:access?String(access.data[6]||'Menunggu'):'Belum terhubung'});
+    deposits.push({applicationRef:ref,memberId:app.memberId||ref,issuedMemberId:app.memberId||'',registeredAt:app.registeredAt,nickname:app.nickname,telegram:app.telegram,country:app.country,goal:app.goal,accountName:String(d[2]||''),mt5Login:String(d[3]||''),accountType:String(d[4]||''),amount:Number(d[5]||0),depositDate:formatDateForClient_(d[6]),depositStatus:String(d[9]||''),registrationStatus:String(app.status||''),membershipPlan:app.membershipPlan||'',ibVerificationStatus:app.ibVerificationStatus||'',planStatus:app.planStatus||'',adminNote:String(d[12]||app.adminNote||''),telegramStatus:access?'Terverifikasi':'Belum Terhubung',vipStatus:access?String(access.data[6]||'Menunggu'):'Belum terhubung'});
   });}
   const history=[],last=sheet.getLastRow(),rows=last>1?sheet.getRange(2,1,last-1,MPS.headers.length).getValues():[];
   rows.forEach((r,i)=>{const id=String(r[MPS_COL.id-1]||'').trim();if(!/^MPS-(?:[A-F0-9]{8}|[A-F0-9]{10})$/.test(id))return;
-    const appRef=String(r[24]||''),app=appByRef[appRef]||{},access=accessById[id.toUpperCase()];
-    const member={row:i+2,applicationRef:appRef,memberId:id,registeredAt:formatDateForClient_(r[1]),nickname:String(r[2]||''),telegram:String(r[3]||''),country:String(r[4]||''),goal:String(r[5]||''),registrationStatus:String(r[7]||''),accountName:String(r[8]||''),mt5Login:String(r[9]||''),accountType:String(r[10]||''),amount:Number(r[11]||0),depositDate:formatDateForClient_(r[12]),depositStatus:String(r[14]||''),adminNote:String(r[15]||''),confirmedAt:formatDateForClient_(r[16]),updatedAt:formatDateForClient_(r[17]),telegramStatus:access?'Terverifikasi':'Belum Terhubung',vipStatus:access?String(access.data[6]||'Menunggu'):'Belum terhubung'};
+    const appRef=String(r[24]||''),app=appByRef[appRef]||{},plan=planByRef[appRef]||{},access=accessById[id.toUpperCase()];
+    const member={row:i+2,applicationRef:appRef,memberId:id,registeredAt:formatDateForClient_(r[1]),nickname:String(r[2]||''),telegram:String(r[3]||''),country:String(r[4]||''),goal:String(r[5]||''),registrationStatus:String(r[7]||''),accountName:String(r[8]||''),mt5Login:String(r[9]||''),accountType:String(r[10]||''),amount:Number(r[11]||0),depositDate:formatDateForClient_(r[12]),depositStatus:String(r[14]||''),adminNote:String(r[15]||''),confirmedAt:formatDateForClient_(r[16]),updatedAt:formatDateForClient_(r[17]),telegramStatus:access?'Terverifikasi':'Belum Terhubung',vipStatus:access?String(access.data[6]||'Menunggu'):'Belum terhubung',membershipPlan:plan.plan||'',ibVerificationStatus:plan.ibVerificationStatus||'',planStatus:plan.duplicate?'DUPLICATE':(plan.planStatus||'')};
     // Historical directory is not an approval queue: omit proof links, MT5 login,
     // account details and internal row/application references from its response.
     history.push({memberId:member.memberId,registeredAt:member.registeredAt,nickname:member.nickname,telegram:member.telegram,country:member.country,registrationStatus:member.registrationStatus,amount:member.amount,depositStatus:member.depositStatus,adminNote:member.adminNote,updatedAt:member.updatedAt});
     if(member.depositStatus==='Menunggu verifikasi')deposits.push(member);
   });
-  registrations.reverse();deposits.reverse();history.reverse();
+  const ibVerificationQueue=[];
+  appRows.forEach(function(a){
+    const ref=String(a[0]||''),plan=planByRef[ref]||{},status=String(a[7]||'');
+    if(plan.plan!=='ACTIVE_IB'||['Deposit Ditolak','Ditolak','Dibatalkan','Pembayaran Ditolak'].includes(status))return;
+    const dr=findMpsDepositRow_(depositsSheet,ref),d=dr?depositsSheet.getRange(dr,1,1,MPS_DEPOSITS.headers.length).getValues()[0]:null;
+    ibVerificationQueue.push({applicationRef:ref,nickname:String(a[2]||''),telegram:String(a[3]||''),memberId:String(a[8]||''),applicationStatus:status,depositStatus:d?String(d[9]||''):'Belum Deposit',depositAmount:d?Number(d[5]||0):0,depositDate:d?formatDateForClient_(d[6]):'',ibVerificationStatus:plan.ibVerificationStatus||'PENDING',planStatus:plan.planStatus||''});
+  });
+  registrations.reverse();deposits.reverse();history.reverse();ibVerificationQueue.reverse();
   const regularPayments=apiAdminListRegularPayments(session);
   const regularRenewals=apiAdminListRegularRenewals(session);
-  return {ok:true,registrations:registrations,deposits:deposits,regularPayments:regularPayments,regularRenewals:regularRenewals,members:deposits,history:history,totalMembers:history.length,totalApplications:appRows.length};
+  return {ok:true,registrations:registrations,deposits:deposits,ibVerificationQueue:ibVerificationQueue,regularPayments:regularPayments,regularRenewals:regularRenewals,members:deposits,history:history,totalMembers:history.length,totalApplications:appRows.length};
 }
 
 
@@ -1359,6 +1429,108 @@ function adminVerifyApplication_(session,applicationRef,action,note) {
   return result;
 }
 
+function apiAdminSetVipEntitlement(session, memberId, decision, expiresAtText, reason) {
+  const admin=requireSuperAdmin_(session),memberKey=clean_(memberId,40).toUpperCase(),action=String(decision||'').trim().toUpperCase(),note=clean_(reason,400);
+  if(!/^MPS-(?:[A-F0-9]{8}|[A-F0-9]{10})$/.test(memberKey))throw new Error('ID Member tidak valid.');
+  if(!['GRANT','REVOKE'].includes(action))throw new Error('Keputusan hak VIP tidak valid.');
+  if(!note)throw new Error('Alasan pemberian atau pencabutan hak VIP wajib dicatat.');
+  let expiry=null;
+  if(String(expiresAtText||'').trim()){
+    const value=String(expiresAtText).trim();
+    if(!validDate_(value))throw new Error('Tanggal berakhir VIP harus menggunakan format YYYY-MM-DD.');
+    expiry=Utilities.parseDate(value,'Asia/Jakarta','yyyy-MM-dd');
+    expiry.setHours(23,59,59,999);
+    if(expiry.getTime()<=Date.now())throw new Error('Tanggal berakhir VIP harus berada di masa depan.');
+  }
+  const db=getMemberSheet_(),memberRow=findUniqueMpsTransitionRow_(db,MPS_COL.id,memberKey);
+  if(!memberRow)throw new Error('Member tidak ditemukan.');
+  const member=db.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];
+  if(String(member[MPS_COL.registrationStatus-1])!=='Berhasil'||!memberHasActiveEntitlement_(member))throw new Error('Hak VIP hanya dapat diberikan kepada member MPS yang keanggotaannya aktif dan tervalidasi.');
+  const lock=LockService.getScriptLock();lock.waitLock(15000);
+  let row=0,before=null,now=new Date();
+  try{
+    const sh=getMpsVipEntitlementsSheet_();
+    row=findUniqueMpsTransitionRow_(sh,1,memberKey);
+    if(action==='REVOKE'&&!row)throw new Error('Hak VIP aktif tidak ditemukan untuk dicabut.');
+    if(row)before=sh.getRange(row,1,1,MPS_VIP_ENTITLEMENTS.headers.length).getValues()[0];
+    const next=action==='GRANT'
+      ?[memberKey,'Aktif',now,admin.actorId||admin.role,expiry||'', '',sheetText_(note),now]
+      :before.slice();
+    if(action==='REVOKE'){next[1]='Dicabut';next[5]=now;next[6]=sheetText_(note);next[7]=now;}
+    try{
+      if(row)sh.getRange(row,1,1,MPS_VIP_ENTITLEMENTS.headers.length).setValues([next]);
+      else sh.appendRow(next);
+      SpreadsheetApp.flush();
+    }catch(writeErr){
+      try{if(row&&before)sh.getRange(row,1,1,before.length).setValues([before]);else{const created=findUniqueMpsTransitionRow_(sh,1,memberKey);if(created)sh.deleteRow(created);}}
+      catch(rollbackErr){throw new Error('Perubahan hak VIP gagal dan rollback tidak lengkap. Hentikan percobaan ulang dan rekonsiliasi sheet MPS VIP Entitlements.');}
+      throw writeErr;
+    }
+  }finally{lock.releaseLock();}
+  removeMpsCacheBestEffort_('mps_vipportal_member_'+sha256_(memberKey).slice(0,40),'VIP entitlement changed');
+  removeMpsCacheBestEffort_('mps_public_center_v481','VIP entitlement changed');
+  if(action==='REVOKE')hideMpsVipTickerEventsForMember_(memberKey);
+  let followup={ok:true},expiryAutomationWarning='';
+  if(action==='GRANT'){
+    if(expiry){try{ensureMpsVipEntitlementExpiryAutomation_();}catch(e){expiryAutomationWarning='Jadwal pencabutan otomatis untuk tanggal kedaluwarsa gagal dipasang; akses API tetap akan ditolak saat masa berlaku habis. Super Admin perlu memeriksa trigger.';}}
+    try{followup=sendVipInvite_(memberKey);}catch(e){followup={ok:false,error:safeErrorMessage_(e)};}
+    if(followup.ok&&followup.queued){try{runMpsVipFollowupQueue_(5);}catch(e){console.error('VIP grant invite queue deferred: '+safeErrorMessage_(e));}}
+  }else{
+    try{
+      const access=getTelegramAccessSheet_(),accessRow=findTelegramAccessByMemberId_(access,memberKey);
+      if(accessRow){
+        const a=access.getRange(accessRow,1,1,11).getValues()[0],group=String(PropertiesService.getScriptProperties().getProperty('MPS_TELEGRAM_VIP_CHAT_ID')||'');
+        if(group&&a[1])enqueueMpsVipFollowup_({taskKey:'vip-revoke-remove:'+memberKey+':'+now.getTime(),intentKey:'vip-entitlement-revoke-remove:'+memberKey+':'+now.getTime(),action:'REMOVE_MEMBER',groupId:group,telegramUserId:String(a[1])});
+        if(group&&a[7])enqueueMpsVipFollowup_({taskKey:'vip-revoke-link:'+memberKey+':'+now.getTime(),intentKey:'vip-entitlement-revoke-link:'+memberKey+':'+now.getTime(),action:'REVOKE_INVITE',groupId:group,inviteLink:String(a[7])});
+        if(group){try{runMpsVipFollowupQueue_(10);}catch(e){console.error('VIP revoke follow-up deferred: '+safeErrorMessage_(e));}}
+      }
+    }catch(e){followup={ok:false,error:safeErrorMessage_(e)};}
+  }
+  const auditWritten=recordMpsAudit_(admin.role,admin.actorId,'VIP_ENTITLEMENT_'+action,memberKey,'SUCCESS',note);
+  return {ok:true,status:action==='GRANT'?'Aktif':'Dicabut',inviteQueued:!!followup.queued,followupOk:followup.ok!==false,followupError:followup.error||'',expiryAutomationWarning:expiryAutomationWarning,auditWarning:auditWritten?'':'Penulisan audit log tidak dapat dikonfirmasi.'};
+}
+
+function ensureMpsVipEntitlementExpiryAutomation_() {
+  const handler='processMpsVipEntitlementExpiryScheduled_';
+  const exists=ScriptApp.getProjectTriggers().some(function(t){return t.getHandlerFunction()===handler;});
+  if(!exists)ScriptApp.newTrigger(handler).timeBased().everyHours(1).create();
+  return true;
+}
+
+function processMpsVipEntitlementExpiryScheduled_() {
+  const now=new Date(),expired=[],lock=LockService.getScriptLock();
+  if(!lock.tryLock(5000))return {ok:false,skipped:true,reason:'LOCK_BUSY'};
+  try{
+    const sh=getMpsVipEntitlementsSheet_();if(sh.getLastRow()<2)return {ok:true,expired:0};
+    const rows=sh.getRange(2,1,sh.getLastRow()-1,MPS_VIP_ENTITLEMENTS.headers.length).getValues();
+    rows.forEach(function(r,i){
+      const memberId=String(r[0]||'').trim(),status=String(r[1]||''),raw=r[4];
+      if(status!=='Aktif'||!memberId||raw===''||raw==null)return;
+      const expiry=raw instanceof Date?raw:new Date(raw);
+      if(isNaN(expiry.getTime())||expiry.getTime()>now.getTime())return;
+      const row=i+2;sh.getRange(row,2).setValue('Kedaluwarsa');sh.getRange(row,6).setValue(now);sh.getRange(row,8).setValue(now);
+      expired.push({memberId:memberId,expiry:expiry});
+    });
+    if(expired.length)SpreadsheetApp.flush();
+  }finally{lock.releaseLock();}
+  expired.forEach(function(item){
+    hideMpsVipTickerEventsForMember_(item.memberId);
+    removeMpsCacheBestEffort_('mps_vipportal_member_'+sha256_(item.memberId).slice(0,40),'VIP entitlement expired');
+    removeMpsCacheBestEffort_('mps_public_center_v481','VIP entitlement expired');
+    try{
+      const access=getTelegramAccessSheet_(),row=findTelegramAccessByMemberId_(access,item.memberId),group=String(PropertiesService.getScriptProperties().getProperty('MPS_TELEGRAM_VIP_CHAT_ID')||'');
+      if(row&&group){
+        const a=access.getRange(row,1,1,11).getValues()[0],key='vip-expiry:'+item.memberId+':'+item.expiry.getTime();
+        if(a[1])enqueueMpsVipFollowup_({taskKey:key+':remove',intentKey:key+':remove',action:'REMOVE_MEMBER',groupId:group,telegramUserId:String(a[1])});
+        if(a[7])enqueueMpsVipFollowup_({taskKey:key+':link',intentKey:key+':link',action:'REVOKE_INVITE',groupId:group,inviteLink:String(a[7])});
+      }
+    }catch(e){console.error('VIP expiry Telegram follow-up deferred: '+safeErrorMessage_(e));}
+    recordMpsAudit_('SYSTEM','VIP_EXPIRY_WORKER','VIP_ENTITLEMENT_EXPIRED',item.memberId,'SUCCESS','Entitlement kedaluwarsa otomatis; konten jurnal tidak dicatat.');
+  });
+  if(expired.length){try{runMpsVipFollowupQueue_(Math.min(20,expired.length*2));}catch(e){console.error('VIP expiry queue deferred: '+safeErrorMessage_(e));}}
+  return {ok:true,expired:expired.length};
+}
+
 function apiAdminRetryVipInvite(session, memberId) {
   requireAdmin_(session);
   const memberKey=clean_(memberId,40).toUpperCase();if(!/^MPS-(?:[A-F0-9]{8}|[A-F0-9]{10})$/.test(memberKey))throw new Error('ID Member tidak valid.');
@@ -1367,12 +1539,82 @@ function apiAdminRetryVipInvite(session, memberId) {
   const row = findMemberById_(sheet, memberKey);
   if (!row) throw new Error('Member tidak ditemukan.');
   const r = sheet.getRange(row,1,1,MPS.headers.length).getValues()[0];
-  if (String(r[MPS_COL.registrationStatus-1]) !== 'Berhasil' || (String(r[MPS_COL.depositStatus-1])!=='Disetujui'&&!memberHasActiveEntitlement_(r))) throw new Error('Undangan VIP hanya dapat dikirim untuk member dengan keanggotaan aktif.');
+  if (String(r[MPS_COL.registrationStatus-1]) !== 'Berhasil' || (String(r[MPS_COL.depositStatus-1])!=='Disetujui'&&!memberHasActiveEntitlement_(r)) || !hasActiveMpsVipEntitlement_(memberKey)) throw new Error('Undangan VIP hanya dapat dikirim untuk member aktif yang telah diberi hak VIP secara terpisah.');
   let result;try{result=sendVipInvite_(memberKey);}catch(err){result={ok:false,error:safeErrorMessage_(err)};}
   if(result.ok&&result.queued){try{runMpsVipFollowupQueue_(5);}catch(queueErr){console.error('VIP invite retry queue drain deferred: '+safeErrorMessage_(queueErr));}}
   const auditStatus=result.queued?'QUEUED':result.ok?'SUCCESS':'DELIVERY_FAILED';
   const auditWritten=recordMpsAudit_(adminRole_(session),adminActorRef_(session),'VIP_INVITE_RETRY',memberKey,auditStatus,result.queued?'Undangan VIP masuk antrean durable; konfirmasi pengiriman Telegram masih menunggu.':'Pengiriman undangan VIP dicoba ulang.');
   return { ok: !!result.ok, queued:!!result.queued, message: result.ok ? (result.queued?'Undangan VIP tersimpan dalam antrean pengiriman. Status pengiriman akan diperbarui setelah bot mengonfirmasi.':(result.alreadyJoined?'Member sudah ada di grup VIP; status VIP disinkronkan dan Calculator terbuka.':'Undangan VIP terkirim ke Telegram member.')) : (result.error || 'Undangan VIP gagal dikirim.'), auditWarning:auditWritten?'':'Penulisan atau pemeliharaan audit log tidak dapat dikonfirmasi; Super Admin perlu memeriksa MPS Audit Logs.' };
+}
+
+function apiAdminSetIbVerification(session, applicationRef, decision, adminNote) {
+  const admin=requireAdmin_(session),ref=clean_(applicationRef,48).toUpperCase(),action=String(decision||'').trim().toUpperCase(),note=clean_(adminNote,500);
+  if(!/^MPS-APP-[A-F0-9]{20}$/.test(ref))throw new Error('Application Ref tidak valid.');
+  if(!['VERIFY','UNVERIFY'].includes(action))throw new Error('Keputusan verifikasi Exness IB tidak valid.');
+  if(!note)throw new Error('Catatan verifikasi IB wajib diisi.');
+  const lock=LockService.getScriptLock();lock.waitLock(15000);
+  let planSheet=null,planRow=0,planBefore=null,memberSheet=null,memberRow=0,memberBefore=null,memberNext=null,memberId='';
+  try{
+    planSheet=getMpsMembershipPlansSheet_();planRow=findUniqueMpsTransitionRow_(planSheet,1,ref);
+    if(!planRow)throw new Error('Ledger paket keanggotaan tidak ditemukan.');
+    planBefore=planSheet.getRange(planRow,1,1,MPS_MEMBERSHIP_PLANS.headers.length).getValues()[0];
+    if(String(planBefore[1]||'').toUpperCase()!=='ACTIVE_IB')throw new Error('Verifikasi Exness hanya berlaku untuk paket Active IB.');
+    const apps=getMpsApplicationsSheet_(),appRow=findMpsApplicationRow_(apps,ref);
+    if(!appRow)throw new Error('Data aplikasi tidak ditemukan untuk Application Ref ini.');
+    const app=apps.getRange(appRow,1,1,MPS_APPLICATIONS.headers.length).getValues()[0];
+    memberId=String(app[8]||'').trim().toUpperCase();
+    memberSheet=getMemberSheet_();
+    if(memberId){memberRow=findUniqueMpsTransitionRow_(memberSheet,MPS_COL.id,memberId);if(memberRow)memberBefore=memberSheet.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];}
+    const now=new Date(),next=planBefore.slice(),depositApproved=!!(memberBefore&&String(memberBefore[MPS_COL.depositStatus-1])==='Disetujui');
+    const pinDelivered=!!(memberId&&PropertiesService.getScriptProperties().getProperty('MPS_PIN_DELIVERED_'+memberId)==='1');
+    next[4]=action==='VERIFY'?'Terverifikasi':'Tidak Terverifikasi';
+    next[5]=sheetText_(adminActorRef_(session));next[6]=now;next[10]=sheetText_(note);next[11]=now;
+    if(action==='VERIFY'){
+      if(depositApproved&&memberBefore){
+        const wasActive=String(memberBefore[MPS_COL.registrationStatus-1])==='Berhasil'&&pinDelivered;
+        next[7]=wasActive?'Aktif':'Menunggu Aktivasi';
+        if(wasActive){if(!next[8])next[8]=now;next[9]='';}
+        else if(String(memberBefore[MPS_COL.registrationStatus-1])==='Menunggu Verifikasi IB'){
+          memberNext=memberBefore.slice();memberNext[MPS_COL.registrationStatus-1]=pinDelivered?'Berhasil':'Menunggu Aktivasi';memberNext[17]=now;memberNext[29]=hasActiveMpsVipEntitlement_(memberId)?'Menunggu Undangan':'Tidak VIP';
+        }
+      }else next[7]='Menunggu Deposit';
+    }else{
+      next[7]='Perlu Pemeriksaan Ulang';
+      if(memberRow&&memberBefore&&String(memberBefore[MPS_COL.registrationStatus-1])==='Berhasil'){
+        memberNext=memberBefore.slice();memberNext[MPS_COL.registrationStatus-1]='Menunggu Verifikasi IB';memberNext[17]=now;memberNext[29]='Akses Ditolak';
+      }
+    }
+    try{
+      if(memberNext)memberSheet.getRange(memberRow,1,1,MPS.headers.length).setValues([memberNext]);
+      planSheet.getRange(planRow,1,1,next.length).setValues([next]);
+      SpreadsheetApp.flush();
+    }catch(writeErr){
+      const rollbackErrors=[];
+      try{planSheet.getRange(planRow,1,1,planBefore.length).setValues([planBefore]);}catch(e){rollbackErrors.push('membership plan: '+safeErrorMessage_(e));}
+      if(memberRow&&memberBefore)try{memberSheet.getRange(memberRow,1,1,memberBefore.length).setValues([memberBefore]);}catch(e){rollbackErrors.push('member: '+safeErrorMessage_(e));}
+      if(rollbackErrors.length)throw new Error('Verifikasi IB gagal dan rollback tidak lengkap ('+rollbackErrors.join('; ')+'). Lakukan rekonsiliasi sebelum percobaan ulang.');
+      throw writeErr;
+    }
+  }finally{lock.releaseLock();}
+  if(memberId){
+    removeMpsCacheBestEffort_('mps_vipportal_member_'+sha256_(memberId).slice(0,40),'Active IB verification changed');
+    removeMpsCacheBestEffort_('mps_public_dashboard_v480','Active IB verification changed');
+    if(action==='UNVERIFY'){
+      hideMpsVipTickerEventsForMember_(memberId);
+      try{
+        const access=getTelegramAccessSheet_(),ar=findTelegramAccessByMemberId_(access,memberId),group=String(PropertiesService.getScriptProperties().getProperty('MPS_TELEGRAM_VIP_CHAT_ID')||'');
+        if(ar&&group){
+          const row=access.getRange(ar,1,1,11).getValues()[0],now=Date.now();
+          if(row[1])enqueueMpsVipFollowup_({taskKey:'ib-unverify-remove:'+memberId+':'+now,intentKey:'ib-unverify-remove:'+memberId+':'+now,action:'REMOVE_MEMBER',groupId:group,telegramUserId:String(row[1])});
+          if(row[7])enqueueMpsVipFollowup_({taskKey:'ib-unverify-link:'+memberId+':'+now,intentKey:'ib-unverify-link:'+memberId+':'+now,action:'REVOKE_INVITE',groupId:group,inviteLink:String(row[7])});
+          runMpsVipFollowupQueue_(10);
+        }
+      }catch(e){console.error('Active IB revocation Telegram follow-up deferred: '+safeErrorMessage_(e));}
+    }
+  }
+  const written=recordMpsAudit_(admin.role,admin.actorId,'ACTIVE_IB_'+action,ref,'SUCCESS',note);
+  const currentPlan=planSheet.getRange(planRow,1,1,MPS_MEMBERSHIP_PLANS.headers.length).getValues()[0];
+  return {ok:true,applicationRef:ref,memberId:memberId,status:action==='VERIFY'?'Terverifikasi':'Tidak Terverifikasi',planStatus:String(currentPlan[7]||''),readyForPin:action==='VERIFY'&&depositApproved&&currentPlan[7]==='Menunggu Aktivasi',auditWarning:written?'':'Penulisan audit log tidak dapat dikonfirmasi.'};
 }
 
 function apiAdminIssuePin(session, memberId) {
@@ -1415,12 +1657,10 @@ function apiAdminIssuePin(session, memberId) {
     try{activateMemberAfterPin_(memberKey);activationCompleted=true;}
     catch(activeErr){console.error('Member activation after PIN: '+safeErrorMessage_(activeErr));}
   }
-  let inviteResult=null;
-  if(activationCompleted){try{inviteResult=sendVipInvite_(memberKey);}catch(inviteErr){inviteResult={ok:false,error:safeErrorMessage_(inviteErr)};}}
-  const pinAuditResult=!pinCurrent?'DELIVERY_UNCONFIRMED':(activationCompleted&&inviteResult&&inviteResult.ok&&inviteResult.queued?'PARTIAL':(activationCompleted&&inviteResult&&inviteResult.ok?'SUCCESS':'PARTIAL'));
-  const pinAuditDetails='PIN baru dikirim dan penyimpanannya '+(pinCurrent?'terkonfirmasi':'belum terkonfirmasi')+'; aktivasi '+(activationCompleted?'selesai':'belum dapat dipastikan')+'; '+(inviteResult&&inviteResult.ok&&inviteResult.queued?'undangan VIP masuk antrean dan menunggu konfirmasi Telegram.':inviteResult&&inviteResult.ok?'undangan VIP berhasil dikirim.':'undangan VIP belum berhasil dimasukkan ke antrean atau belum dapat dipastikan.')+' Isi PIN tidak dicatat dalam audit.';
+  const pinAuditResult=!pinCurrent?'DELIVERY_UNCONFIRMED':(activationCompleted?'SUCCESS':'PARTIAL');
+  const pinAuditDetails='PIN baru dikirim dan penyimpanannya '+(pinCurrent?'terkonfirmasi':'belum terkonfirmasi')+'; aktivasi '+(activationCompleted?'selesai':'belum dapat dipastikan')+'. Penerbitan PIN tidak memberikan hak VIP dan tidak mengirim undangan grup. Isi PIN tidak dicatat dalam audit.';
   const auditWritten=recordMpsAudit_(adminRole_(session),adminActorRef_(session),'PIN_REISSUED',memberKey,pinAuditResult,pinAuditDetails);
-  const response={ok:!!pinCurrent,delivered:!!pinCurrent,activationCompleted:activationCompleted,inviteSent:!!(inviteResult&&inviteResult.ok&&!inviteResult.queued),inviteQueued:!!(inviteResult&&inviteResult.queued),reconciliationRequired:!!pinCurrent&&!activationCompleted,message:!pinCurrent?'PIN terkirim, tetapi verifikasi penyimpanan PIN belum berhasil. Hubungi admin untuk pemeriksaan.':!activationCompleted?'PIN berhasil dikirim dan tersimpan, tetapi aktivasi member belum dapat dipastikan. Jangan kirim PIN ulang; minta Super Admin memeriksa status aktivasi.':'PIN baru berhasil dikirim secara privat ke Telegram member.'+(inviteResult&&inviteResult.queued?' Undangan VIP masuk antrean dan menunggu konfirmasi pengiriman.':inviteResult&&inviteResult.ok?' Undangan VIP juga dikirim.':inviteResult?' PIN terkirim, tetapi antrean undangan belum berhasil: '+inviteResult.error:'')};
+  const response={ok:!!pinCurrent,delivered:!!pinCurrent,activationCompleted:activationCompleted,inviteSent:false,inviteQueued:false,reconciliationRequired:!!pinCurrent&&!activationCompleted,message:!pinCurrent?'PIN terkirim, tetapi verifikasi penyimpanan PIN belum berhasil. Hubungi admin untuk pemeriksaan.':!activationCompleted?'PIN berhasil dikirim dan tersimpan, tetapi aktivasi member belum dapat dipastikan. Jangan kirim PIN ulang; minta Super Admin memeriksa status aktivasi.':'PIN baru berhasil dikirim secara privat ke Telegram member. Hak VIP, jika diberikan, dikelola secara terpisah oleh Super Admin.'};
   if(!auditWritten)response.auditWarning='Penulisan atau pemeliharaan audit log tidak dapat dikonfirmasi; Super Admin perlu memeriksa MPS Audit Logs.';
   return response;
 }
@@ -1687,6 +1927,7 @@ function requireVipMember_(session) {
   const accessSheet = openDatabase_().getSheetByName('VIP Access');
   if (!accessSheet || accessSheet.getLastRow() < 2) throw new Error('Data verifikasi VIP tidak ditemukan. Hubungi admin MPS.');
   const expectedHeaders = ['ID Member','Telegram User ID','Chat ID','Username','Nama Depan','Terhubung','Status VIP','Invite Link','Invite Expiry','Joined At','Error Terakhir'];
+  if(!hasActiveMpsVipEntitlement_(member.memberId))throw new Error('Hak akses VIP belum diberikan atau sudah berakhir. Hubungi Admin MPS.');
   const actualHeaders = accessSheet.getRange(1, 1, 1, expectedHeaders.length).getDisplayValues()[0];
   if (expectedHeaders.some(function(header, i) { return actualHeaders[i] !== header; })) {
     throw new Error('Struktur verifikasi VIP tidak sesuai. Akses Calculator dihentikan sementara.');
@@ -1725,7 +1966,8 @@ function requireVipPortal_(session, label) {
   const name = String(label || 'Menu ini');
   const basic = requireMember_(session);
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'mps_vipportal_' + sha256_(String(session || '')).slice(0, 40);
+  const cacheKey = 'mps_vipportal_member_' + sha256_(String(basic.memberId || '')).slice(0, 40);
+  if (!hasActiveMpsVipEntitlement_(basic.memberId)) { try { cache.remove(cacheKey); } catch(e) {} throw new Error(name+' khusus member MPS VIP yang memiliki hak akses aktif.'); }
   if (String(cache.get(cacheKey) || '') === basic.memberId) return basic;
   consumeRateLimit_('mps_vipportal_gate_' + sha256_(basic.memberId).slice(0, 24), 30, 60,
     'Pemeriksaan akses VIP terlalu sering. Tunggu satu menit lalu coba kembali.');
@@ -1735,7 +1977,7 @@ function requireVipPortal_(session, label) {
   } catch (err) {
     throw new Error(safeErrorMessage_(err).replace(/Calculator/g, name));
   }
-  try { cache.put(cacheKey, vip.memberId, 60); } catch (e) {}
+  try { cache.put(cacheKey, vip.memberId, 20); } catch (e) {}
   return { memberId: vip.memberId, row: vip.row };
 }
 
@@ -1744,10 +1986,8 @@ function isVerifiedVipDatabaseState_(record, memberId, accessRows) {
   if (!Array.isArray(record) || record.length < 30 || !Array.isArray(accessRows)) return false;
   const joinedAt = record[27], userId = String(record[28] || '').trim(), status = String(record[29] || '').trim();
   if (status !== 'Aktif' || !(joinedAt instanceof Date) || !userId || !/^\d{3,20}$/.test(userId)) return false;
-  return accessRows.some(function(row) {
-    return Array.isArray(row) && String(row[0] || '').toUpperCase() === String(memberId || '').toUpperCase() &&
-      String(row[1] || '') === userId && String(row[2] || '') === userId && String(row[6] || '') === 'Aktif';
-  });
+  const matches=accessRows.filter(function(row) { return Array.isArray(row) && String(row[0] || '').toUpperCase() === String(memberId || '').toUpperCase() && String(row[1] || '') === userId && String(row[2] || '') === userId; });
+  return matches.length===1&&String(matches[0][6]||'')==='Aktif';
 }
 
 function isTelegramVipStatusActive_(status, isMember) {
@@ -1765,6 +2005,14 @@ function apiGetVipCalculatorHtml(session) {
   recordMpsAudit_('MEMBER', member.memberId, 'VIP_CALCULATOR_ACCESS', 'VIP_CALCULATOR', 'SUCCESS',
     'Akses Calculator diberikan setelah status member, database VIP, dan keanggotaan Telegram terverifikasi.');
   return { ok: true, html: html, expiresIn: MPS.sessionSeconds };
+}
+
+function apiAdminGetVipCalculatorHtml(session) {
+  const admin=requireAdmin_(session);
+  consumeRateLimit_('mps_admin_vip_calculator_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),10,60,'Permintaan preview Calculator admin terlalu sering.');
+  const html=MPS_VIP_CALCULATOR_HTML;
+  if(!html||html.length>100000)throw new Error('File Calculator VIP tidak tersedia atau melebihi batas ukuran.');
+  return {ok:true,html:html,preview:true,expiresIn:300};
 }
 
 /** Re-check active VIP entitlement while the calculator remains open. */
@@ -1787,23 +2035,42 @@ function apiGetLearningList(session) {
     'Permintaan daftar materi terlalu sering. Tunggu satu menit lalu coba kembali.');
   return listLearningFiles_(member.memberId,false);
 }
+function assertMpsDriveFileTreePrivate_(file,label) {
+  if(!file||typeof file.getId!=='function'||typeof file.getParents!=='function')
+    throw new Error('Struktur file '+String(label||'MPS')+' tidak dapat diverifikasi. Akses dihentikan.');
+  if(typeof file.getSharingAccess!=='function'||String(file.getSharingAccess())!==String(DriveApp.Access.PRIVATE))
+    throw new Error('File '+String(label||'MPS')+' tidak PRIVATE. Akses dihentikan.');
+  const seen={},stack=[],parents=file.getParents(),name=String(label||'MPS Drive file');
+  while(parents.hasNext())stack.push(parents.next());
+  while(stack.length){
+    const folder=stack.pop(),id=String(folder.getId()||'');
+    if(!id)throw new Error('ID folder induk '+name+' tidak dapat diverifikasi. Akses dihentikan.');
+    if(seen[id])continue;
+    seen[id]=true;
+    if(typeof folder.getSharingAccess!=='function'||String(folder.getSharingAccess())!==String(DriveApp.Access.PRIVATE))
+      throw new Error('Folder induk '+name+' atau rantai induknya tidak PRIVATE. Akses dihentikan.');
+    const ancestors=folder.getParents();
+    while(ancestors.hasNext())stack.push(ancestors.next());
+  }
+  return true;
+}
+
 function listLearningFiles_(memberId,isAdmin) {
   const folderId=getLearningFolderId_(),folder=DriveApp.getFolderById(folderId);
-  if(String(folder.getSharingAccess())!==String(DriveApp.Access.PRIVATE))throw new Error('Folder Learning tidak PRIVATE. Akses materi dihentikan sampai folder diamankan.');
+  assertMpsDriveFileTreePrivate_(folder,'Folder Learning');
   const files=folder.getFiles();
   const catalogRows=readMpsContentRows_(MPS_LEARNING_CATALOG.sheet,MPS_LEARNING_CATALOG.headers),catalog={};catalogRows.forEach(r=>{catalog[String(r['File ID'])]=r;});
   const progressRows=memberId&&memberId!=='ADMIN-PREVIEW'?readMpsContentRows_(MPS_LEARNING_PROGRESS.sheet,MPS_LEARNING_PROGRESS.headers):[],progress={};
   progressRows.forEach(r=>{if(String(r['Member ID'])===String(memberId))progress[String(r['File ID'])]=r;});
   const items=[];while(files.hasNext()){
-    const f=files.next();if(f.getMimeType()!==MimeType.PDF||f.isTrashed()||f.getSize()>MPS.maxLearningFileBytes||String(f.getSharingAccess())!==String(DriveApp.Access.PRIVATE))continue;
+    const f=files.next();assertMpsDriveFileTreePrivate_(f,'Learning PDF');if(f.getMimeType()!==MimeType.PDF||f.isTrashed()||f.getSize()>MPS.maxLearningFileBytes)continue;
     const id=f.getId(),meta=catalog[id]||{},status=String(meta.Status||'Draft');if(!isAdmin&&status!=='Published')continue;
     const pr=progress[id]||{};items.push({id:id,name:String(meta.Title||f.getName()),originalName:f.getName(),size:f.getSize(),updated:formatDateForClient_(f.getLastUpdated()),category:String(meta.Category||'Uncategorized'),level:String(meta.Level||'All Levels'),description:String(meta.Description||''),sortOrder:Number(meta['Sort Order']||999),status:status,completed:String(pr.Completed)==='true'||pr.Completed===true});
   }
   items.sort((a,b)=>a.sortOrder-b.sortOrder||a.category.localeCompare(b.category)||a.name.localeCompare(b.name));return {ok:true,files:items};
 }
-
 function apiAdminGetLearningList(session) {
-  const admin=requireSuperAdmin_(session);
+  const admin=requireAdmin_(session);
   consumeRateLimit_('mps_admin_learning_list_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),20,60,'Permintaan katalog Learning admin terlalu sering. Coba lagi sebentar.');
   return listLearningFiles_('ADMIN-PREVIEW',true);
 }
@@ -1821,7 +2088,7 @@ function apiAdminSaveLearningCatalog(session,payload) {
 }
 function apiAdminUploadLearningFile(session,payload) {
   const admin=requireSuperAdmin_(session);
-  consumeRateLimit_('mps_admin_learning_upload_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),3,900,'Unggahan Learning terlalu sering. Coba lagi nanti.');
+  consumeRateLimit_('mps_admin_learning_upload_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),3,900,'Unggahan PDF Learning terlalu sering. Coba lagi dalam 15 menit.');
   payload=payload||{};
   const name=clean_(payload.name,120).replace(/[\/:*?"<>|]/g,'_');
   const title=clean_(payload.title||name.replace(/\.pdf$/i,''),140),category=clean_(payload.category||'Other',60),level=clean_(payload.level||'All Levels',40),description=cleanNewsText_(payload.description,700),status=String(payload.status||'Draft'),order=Number(payload.sortOrder||999);
@@ -1834,7 +2101,7 @@ function apiAdminUploadLearningFile(session,payload) {
   const tail=rawPdf.slice(-2048);if(tail.indexOf('%%EOF')<0)throw new Error('Struktur akhir PDF tidak valid.');
   if(/\/(?:JavaScript|JS|OpenAction|AA|Launch|EmbeddedFile|RichMedia|XFA)\b/i.test(rawPdf))throw new Error('PDF memuat penanda active content atau embedded action yang tidak diizinkan. Ekspor ulang sebagai PDF statis.');
   const folderId=getLearningFolderId_(),folder=DriveApp.getFolderById(folderId),blob=Utilities.newBlob(bytes,MimeType.PDF,name);let file=null;
-  if(String(folder.getSharingAccess())!==String(DriveApp.Access.PRIVATE))throw new Error('Folder Learning tidak PRIVATE. Amankan folder sebelum mengunggah materi.');
+  assertMpsDriveFileTreePrivate_(folder,'Folder Learning');
   let catalogSheet=null,catalogRow=0;
   try{
     file=folder.createFile(blob);
@@ -1853,13 +2120,14 @@ function apiAdminUploadLearningFile(session,payload) {
   const auditWritten=recordMpsAudit_(adminRole_(session),adminActorRef_(session),'LEARNING_PDF_UPLOADED',file.getId(),'SUCCESS','PDF privat diunggah ke folder Learning; ukuran '+bytes.length+' byte.');
   return {ok:true,fileId:file.getId(),name:file.getName(),message:'PDF berhasil diunggah ke folder Learning privat dan masuk katalog.',auditWarning:auditWritten?'':'Penulisan atau pemeliharaan audit log tidak dapat dikonfirmasi; Super Admin perlu memeriksa MPS Audit Logs.'};
 }
-
 function apiAdminDeleteLearningFile(session,fileId) {
   const admin=requireSuperAdmin_(session);
-  consumeRateLimit_('mps_admin_learning_delete_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),5,900,'Penghapusan Learning terlalu sering. Coba lagi nanti.');
+  consumeRateLimit_('mps_admin_learning_delete_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),5,900,'Penghapusan PDF Learning terlalu sering. Coba lagi dalam 15 menit.');
   const id=String(fileId||'').trim();if(!/^[A-Za-z0-9_-]{15,}$/.test(id))throw new Error('File ID tidak valid.');
-  const folderId=getLearningFolderId_(),file=DriveApp.getFileById(id);
+  const folderId=getLearningFolderId_(),folder=DriveApp.getFolderById(folderId),file=DriveApp.getFileById(id);
   if(file.isTrashed()||file.getMimeType()!==MimeType.PDF)throw new Error('File bukan PDF Learning aktif.');
+  assertMpsDriveFileTreePrivate_(folder,'Folder Learning');
+  assertMpsDriveFileTreePrivate_(file,'Learning PDF');
   let inFolder=false,parents=file.getParents();while(parents.hasNext())if(parents.next().getId()===folderId)inFolder=true;
   if(!inFolder)throw new Error('File berada di luar folder Learning; penghapusan ditolak.');
   const name=file.getName();if(/^MPS Market Pulse/i.test(name))throw new Error('File Market Pulse dan backup-nya dilindungi dari Learning Manager.');
@@ -1868,7 +2136,6 @@ function apiAdminDeleteLearningFile(session,fileId) {
   const auditWritten=recordMpsAudit_(adminRole_(session),adminActorRef_(session),'LEARNING_PDF_TRASHED',id,'SUCCESS','PDF dipindahkan ke Trash Drive; metadata katalog dipertahankan agar status akses tetap sama jika file dipulihkan.');
   return {ok:true,message:'PDF dipindahkan ke Trash Drive. File dapat dipulihkan dari Trash.',auditWarning:auditWritten?'':'Penulisan atau pemeliharaan audit log tidak dapat dikonfirmasi; Super Admin perlu memeriksa MPS Audit Logs.'};
 }
-
 function apiAdminValidateMarketPulseUpload(session,payload) {
   const admin=requireSuperAdmin_(session);
   consumeRateLimit_('mps_admin_pulse_validate_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),10,60,'Validasi Market Pulse terlalu sering. Coba lagi sebentar.');
@@ -1883,7 +2150,7 @@ function apiAdminValidateMarketPulseUpload(session,payload) {
 
 function apiAdminUploadMarketPulse(session,payload) {
   const admin=requireSuperAdmin_(session);
-  consumeRateLimit_('mps_admin_pulse_publish_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),3,900,'Publikasi Market Pulse terlalu sering. Coba lagi nanti.');
+  consumeRateLimit_('mps_admin_pulse_publish_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),3,900,'Publikasi Market Pulse terlalu sering. Coba lagi dalam 15 menit.');
   const lock=LockService.getScriptLock();lock.waitLock(20000);
   try{return adminUploadMarketPulseCore_(session,payload);}finally{lock.releaseLock();}
 }
@@ -1977,7 +2244,8 @@ function apiGetLearningFile(session, fileId) {
   if(!visible)throw new Error('Materi tidak tersedia untuk member ini.');
   const folderId = getLearningFolderId_();
   const file = DriveApp.getFileById(id);
-  if (file.isTrashed() || file.getMimeType() !== MimeType.PDF || file.getSize() > MPS.maxLearningFileBytes || String(file.getSharingAccess())!==String(DriveApp.Access.PRIVATE)) {
+  assertMpsDriveFileTreePrivate_(file,'Learning PDF');
+  if (file.isTrashed() || file.getMimeType() !== MimeType.PDF || file.getSize() > MPS.maxLearningFileBytes) {
     throw new Error('File tidak tersedia atau melebihi batas ukuran 8 MB.');
   }
   let inFolder = false;
@@ -1989,9 +2257,8 @@ function apiGetLearningFile(session, fileId) {
   if (prefix.join(',') !== '37,80,68,70,45') throw new Error('Isi file bukan PDF yang valid.');
   return { ok: true, name: file.getName(), mimeType: 'application/pdf', base64: Utilities.base64Encode(bytes) };
 }
-
 function apiAdminGetLearningFile(session, fileId) {
-  const admin=requireSuperAdmin_(session);
+  const admin=requireAdmin_(session);
   consumeRateLimit_('mps_admin_learning_file_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),8,60,'Unduhan file Learning admin terlalu sering. Coba lagi sebentar.');
   const id = String(fileId || '').trim();
   if (!/^[A-Za-z0-9_-]{15,}$/.test(id)) throw new Error('File materi tidak valid.');
@@ -1999,7 +2266,8 @@ function apiAdminGetLearningFile(session, fileId) {
   const folder = DriveApp.getFolderById(folderId);
   if(String(folder.getSharingAccess())!==String(DriveApp.Access.PRIVATE))throw new Error('Folder Learning tidak PRIVATE. Akses file admin dihentikan sampai folder diamankan.');
   const file = DriveApp.getFileById(id);
-  if (file.isTrashed() || file.getMimeType() !== MimeType.PDF || file.getSize() > MPS.maxLearningFileBytes || String(file.getSharingAccess())!==String(DriveApp.Access.PRIVATE)) {
+  assertMpsDriveFileTreePrivate_(file,'Learning PDF');
+  if (file.isTrashed() || file.getMimeType() !== MimeType.PDF || file.getSize() > MPS.maxLearningFileBytes) {
     throw new Error('File tidak tersedia atau melebihi batas ukuran 8 MB.');
   }
   let inFolder = false;
@@ -2011,8 +2279,6 @@ function apiAdminGetLearningFile(session, fileId) {
   if (prefix.join(',') !== '37,80,68,70,45') throw new Error('Isi file bukan PDF yang valid.');
   return { ok: true, name: file.getName(), mimeType: 'application/pdf', base64: Utilities.base64Encode(bytes) };
 }
-
-
 function assertMpsDriveFolderTreePrivate_(folder,label) {
   if(!folder||typeof folder.getId!=='function'||typeof folder.getParents!=='function')throw new Error('Struktur folder '+String(label||'MPS')+' tidak dapat diverifikasi. Akses dihentikan.');
   const seen={},stack=[folder],name=String(label||'MPS Drive folder');
@@ -2592,7 +2858,7 @@ function processVipJoinRequest_(request,update) {
       Number.isSafeInteger(requestDate)&&requestDate>0&&Number.isFinite(inviteExpiry)&&inviteExpiry>requestDate;
     if(inviteBound&&/^MPS-(?:[A-F0-9]{8}|[A-F0-9]{10})$/.test(memberId)&&String(a[1])===userId&&String(a[2])===userId){
       const memberSheet=getMemberSheet_(),memberRow=findUniqueMpsTransitionRow_(memberSheet,MPS_COL.id,memberId);
-      if(memberRow){const m=memberSheet.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];allowed=String(m[MPS_COL.registrationStatus-1])==='Berhasil'&&(String(m[MPS_COL.depositStatus-1])==='Disetujui'||memberHasActiveEntitlement_(m));}
+      if(memberRow){const m=memberSheet.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];allowed=String(m[MPS_COL.registrationStatus-1])==='Berhasil'&&(String(m[MPS_COL.depositStatus-1])==='Disetujui'||memberHasActiveEntitlement_(m))&&hasActiveMpsVipEntitlement_(memberId);}
     }
   }
   if(allowed){
@@ -2865,29 +3131,6 @@ function telegramSendToChat_(chatId, message) {
  * Dipakai bila akun sudah ada di grup (mis. pemilik/admin grup, atau sudah bergabung sebelum webhook aktif)
  * sehingga tidak pernah ada update chat_member. Hanya menulis bila identitas Telegram sudah terikat ke member.
  */
-function reconcileVipMembershipFromTelegram_(memberId, telegramUserId) {
-  const lock = LockService.getScriptLock(); lock.waitLock(10000);
-  let changed = false;
-  try {
-    const sh = getTelegramAccessSheet_(), row = findTelegramAccessByMemberId_(sh, memberId);
-    if (!row) return false;
-    const v = sh.getRange(row, 1, 1, 11).getValues()[0];
-    if (!v[1] || String(v[1]) !== String(telegramUserId) || String(v[1]) !== String(v[2])) return false;
-    const db = getMemberSheet_(), mrow = findMemberById_(db, memberId);
-    if (!mrow) return false;
-    const m = db.getRange(mrow, 1, 1, MPS.headers.length).getValues()[0];
-    if (String(m[MPS_COL.registrationStatus - 1]) !== 'Berhasil') return false;
-    const now = new Date();
-    if (String(v[6]) !== 'Aktif') { sh.getRange(row, 7).setValue('Aktif'); sh.getRange(row, 10).setValue(now); changed = true; }
-    if (String(m[29]) !== 'Aktif' || !(m[27] instanceof Date) || String(m[28]) !== String(telegramUserId)) {
-      db.getRange(mrow, 28, 1, 3).setValues([[(m[27] instanceof Date) ? m[27] : now, String(telegramUserId), 'Aktif']]); changed = true;
-    }
-    SpreadsheetApp.flush();
-  } finally { lock.releaseLock(); }
-  if (changed) { try { recordMpsAudit_('SYSTEM', 'TELEGRAM', 'VIP_MEMBERSHIP_RECONCILED', memberId, 'SUCCESS', 'Keanggotaan grup VIP diverifikasi langsung lewat Telegram getChatMember.'); } catch (e) {} }
-  return changed;
-}
-
 function sendVipInvite_(memberId) {
   const props=PropertiesService.getScriptProperties(),token=props.getProperty('MPS_TELEGRAM_BOT_TOKEN'),group=props.getProperty('MPS_TELEGRAM_VIP_CHAT_ID');
   if(props.getProperty('MPS_PIN_DELIVERED_'+memberId)!=='1')return {ok:false,error:'PIN belum berhasil dikirim secara privat. Undangan VIP ditahan.'};
@@ -2901,7 +3144,7 @@ function sendVipInvite_(memberId) {
     sh=getTelegramAccessSheet_();row=findTelegramAccessByMemberId_(sh,memberId);if(!row){cache.remove(busyKey);return {ok:false,error:'Akun Telegram member belum terhubung.'};}
     v=sh.getRange(row,1,1,11).getValues()[0];if(!v[1]||!v[2]||String(v[1])!==String(v[2])){cache.remove(busyKey);return {ok:false,error:'Identitas Telegram member tidak cocok.'};}
     const db=getMemberSheet_();memberRow=findMemberById_(db,memberId);if(!memberRow){cache.remove(busyKey);return {ok:false,error:'Data member tidak ditemukan.'};}
-    m=db.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];if(String(m[MPS_COL.registrationStatus-1])!=='Berhasil'||(String(m[MPS_COL.depositStatus-1])!=='Disetujui'&&!memberHasActiveEntitlement_(m))){cache.remove(busyKey);return {ok:false,error:'Undangan hanya untuk member dengan keanggotaan aktif dan pembayaran/deposit yang disetujui.'};}
+    m=db.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];if(String(m[MPS_COL.registrationStatus-1])!=='Berhasil'||(String(m[MPS_COL.depositStatus-1])!=='Disetujui'&&!memberHasActiveEntitlement_(m))||!hasActiveMpsVipEntitlement_(memberId)){cache.remove(busyKey);return {ok:false,error:'Undangan hanya untuk member aktif yang telah diberi hak akses VIP secara terpisah.'};}
     previous=v.slice(6,11);previousLink=String(v[7]||'');previousDbInvite=m.slice(25,30);
   }finally{lock.releaseLock();}
   const busyKey='mps_vip_invite_busy_'+sha256_(memberId).slice(0,24),cache=CacheService.getScriptCache();
@@ -2913,7 +3156,6 @@ function sendVipInvite_(memberId) {
       if(status==='member'||status==='administrator'||status==='creator'||(status==='restricted'&&data.result.is_member===true)){
         // getChatMember is an observation, not a status-change event.
         // The authoritative chat_member update owns both spreadsheet status writes.
-        try{reconcileVipMembershipFromTelegram_(memberId,String(v[1]));}catch(reconErr){console.error('VIP reconcile: '+safeErrorMessage_(reconErr));}
         return {ok:true,alreadyJoined:true};
       }
       if(status==='kicked')return {ok:false,error:'Akun Telegram ini sedang diblokir dari grup VIP. Admin harus meninjau blokir secara manual.'};
@@ -2927,7 +3169,7 @@ function sendVipInvite_(memberId) {
     try{
       const freshSheet=getTelegramAccessSheet_(),freshRow=findTelegramAccessByMemberId_(freshSheet,memberId),freshDb=getMemberSheet_(),freshMember=findMemberById_(freshDb,memberId);
       if(!freshRow||!freshMember)throw new Error('Data member berubah saat undangan dibuat.');
-      const freshData=freshDb.getRange(freshMember,1,1,MPS.headers.length).getValues()[0];if(String(freshData[MPS_COL.registrationStatus-1])!=='Berhasil'||(String(freshData[MPS_COL.depositStatus-1])!=='Disetujui'&&!memberHasActiveEntitlement_(freshData)))throw new Error('Status member berubah; undangan dibatalkan.');
+      const freshData=freshDb.getRange(freshMember,1,1,MPS.headers.length).getValues()[0];if(String(freshData[MPS_COL.registrationStatus-1])!=='Berhasil'||(String(freshData[MPS_COL.depositStatus-1])!=='Disetujui'&&!memberHasActiveEntitlement_(freshData))||!hasActiveMpsVipEntitlement_(memberId))throw new Error('Status member atau hak VIP berubah; undangan dibatalkan.');
       freshSheet.getRange(freshRow,7,1,5).setValues([['Undangan antre',link,expiryDate,v[9],'']]);freshDb.getRange(freshMember,26,1,5).setValues([[link,expiryDate,freshData[27]||'',String(v[1]),'Undangan Antre']]);
     }catch(e){storeError=e;}finally{lk.releaseLock();}
     if(storeError){const revoked=revokeVipInviteLink_(group,link),restoreLock=LockService.getScriptLock();restoreLock.waitLock(10000);try{const restoreSheet=getTelegramAccessSheet_(),restoreRow=findTelegramAccessByMemberId_(restoreSheet,memberId);if(restoreRow&&String(restoreSheet.getRange(restoreRow,8).getDisplayValue()||'')===link)restoreSheet.getRange(restoreRow,7,1,5).setValues([previous]);const restoreDb=getMemberSheet_(),restoreMember=findMemberById_(restoreDb,memberId);if(restoreMember)restoreDb.getRange(restoreMember,26,1,5).setValues([previousDbInvite]);}finally{restoreLock.releaseLock();}if(!revoked)recordMpsAudit_('TELEGRAM',memberId,'VIP_INVITE_REVOKE_FAILED',memberId,'WARNING','Pembuatan undangan gagal dan pencabutan link Telegram juga gagal; admin perlu memeriksa.');throw storeError;}
@@ -2996,7 +3238,7 @@ function resolveMpsVipChatMemberTransition_(tx,input) {
     const db=getMemberSheet_(),memberRow=findUniqueMpsTransitionRow_(db,MPS_COL.id,memberId);
     if(memberRow){
       const m=db.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];
-      allowed=String(m[MPS_COL.registrationStatus-1])==='Berhasil'&&(String(m[MPS_COL.depositStatus-1])==='Disetujui'||memberHasActiveEntitlement_(m));
+      allowed=String(m[MPS_COL.registrationStatus-1])==='Berhasil'&&(String(m[MPS_COL.depositStatus-1])==='Disetujui'||memberHasActiveEntitlement_(m))&&hasActiveMpsVipEntitlement_(memberId);
       if(allowed)memberName=clean_(m[MPS_COL.accountName-1]||m[MPS_COL.nickname-1]||'Member MPS',100)||'Member MPS';
     }
   }
@@ -3031,12 +3273,14 @@ function createMpsVipTransitionStatusWriter_() {
     },
     applyMemberStatus:function(tx,r){
       tx.assertActive();
-      if(r.targetState==='DENIED'||!/^MPS-(?:[A-F0-9]{8}|[A-F0-9]{10})$/.test(String(r.memberId)))return;
-      const db=getMemberSheet_(),row=findUniqueMpsTransitionRow_(db,MPS_COL.id,r.memberId);
-      if(!row){if(r.targetState==='ACTIVE')throw new Error('VIP_TRANSITION_MEMBER_ROW_MISSING');return;}
-      if(r.targetState==='ACTIVE')db.getRange(row,28,1,3).setValues([[new Date(r.sourceDate*1000),String(r.telegramUserId),'Aktif']]);
-      else if(r.targetState==='LEFT')db.getRange(row,30).setValue('Keluar');
-      else throw new Error('VIP_TRANSITION_STATUS_INVALID');
+      const validId=/^MPS-(?:[A-F0-9]{8}|[A-F0-9]{10})$/.test(String(r.memberId));
+      if(validId){
+        const db=getMemberSheet_(),row=findUniqueMpsTransitionRow_(db,MPS_COL.id,r.memberId);
+        if(!row){if(r.targetState==='ACTIVE')throw new Error('VIP_TRANSITION_MEMBER_ROW_MISSING');}
+        else if(r.targetState==='ACTIVE')db.getRange(row,28,1,3).setValues([[new Date(r.sourceDate*1000),String(r.telegramUserId),'Aktif']]);
+        else if(r.targetState==='LEFT')db.getRange(row,30).setValue('Keluar');
+      }
+      if(r.targetState==='LEFT'||r.targetState==='DENIED')hideMpsVipTickerEventsForMember_(r.memberId);
       SpreadsheetApp.flush();
     }
   });
@@ -3340,8 +3584,11 @@ function processMpsVipChatMemberEvent_(update,memberUpdate) {
     resolveTransition:resolveMpsVipChatMemberTransition_,
     afterTransition:function(context){
       const r=context.resolved,intentKey='telegram:'+context.input.epoch+':'+context.input.updateId+':vip_transition';
+      if(context.targetState==='ACTIVE'||context.targetState==='LEFT'||context.targetState==='DENIED'){
+        removeMpsCacheBestEffort_('mps_public_center_v481','VIP membership transition');
+        if(r.memberId&&/^MPS-(?:[A-F0-9]{8}|[A-F0-9]{10})$/.test(String(r.memberId)))removeMpsCacheBestEffort_('mps_vipportal_member_'+sha256_(String(r.memberId)).slice(0,40),'VIP membership transition');
+      }
       if(context.targetState==='ACTIVE'){
-        removeMpsCacheBestEffort_('mps_public_center_v481','public center content update');
         if(r.inviteToRevoke)enqueueMpsVipFollowup_({taskKey:intentKey+':revoke-invite',intentKey:intentKey,action:'REVOKE_INVITE',groupId:groupId,inviteLink:r.inviteToRevoke});
         if(r.currentTargetState==='DENIED'&&r.kickNeeded)enqueueMpsVipFollowup_({taskKey:intentKey+':remove-member',intentKey:intentKey,action:'REMOVE_MEMBER',groupId:groupId,telegramUserId:r.telegramUserId});
       }else if(context.targetState==='DENIED'){
@@ -3399,6 +3646,7 @@ function inspectMpsVipTransitionStorageSchemas_(ss,store) {
     checks.push({name:name,ok:true,state:'ALREADY_MIGRATED'});
   }
   check_('VIP Access',['ID Member','Telegram User ID','Chat ID','Username','Nama Depan','Terhubung','Status VIP','Invite Link','Invite Expiry','Joined At','Error Terakhir'],false);
+  check_(MPS_VIP_ENTITLEMENTS.sheet,MPS_VIP_ENTITLEMENTS.headers,false);
   check_(MPS_AUDIT_LOGS.sheet,MPS_AUDIT_LOGS.headers,true);
   check_(MPS_VIP_TICKER_EVENTS.sheet,MPS_VIP_TICKER_EVENTS.headers,true);
   check_('MPS Telegram VIP Transition Intents',store.headers.intents,false);
@@ -3429,7 +3677,7 @@ function assertMpsTelegramWebhookStorageReady_() {
   validateHeaders_(memberSheet);
   const required=[MPS_APPLICATIONS,MPS_DEPOSITS,MPS_MEMBER_LINKS,MPS_REQUEST_LEDGER,
     MPS_MEMBERSHIP_PLANS,MPS_REGULAR_PAYMENTS,MPS_REGULAR_RENEWALS,
-    MPS_TELEGRAM_UPDATE_JOURNAL,MPS_VIP_FOLLOWUP_QUEUE];
+    MPS_TELEGRAM_UPDATE_JOURNAL,MPS_VIP_FOLLOWUP_QUEUE,MPS_VIP_ENTITLEMENTS];
   required.forEach(function(def){
     const sh=ss.getSheetByName(def.sheet);
     if(!sh||sh.getLastRow()<1)throw new Error('Storage Telegram belum lengkap: '+def.sheet+' belum diprovisikan; webhook tidak diaktifkan.');
@@ -3442,6 +3690,7 @@ function assertMpsTelegramWebhookStorageReady_() {
   const incomplete=storage.checks.filter(function(item){
     if(!item.ok)return true;
     if(item.name==='MPS Audit Logs'||item.name==='MPS VIP Ticker Events')return item.state!=='ALREADY_MIGRATED';
+    if(item.name===MPS_VIP_ENTITLEMENTS.sheet)return item.state!=='LEGACY_READY'&&item.state!=='MISSING_WILL_CREATE';
     return item.state!=='LEGACY_READY';
   });
   if(incomplete.length)throw new Error('Storage webhook/VIP belum selesai dipersiapkan: '+incomplete.map(function(x){return x.name+' ('+x.state+')';}).join(', ')+'. Jalankan PREPARE VIP TRANSITION STORAGE dan ulangi preflight; webhook tidak diaktifkan.');
@@ -3534,7 +3783,7 @@ function apiAdminPrepareTelegramVipTransitionStorage(session) {
     const storage=inspectMpsVipTransitionStorageSchemas_(ss,store);
     if(!storage.ok)throw new Error('VIP_TRANSITION_PREFLIGHT_FAILED: '+storage.message);
     getMemberSheet_();getTelegramAccessSheet_();
-    provisionMpsSheets_([{name:MPS_AUDIT_LOGS.sheet,headers:MPS_AUDIT_LOGS.headers},{name:MPS_VIP_TICKER_EVENTS.sheet,headers:MPS_VIP_TICKER_EVENTS.headers}]);
+    provisionMpsSheets_([{name:MPS_AUDIT_LOGS.sheet,headers:MPS_AUDIT_LOGS.headers},{name:MPS_VIP_TICKER_EVENTS.sheet,headers:MPS_VIP_TICKER_EVENTS.headers},{name:MPS_VIP_ENTITLEMENTS.sheet,headers:MPS_VIP_ENTITLEMENTS.headers}]);
     
     tx.migrate('audit');tx.migrate('ticker');
     function ensure_(name,headers){
@@ -3546,6 +3795,7 @@ function apiAdminPrepareTelegramVipTransitionStorage(session) {
     }
     ensure_('MPS Telegram VIP Transition Intents',store.headers.intents);
     ensure_(MPS_VIP_FOLLOWUP_QUEUE.sheet,MPS_VIP_FOLLOWUP_QUEUE.headers);
+    ensure_(MPS_VIP_ENTITLEMENTS.sheet,MPS_VIP_ENTITLEMENTS.headers);
     ensure_(MPS_TELEGRAM_UPDATE_JOURNAL.sheet,MPS_TELEGRAM_UPDATE_JOURNAL.headers);
     ensure_('MPS Telegram VIP Member Cursor',store.headers.cursor);
   });
@@ -3891,6 +4141,7 @@ function json_(value) {
 
 const MPS_AUDIT_LOGS = Object.freeze({sheet:'MPS Audit Logs',headers:['Timestamp','Actor Role','Actor Ref','Action','Target Ref','Result','Details']});
 const MPS_VIP_TICKER_EVENTS = Object.freeze({sheet:'MPS VIP Ticker Events',headers:['Event ID','Created At','Member ID','Member Name','Event Text','Status']});
+const MPS_VIP_ENTITLEMENTS = Object.freeze({sheet:'MPS VIP Entitlements',headers:['Member ID','Status','Granted At','Granted By','Expires At','Revoked At','Reason','Updated At']});
 const MPS_LEARNING_CATALOG = Object.freeze({sheet:'MPS Learning Catalog',headers:['File ID','Title','Category','Level','Description','Sort Order','Status','Updated At']});
 const MPS_LEARNING_PROGRESS = Object.freeze({sheet:'MPS Learning Progress',headers:['Member ID','File ID','Completed','Completed At','Updated At']});
 const MPS_ANNOUNCEMENTS = Object.freeze({
@@ -3970,31 +4221,34 @@ function apiGetPublicCenter() {
 
 /** VIP endpoint: membutuhkan sesi member yang sudah Berhasil dan deposit Disetujui. */
 function isMpsNewsAccessible_(access, includeVipContent) {
-  const level=String(access||'MEMBER').trim().toUpperCase();
-  if(level==='VIP')return includeVipContent===true;
-  return ['PUBLIC','MEMBER'].includes(level);
+  const level=String(access||'PUBLIC').trim().toUpperCase();
+  return includeVipContent===true?['PUBLIC','MEMBER','VIP'].includes(level):['PUBLIC','MEMBER'].includes(level);
 }
 
 function buildMpsMemberIntelligence_(member, includeVipContent) {
-  const briefings = includeVipContent===true ? readMpsContentRows_(MPS_CONTENT.briefingSheet, MPS_CONTENT.briefingHeaders)
-    .filter(function(r) { return r.Status === 'Published'; })
-    .sort(function(a,b) { return dateMs_(b['Created At'])-dateMs_(a['Created At']); }).slice(0,30) : [];
-  const announcements = readMpsContentRows_(MPS_ANNOUNCEMENTS.sheet,MPS_ANNOUNCEMENTS.headers)
-    .filter(function(r){const audience=String(r.Audience);return r.Status==='Published'&&(audience==='BOTH'||(audience==='VIP'&&includeVipContent===true))&&isWithinWindow_(r['Start At'],r['End At']);})
+  const vip=includeVipContent===true;
+  const briefings=vip?readMpsContentRows_(MPS_CONTENT.briefingSheet,MPS_CONTENT.briefingHeaders)
+    .filter(function(r){return r.Status==='Published';})
+    .sort(function(a,b){return dateMs_(b['Created At'])-dateMs_(a['Created At']);}).slice(0,30):[];
+  const announcements=readMpsContentRows_(MPS_ANNOUNCEMENTS.sheet,MPS_ANNOUNCEMENTS.headers)
+    .filter(function(r){const audience=String(r.Audience);return r.Status==='Published'&&(audience==='BOTH'||(audience==='VIP'&&vip))&&isWithinWindow_(r['Start At'],r['End At']);})
     .sort(function(a,b){return Number(b.Priority||0)-Number(a.Priority||0);}).slice(0,20);
-  const analysisRows=readMpsContentRows_(MPS_NEWS_ANALYSIS.sheet,MPS_NEWS_ANALYSIS.headers).filter(function(r){return r.Status==='Published';});
+  const analysisRows=vip?readMpsContentRows_(MPS_NEWS_ANALYSIS.sheet,MPS_NEWS_ANALYSIS.headers).filter(function(r){return r.Status==='Published';}):[];
   const analysisByNews={};analysisRows.forEach(function(r){analysisByNews[String(r['News ID'])]=r;});
-  const news = readMpsContentRows_(MPS_CONTENT.newsSheet,MPS_CONTENT.newsHeaders)
-    .filter(function(r){return r.Status==='Published'&&isMpsNewsAccessible_(r.Access,includeVipContent);})
-    .sort(function(a,b){return dateMs_(b['Published At'])-dateMs_(a['Published At']);}).slice(0,50)
-    .map(function(r){r.Analysis=analysisByNews[String(r.ID)];return r;});
-  const calendar = readMpsContentRows_(MPS_CONTENT.calendarSheet,MPS_CONTENT.calendarHeaders)
+  const news=readMpsContentRows_(MPS_CONTENT.newsSheet,MPS_CONTENT.newsHeaders)
+    .filter(function(r){return r.Status==='Published'&&(vip||['PUBLIC','MEMBER'].includes(String(r.Access||'PUBLIC').toUpperCase()));})
+    .sort(function(a,b){return dateMs_(b['Published At'])-dateMs_(a['Published At']);}).slice(0,vip?50:MPS_PUBLIC_NEWS.maxItems)
+    .map(function(r){
+      if(!vip)return {ID:clean_(r.ID,80),PublishedAt:String(r['Published At']||''),Source:clean_(r.Source,100),Category:clean_(r.Category,80),Title:cleanNewsText_(r.Title,160),Summary:cleanNewsText_(r.Summary,MPS_PUBLIC_NEWS.summaryMaxChars),SourceURL:publicNewsUrl_(r['Source URL']),Verification:clean_(r.Verification,80),Pinned:!!r.Pinned};
+      const item=Object.assign({},r);item.Analysis=analysisByNews[String(r.ID)];return item;
+    });
+  const calendar=vip?readMpsContentRows_(MPS_CONTENT.calendarSheet,MPS_CONTENT.calendarHeaders)
     .filter(function(r){return r.Status==='Published'&&dateMs_(r['Event Date'])>=startOfTodayMs_()-86400000;})
-    .sort(function(a,b){return dateMs_(a['Event Date'])-dateMs_(b['Event Date']);}).slice(0,40);
+    .sort(function(a,b){return dateMs_(a['Event Date'])-dateMs_(b['Event Date']);}).slice(0,40):[];
   const allAds=readMpsContentRows_(MPS_APPROVED_ADS.sheet,MPS_APPROVED_ADS.headers)
     .filter(function(r){return r['Approval Status']==='Approved'&&r['Payment Status']==='Paid'&&['Member Area','VIP Community'].includes(String(r.Placement||''))&&isWithinWindow_(r['Start At'],r['End At']);})
     .map(function(r){return {ID:r['Ad ID'],Brand:r.Brand,Title:r.Title,Description:r.Description,ImageURL:r['Image URL'],TargetURL:r['Target URL'],Placement:r.Placement};});
-  return { ok:true, access:includeVipContent===true?'VIP':'MEMBER', memberId:member.memberId, briefings:briefings, announcements:announcements, news:news, calendar:calendar, memberAds:allAds.filter(function(a){return a.Placement==='Member Area';}).slice(0,20), vipAds:includeVipContent===true?allAds.filter(function(a){return a.Placement==='VIP Community';}).slice(0,20):[] };
+  return {ok:true,access:vip?'VIP':'MEMBER',memberId:member.memberId,briefings:briefings,announcements:announcements,news:news,calendar:calendar,memberAds:allAds.filter(function(a){return a.Placement==='Member Area';}).slice(0,20),vipAds:vip?allAds.filter(function(a){return a.Placement==='VIP Community';}).slice(0,20):[]};
 }
 function apiGetMemberIntelligence(session) {
   const member = requireMember_(session);
@@ -4009,11 +4263,9 @@ function apiGetMemberIntelligence(session) {
 function apiAdminGetMemberIntelligence(session) {
   const admin=requireAdmin_(session);
   consumeRateLimit_('mps_admin_member_intel_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),20,60,'Permintaan intelligence admin terlalu sering. Coba lagi sebentar.');
-  // Ordinary Admin may preview member-facing content, but VIP-only content remains Super Admin-only.
-  return buildMpsMemberIntelligence_({memberId:'ADMIN-PREVIEW'}, admin.role==='SUPER_ADMIN');
+  // Admin preview is read-only; it can inspect all member modules without a member ID/PIN.
+  return buildMpsMemberIntelligence_({memberId:'ADMIN-PREVIEW'},true);
 }
-
-/** Admin: buat semua sheet tambahan tanpa menyentuh Database Member. */
 function apiAdminInitializeContent(session) {
   requireSuperAdmin_(session);
   const definitions=[];
@@ -4021,6 +4273,7 @@ function apiAdminInitializeContent(session) {
     if (!/Headers$/.test(k)) definitions.push({name:MPS_CONTENT[k],headers:MPS_CONTENT[k.replace('Sheet','Headers')]});
   });
   [MPS_APPLICATIONS,MPS_DEPOSITS,MPS_MEMBER_LINKS,MPS_REQUEST_LEDGER,MPS_MEMBERSHIP_PLANS,MPS_REGULAR_PAYMENTS,MPS_REGULAR_RENEWALS,MPS_NEWS_ANALYSIS,MPS_ANNOUNCEMENTS,MPS_SITE_SETTINGS,MPS_LEARNING_CATALOG,MPS_LEARNING_PROGRESS,MPS_TRADING_JOURNAL,MPS_AUDIT_LOGS,MPS_VIP_TICKER_EVENTS,MPS_AD_PACKAGES,MPS_AD_REQUESTS,MPS_APPROVED_ADS].forEach(function(def){definitions.push({name:def.sheet,headers:def.headers});});
+  definitions.push({name:MPS_VIP_ENTITLEMENTS.sheet,headers:MPS_VIP_ENTITLEMENTS.headers});
   definitions.push({name:'VIP Access',headers:['ID Member','Telegram User ID','Chat ID','Username','Nama Depan','Terhubung','Status VIP','Invite Link','Invite Expiry','Joined At','Error Terakhir']});
   definitions.push({name:'Telegram Links',headers:['Token Hash','Dibuat','Kedaluwarsa','Status','Telegram User ID','Chat ID','Username','Nama Depan','Dikonsumsi']});
   provisionMpsSheets_(definitions);
@@ -4145,6 +4398,12 @@ function apiAdminCheckSystemConfiguration(session) {
         try { assertSheetHeaders_(depositSheet,MPS_DEPOSITS.headers,MPS_DEPOSITS.sheet); add('Deposit Applications sheet',true,'Header cocok; tidak ada perubahan dilakukan.'); }
         catch(e){ add('Deposit Applications sheet',false,safeErrorMessage_(e)); }
       }
+      const journalSheet=ss.getSheetByName(MPS_TRADING_JOURNAL.sheet);
+      if(!journalSheet)add('MPS Trading Journal schema',false,'Sheet jurnal belum diprovisikan. Jalankan inisialisasi konten melalui Super Admin.');
+      else { try { assertSheetHeaders_(journalSheet,MPS_TRADING_JOURNAL.headers,MPS_TRADING_JOURNAL.sheet); add('MPS Trading Journal schema',true,'Header cocok; tidak ada perubahan dilakukan.'); } catch(e){ add('MPS Trading Journal schema',false,safeErrorMessage_(e)); } }
+      const vipEntitlements=ss.getSheetByName(MPS_VIP_ENTITLEMENTS.sheet);
+      if(!vipEntitlements)add('MPS VIP Entitlements schema',false,'Ledger hak VIP belum diprovisikan; undangan VIP harus ditahan.');
+      else { try { assertSheetHeaders_(vipEntitlements,MPS_VIP_ENTITLEMENTS.headers,MPS_VIP_ENTITLEMENTS.sheet); add('MPS VIP Entitlements schema',true,'Header cocok; tidak ada perubahan dilakukan.'); } catch(e){ add('MPS VIP Entitlements schema',false,safeErrorMessage_(e)); } }
       const requestLedger=ss.getSheetByName(MPS_REQUEST_LEDGER.sheet);
       if(!requestLedger)add('MPS Request Ledger schema',false,'Sheet belum diprovisikan. Jalankan inisialisasi konten melalui Super Admin sebelum menerima pendaftaran/deposit.');
       else {
@@ -4191,7 +4450,7 @@ function apiAdminCheckSystemConfiguration(session) {
   add('Admin MFA replay protection state',validMfaReplayState(adminMfaLastStep)&&validMfaReplayState(superMfaLastStep),
     'Status replay protection diperiksa tanpa menampilkan counter atau secret.');
 
-  add('Telegram webhook secret transport',/^[a-f0-9]{64}$/i.test(String(props.getProperty('MPS_TELEGRAM_WEBHOOK_SECRET')||'')),'Webhook hanya dapat dipasang jika secret 64 karakter heksadesimal tersedia. Secret dikirim melalui parameter khusus mpsw; jangan gunakan token bot sebagai secret.');
+  add('Telegram webhook secret transport',/^[a-f0-9]{64}$/i.test(String(props.getProperty('MPS_TELEGRAM_WEBHOOK_SECRET')||'')),'Webhook hanya dapat dipasang jika secret 64 karakter heksadesimal tersedia. Jangan gunakan token bot sebagai secret.');
   add('Pemisahan kredensial Admin',!!(adminSecret&&superSecret&&adminSecret!==superSecret),'Token Admin dan Super Admin harus berbeda.');
   const botToken=String(props.getProperty('MPS_TELEGRAM_BOT_TOKEN')||'');
   add('Telegram bot token format',/^\d{5,15}:[A-Za-z0-9_-]{20,}$/.test(botToken),'Format token diperiksa tanpa menampilkan nilainya.');
@@ -4199,7 +4458,7 @@ function apiAdminCheckSystemConfiguration(session) {
   add('Telegram webhook secret strength',/^[a-f0-9]{64}$/i.test(webhookSecret),'Webhook secret harus berupa 64 karakter heksadesimal acak. Nilai rahasia tidak ditampilkan.');
   add('Telegram admin archive',!!(props.getProperty('MPS_TELEGRAM_CHAT_ID')||props.getProperty('MPS_TELEGRAM_ADMIN_CHAT_ID')||props.getProperty('MPS_ADMIN_TELEGRAM_CHAT_ID')),'Chat ID tidak ditampilkan.');
   const vipGroupId=String(props.getProperty('MPS_TELEGRAM_VIP_CHAT_ID')||'');
-  add('VIP group',!vipGroupId||/^-?\d+$/.test(vipGroupId),'Group ID harus berupa angka Telegram yang valid; nilainya tidak ditampilkan.');
+  add('VIP group',!!vipGroupId&&/^-?\d+$/.test(vipGroupId),'Group ID wajib dikonfigurasi dan harus berupa angka Telegram yang valid; nilainya tidak ditampilkan.');
   add('Web App deployment',!!ScriptApp.getService().getUrl(),'URL deployment tidak diubah.');
   const failed=checks.filter(function(x){return !x.ok;});
   return {ok:true,checks:checks,failed:failed.length,readOnly:true,message:'Pemeriksaan konfigurasi bersifat read-only; tidak ada sheet, folder, properti, atau data yang dibuat/diubah.'};
@@ -4529,6 +4788,7 @@ function syncMpsNewsCore_() {
     MPS_CONTENT_LAST_SYNC_STATUS: failed.length ? ('Sebagian sumber gagal: '+failed.join(' | ')) : 'Semua sumber yang dikonfigurasi berhasil diperiksa.'
   });
   removeMpsCacheBestEffort_('mps_public_center_v481','public center content update');
+  invalidateMpsPublicNewsCache_();
   return {ok:true,officialImported:imported,globalNewsForReview:reviewed,failed:failed,lastSync:PropertiesService.getScriptProperties().getProperty('MPS_CONTENT_LAST_SYNC')};
 }
 
@@ -4680,6 +4940,7 @@ function apiAdminSaveNewsReview(session, id, decision, category, summary) {
     throw new Error('Review berita gagal; snapshot berita berhasil dipulihkan: '+safeErrorMessage_(writeErr));
   }
   removeMpsCacheBestEffort_('mps_public_center_v481','public center content update');
+  invalidateMpsPublicNewsCache_();
   const auditWritten=recordMpsAudit_(adminRole_(session),adminActorRef_(session),'NEWS_REVIEW_'+choice.toUpperCase(),id,'SUCCESS','Status berita diubah oleh admin.');
   return {ok:true,message:choice==='publish'?'Berita dipublikasikan.':'Berita disembunyikan.',auditWarning:auditWritten?'':'Penulisan atau pemeliharaan audit log tidak dapat dikonfirmasi; Super Admin perlu memeriksa MPS Audit Logs.'};
   }finally{lock.releaseLock();}
@@ -4801,7 +5062,7 @@ function apiAdminSetContentStatus(session,type,id,status) {
       if(!validHttpsUrl_(values[7]))throw new Error('Iklan harus memiliki URL tujuan HTTPS yang valid.');
       if(!['Public Home','Website publik','Member Area','VIP Community'].includes(String(values[8]||'')))throw new Error('Placement iklan tidak valid.');
     }
-    sh.getRange(row, cfg[2]).setValue(status);removeMpsCacheBestEffort_('mps_public_center_v481','public center content update');
+    sh.getRange(row, cfg[2]).setValue(status);removeMpsCacheBestEffort_('mps_public_center_v481','public center content update');if(type==='news')invalidateMpsPublicNewsCache_();
     recordMpsAudit_(adminRole_(session),adminActorRef_(session),'CONTENT_STATUS_CHANGED',String(type)+':'+String(id),'SUCCESS','Status konten diubah menjadi '+status+'.');
     return {ok:true,message:'Status konten diperbarui.'};
   }finally{lock.releaseLock();}
@@ -4877,20 +5138,23 @@ function journalEntryFromRow_(r) {
     setupReason:String(r[13]||''),emotion:String(r[14]||''),result:String(r[15]||''),lesson:String(r[16]||'')};
 }
 
-function apiGetTradingJournal(session) {
-  const member=requireMember_(session);
-  consumeRateLimit_('mps_journal_get_'+sha256_(member.memberId).slice(0,24),30,60,'Jurnal dimuat terlalu sering. Tunggu satu menit lalu coba lagi.');
-  const sh=getMpsTradingJournalSheet_();
-  if(sh.getLastRow()<2)return {ok:true,entries:[],total:0,truncated:false};
-  const rows=sh.getRange(2,1,sh.getLastRow()-1,MPS_TRADING_JOURNAL.headers.length).getValues();
-  const mine=rows.filter(function(r){return String(r[1]||'')===member.memberId&&String(r[17]||'')==='Aktif';});
-  mine.sort(function(a,b){const ta=a[3] instanceof Date?a[3].getTime():0,tb=b[3] instanceof Date?b[3].getTime():0;return tb-ta;});
-  const shown=mine.slice(0,MPS_TRADING_JOURNAL.maxList);
-  return {ok:true,entries:shown.map(journalEntryFromRow_),total:mine.length,truncated:mine.length>shown.length};
+function findMpsJournalRowsByValue_(sheet,column,value) {
+  const last=sheet.getLastRow();if(last<2)return [];
+  return sheet.getRange(2,column,last-1,1).createTextFinder(String(value)).matchEntireCell(true).matchCase(true).findAll().map(function(cell){return cell.getRow();});
 }
 
+function apiGetTradingJournal(session) {
+  const member=requireVipPortal_(session,'Trading Journal');
+  consumeRateLimit_('mps_journal_get_'+sha256_(member.memberId).slice(0,24),30,60,'Jurnal dimuat terlalu sering. Tunggu satu menit lalu coba lagi.');
+  const sh=getMpsTradingJournalSheet_(),width=MPS_TRADING_JOURNAL.headers.length;
+  const rows=findMpsJournalRowsByValue_(sh,2,member.memberId).map(function(row){return sh.getRange(row,1,1,width).getValues()[0];})
+    .filter(function(r){return String(r[1]||'')===member.memberId&&String(r[17]||'')==='Aktif';});
+  rows.sort(function(a,b){const ta=a[3] instanceof Date?a[3].getTime():0,tb=b[3] instanceof Date?b[3].getTime():0;return tb-ta;});
+  const shown=rows.slice(0,MPS_TRADING_JOURNAL.maxList);let audit=false;try{audit=recordMpsAudit_('VIP',member.memberId,'JOURNAL_READ','TRADING_JOURNAL','SUCCESS','Jumlah catatan yang dibaca: '+rows.length+'. Isi jurnal tidak dicatat.');}catch(e){audit=false;}
+  return {ok:true,entries:shown.map(journalEntryFromRow_),total:rows.length,truncated:rows.length>shown.length,auditWarning:audit?'':'Audit baca jurnal tidak dapat dikonfirmasi.'};
+}
 function apiSaveTradingJournal(session,data) {
-  const member=requireMember_(session);
+  const member=requireVipPortal_(session,'Trading Journal');
   consumeRateLimit_('mps_journal_save_'+sha256_(member.memberId).slice(0,24),20,60,'Jurnal disimpan terlalu sering. Tunggu satu menit lalu coba lagi.');
   data=data&&typeof data==='object'?data:{};
   const journalId=clean_(data.journalId,40).toUpperCase(),clientRequestId=clean_(data.clientRequestId,40).toUpperCase();
@@ -4906,52 +5170,74 @@ function apiSaveTradingJournal(session,data) {
   const entry=parseJournalNumber_(data.entryPrice,'Harga masuk',true,false),stop=parseJournalNumber_(data.stopLoss,'Stop Loss',false,false),target=parseJournalNumber_(data.takeProfit,'Take Profit',false,false);
   const riskRaw=String(data.riskPercent==null?'':data.riskPercent).trim().replace(',','.');
   if(!/^\d{1,3}(\.\d{1,2})?$/.test(riskRaw)||Number(riskRaw)<0.01||Number(riskRaw)>100)throw new Error('Risiko rencana harus antara 0,01% dan 100%.');
-  const risk=Number(riskRaw);
-  const reason=cleanJournalText_(data.setupReason,2000);if(!reason)throw new Error('Alasan dan konfirmasi setup wajib diisi.');
+  const risk=Number(riskRaw),reason=cleanJournalText_(data.setupReason,2000);
+  if(!reason)throw new Error('Alasan dan konfirmasi setup wajib diisi.');
   const emotion=clean_(data.emotion,80);if(!emotion)throw new Error('Kondisi emosi wajib dipilih.');
   const result=clean_(data.result,20);if(!MPS_TRADING_JOURNAL.results.includes(result))throw new Error('Hasil transaksi tidak valid.');
   const lesson=cleanJournalText_(data.lesson,3000);
   if(journalId&&!/^JRN-[A-F0-9]{20}$/.test(journalId))throw new Error('ID jurnal tidak valid.');
   if(!journalId&&!/^[A-F0-9]{32}$/.test(clientRequestId))throw new Error('Kunci permintaan jurnal tidak valid. Muat ulang halaman lalu coba lagi.');
-  const lock=LockService.getScriptLock();lock.waitLock(15000);
+  const lock=LockService.getScriptLock();lock.waitLock(15000);let out=null;
   try{
     const sh=getMpsTradingJournalSheet_(),width=MPS_TRADING_JOURNAL.headers.length,now=new Date();
-    const rows=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,width).getValues():[];
     if(journalId){
-      let rowIndex=-1;for(let i=0;i<rows.length;i++){if(String(rows[i][0])===journalId){rowIndex=i;break;}}
-      if(rowIndex<0||String(rows[rowIndex][1])!==member.memberId||String(rows[rowIndex][17])!=='Aktif')throw new Error('Catatan jurnal tidak ditemukan.');
-      const old=rows[rowIndex],updated=[journalId,member.memberId,old[2],old[3],now,tradeDate,sheetText_(instrument),direction,sessionName,entry,stop,target,risk,sheetText_(reason),sheetText_(emotion),result,sheetText_(lesson),'Aktif'];
-      sh.getRange(rowIndex+2,1,1,width).setValues([updated]);
-      return {ok:true,journalId:journalId,message:'Perubahan jurnal tersimpan.'};
+      const matches=findMpsJournalRowsByValue_(sh,1,journalId);
+      if(matches.length!==1)throw new Error('Catatan jurnal tidak ditemukan atau ID jurnal duplikat.');
+      const row=matches[0],old=sh.getRange(row,1,1,width).getValues()[0];
+      if(String(old[1])!==member.memberId||String(old[17])!=='Aktif')throw new Error('Catatan jurnal tidak ditemukan.');
+      const updated=[journalId,member.memberId,old[2],old[3],now,tradeDate,sheetText_(instrument),direction,sessionName,entry,stop,target,risk,sheetText_(reason),sheetText_(emotion),result,sheetText_(lesson),'Aktif'];
+      try{sh.getRange(row,1,1,width).setValues([updated]);SpreadsheetApp.flush();}
+      catch(writeErr){try{sh.getRange(row,1,1,width).setValues([old]);SpreadsheetApp.flush();}catch(rollbackErr){throw new Error('Perubahan jurnal gagal dan rollback tidak lengkap. Hentikan percobaan ulang dan minta Admin merekonsiliasi catatan jurnal.');}throw writeErr;}
+      out={ok:true,journalId:journalId,message:'Perubahan jurnal tersimpan.',action:'UPDATED'};
+    }else{
+      const requestRows=findMpsJournalRowsByValue_(sh,3,clientRequestId);
+      if(requestRows.length){
+        if(requestRows.length!==1)throw new Error('Kunci permintaan jurnal duplikat. Hubungi Admin MPS.');
+        const replay=sh.getRange(requestRows[0],1,1,width).getValues()[0];
+        if(String(replay[1])!==member.memberId)throw new Error('Kunci permintaan jurnal sudah digunakan.');
+        out={ok:true,journalId:String(replay[0]),replayed:true,message:'Jurnal sudah tersimpan.',action:'REPLAY'};
+      }else{
+        const memberRows=findMpsJournalRowsByValue_(sh,2,member.memberId).map(function(row){return sh.getRange(row,18).getDisplayValue();});
+        const active=memberRows.filter(function(status){return String(status)==='Aktif';}).length;
+        if(active>=MPS_TRADING_JOURNAL.maxActivePerMember)throw new Error('Batas catatan jurnal aktif tercapai. Hapus catatan lama terlebih dahulu.');
+        const newId='JRN-'+Utilities.getUuid().replace(/-/g,'').slice(0,20).toUpperCase();
+        try{sh.appendRow([newId,member.memberId,clientRequestId,now,now,tradeDate,sheetText_(instrument),direction,sessionName,entry,stop,target,risk,sheetText_(reason),sheetText_(emotion),result,sheetText_(lesson),'Aktif']);SpreadsheetApp.flush();}
+        catch(writeErr){try{const created=findMpsJournalRowsByValue_(sh,1,newId);if(created.length===1)sh.deleteRow(created[0]);SpreadsheetApp.flush();}catch(rollbackErr){throw new Error('Penyimpanan jurnal gagal dan rollback tidak lengkap. Hentikan percobaan ulang dan periksa sheet MPS Trading Journal.');}throw writeErr;}
+        out={ok:true,journalId:newId,message:'Jurnal tersimpan.',action:'CREATED'};
+      }
     }
-    for(let i=0;i<rows.length;i++){if(String(rows[i][1])===member.memberId&&String(rows[i][2])===clientRequestId)return {ok:true,journalId:String(rows[i][0]),replayed:true,message:'Jurnal sudah tersimpan.'};}
-    const active=rows.filter(function(r){return String(r[1])===member.memberId&&String(r[17])==='Aktif';}).length;
-    if(active>=MPS_TRADING_JOURNAL.maxActivePerMember)throw new Error('Batas catatan jurnal aktif tercapai. Hapus catatan lama terlebih dahulu.');
-    const newId='JRN-'+Utilities.getUuid().replace(/-/g,'').slice(0,20).toUpperCase();
-    sh.appendRow([newId,member.memberId,clientRequestId,now,now,tradeDate,sheetText_(instrument),direction,sessionName,entry,stop,target,risk,sheetText_(reason),sheetText_(emotion),result,sheetText_(lesson),'Aktif']);
-    return {ok:true,journalId:newId,message:'Jurnal tersimpan.'};
   }finally{try{lock.releaseLock();}catch(ignored){}}
+  if(out&&out.action!=='REPLAY'){
+    let audit=false;try{audit=recordMpsAudit_('VIP',member.memberId,'JOURNAL_'+out.action,out.journalId,'SUCCESS','Perubahan metadata jurnal disimpan; isi transaksi tidak dicatat.');}catch(e){audit=false;}
+    if(!audit)out.auditWarning='Audit perubahan jurnal tidak dapat dikonfirmasi.';
+  }
+  if(out)delete out.action;
+  return out;
 }
-
 function apiDeleteTradingJournal(session,journalId) {
-  const member=requireMember_(session);
+  const member=requireVipPortal_(session,'Trading Journal');
   consumeRateLimit_('mps_journal_delete_'+sha256_(member.memberId).slice(0,24),20,60,'Penghapusan jurnal terlalu sering. Tunggu satu menit lalu coba lagi.');
   const id=clean_(journalId,40).toUpperCase();
   if(!/^JRN-[A-F0-9]{20}$/.test(id))throw new Error('ID jurnal tidak valid.');
-  const lock=LockService.getScriptLock();lock.waitLock(15000);
+  const lock=LockService.getScriptLock();lock.waitLock(15000);let deleted=false;
   try{
-    const sh=getMpsTradingJournalSheet_();
-    if(sh.getLastRow()<2)throw new Error('Catatan jurnal tidak ditemukan.');
-    const rows=sh.getRange(2,1,sh.getLastRow()-1,MPS_TRADING_JOURNAL.headers.length).getValues();
-    for(let i=0;i<rows.length;i++){
-      if(String(rows[i][0])===id){
-        if(String(rows[i][1])!==member.memberId||String(rows[i][17])!=='Aktif')throw new Error('Catatan jurnal tidak ditemukan.');
-        sh.getRange(i+2,5).setValue(new Date());sh.getRange(i+2,18).setValue('Dihapus');
-        return {ok:true,message:'Jurnal dihapus dari daftar Anda.'};
-      }
-    }
-    throw new Error('Catatan jurnal tidak ditemukan.');
+    const sh=getMpsTradingJournalSheet_(),matches=findMpsJournalRowsByValue_(sh,1,id);
+    if(matches.length!==1)throw new Error('Catatan jurnal tidak ditemukan atau ID jurnal duplikat.');
+    const row=matches[0],values=sh.getRange(row,1,1,MPS_TRADING_JOURNAL.headers.length).getValues()[0];
+    if(String(values[1])!==member.memberId||String(values[17])!=='Aktif')throw new Error('Catatan jurnal tidak ditemukan.');
+    try{sh.getRange(row,5).setValue(new Date());sh.getRange(row,18).setValue('Dihapus');SpreadsheetApp.flush();deleted=true;}
+    catch(writeErr){try{sh.getRange(row,1,1,values.length).setValues([values]);SpreadsheetApp.flush();}catch(rollbackErr){throw new Error('Penghapusan jurnal gagal dan rollback tidak lengkap. Minta Admin memeriksa sheet sebelum mencoba lagi.');}throw writeErr;}
   }finally{try{lock.releaseLock();}catch(ignored){}}
+  let audit=false;try{audit=recordMpsAudit_('VIP',member.memberId,'JOURNAL_DELETED',id,'SUCCESS','Catatan dihapus secara soft-delete; isi transaksi tidak dicatat.');}catch(e){audit=false;}
+  return {ok:deleted,message:'Jurnal dihapus dari daftar Anda.',auditWarning:audit?'':'Audit penghapusan jurnal tidak dapat dikonfirmasi.'};
+}
+function apiAdminGetTradingJournalPreview(session) {
+  const admin=requireAdmin_(session);
+  consumeRateLimit_('mps_admin_journal_preview_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),20,60,'Permintaan preview Jurnal admin terlalu sering.');
+  const ss=openDatabase_(),sh=ss.getSheetByName(MPS_TRADING_JOURNAL.sheet);
+  let schemaReady=false;
+  if(sh){try{assertSheetHeaders_(sh,MPS_TRADING_JOURNAL.headers,MPS_TRADING_JOURNAL.sheet);schemaReady=true;}catch(e){}}
+  return {ok:true,preview:true,fields:MPS_TRADING_JOURNAL.headers.slice(5,17),schemaReady:schemaReady,privacy:'Admin preview tidak mengembalikan catatan pribadi member.'};
 }
 
 function getMpsContentSheet_(name, headers) {
@@ -5728,6 +6014,20 @@ function apiGetTradingSignalHistory(session,signalId) {
   return {ok:true,signalId:id,history:history};
 }
 
+function apiAdminGetTradingSignalsPreview(session,filters) {
+  const admin=requireAdmin_(session);
+  consumeRateLimit_('mps_admin_signal_preview_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),20,60,'Permintaan preview Trading Signals admin terlalu sering.');
+  const sheets=getTradingSignalsSheets_(),last=sheets.signals.getLastRow(),rows=last>1?sheets.signals.getRange(2,1,last-1,MPS_TRADING_SIGNALS.headers.signals.length).getValues():[];
+  const f=filters||{},botFilter=String(f.botId||'').toUpperCase(),instrumentFilter=String(f.instrument||'').toUpperCase(),statusFilter=String(f.status||'').toUpperCase(),tfFilter=String(f.timeframe||'').toUpperCase();
+  const bots=sheets.bots.getLastRow()>1?sheets.bots.getRange(2,1,sheets.bots.getLastRow()-1,2).getDisplayValues():[],botNames={};
+  bots.forEach(function(b){botNames[String(b[0])]=String(b[1]||b[0]);});
+  const signals=rows.map(function(r){return {signalId:String(r[0]),botId:String(r[1]),botName:botNames[String(r[1])]||String(r[1]),instrument:String(r[2]),side:String(r[3]),timeframe:String(r[4]),entry:Number(r[5]),stopLoss:Number(r[6]),takeProfit1:Number(r[7]),takeProfit2:Number(r[8]),status:String(r[9]),signalTime:String(r[10]),updatedAt:formatDateForClient_(r[11])};})
+    .filter(function(x){return (!botFilter||x.botId===botFilter)&&(!instrumentFilter||x.instrument===instrumentFilter)&&(!statusFilter||x.status===statusFilter)&&(!tfFilter||x.timeframe===tfFilter);})
+    .sort(function(a,b){return String(b.signalTime).localeCompare(String(a.signalTime));});
+  const stats={total:signals.length,active:signals.filter(function(x){return x.status==='ACTIVE'||x.status==='TP1_HIT';}).length,tp2:signals.filter(function(x){return x.status==='TP2_HIT';}).length,sl:signals.filter(function(x){return x.status==='SL_HIT';}).length,timeout:signals.filter(function(x){return x.status==='TIMEOUT';}).length};
+  return {ok:true,signals:signals.slice(0,200),stats:stats,generatedAt:new Date().toISOString(),preview:true};
+}
+
 function apiAdminGetTradingSignalsHealth(session) {
   const admin=requireAdmin_(session);
   consumeRateLimit_('mps_admin_signal_health_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),30,60,'Permintaan status bot terlalu sering.');
@@ -6158,50 +6458,10 @@ function previewLedgerHas_(ledger, ids) {
 }
 
 /** Endpoint publik. Mengembalikan paket preview satu kali, atau penolakan yang ramah. */
-function apiClaimPreview(payload) {
-  payload = payload && typeof payload === 'object' ? payload : {};
-  if (payload.website) return { ok: false, error: 'Permintaan tidak valid.' };
-  const device = String(payload.device || '').toLowerCase();
-  const username = previewNormUser_(payload.telegram);
-  const appRef = String(payload.applicationRef || '').trim().toUpperCase();
-  if (!/^[a-f0-9]{32,64}$/.test(device)) return { ok: false, error: 'Perangkat tidak dikenali. Muat ulang halaman lalu coba lagi.' };
-  if (!username) return { ok: false, error: 'Isi username Telegram yang valid (5-32 karakter huruf, angka, atau garis bawah).' };
-  const tier = appRef ? 'APPLICANT' : 'PUBLIC';
-  consumeRateLimit_('mps_preview_global_' + Math.floor(Date.now() / 3600000), MPS_PREVIEW.hourlyGlobalCap, 3600, 'Preview sedang ramai. Coba lagi sebentar lagi.');
-  consumeRateLimit_('mps_preview_dev_' + sha256_(device).slice(0, 24), MPS_PREVIEW.perDeviceHourly, 3600, 'Terlalu banyak percobaan dari perangkat ini. Coba lagi satu jam lagi.');
-
-  const ledger = getMpsRequestLedgerSheet_();
-  let ids, usedMsg, appRow = null;
-  if (tier === 'PUBLIC') {
-    ids = [previewKey_('D', device), previewKey_('U', username)];
-    usedMsg = 'Jatah preview publik untuk perangkat atau username ini sudah dipakai. Daftar sebagai calon member untuk mendapat satu preview lagi.';
-  } else {
-    if (!/^MPS-APP-[A-F0-9]{20}$/.test(appRef)) return { ok: false, error: 'Application Ref tidak valid.' };
-    const apps = getMpsApplicationsSheet_(), row = findMpsApplicationRow_(apps, appRef);
-    if (!row) return { ok: false, error: 'Application Ref tidak ditemukan.' };
-    appRow = apps.getRange(row, 1, 1, MPS_APPLICATIONS.headers.length).getValues()[0];
-    if (previewNormUser_(appRow[3]) && previewNormUser_(appRow[3]) !== username) return { ok: false, error: 'Username Telegram tidak cocok dengan pendaftaran.' };
-    const status = String(appRow[7] || '').trim();
-    if (MPS_PREVIEW.blockedApplicantStatus.indexOf(status) >= 0) return { ok: false, error: 'Pendaftaran ini sudah diproses. Masuk memakai ID Member dan PIN.' };
-    if (MPS_PREVIEW.applicantNeedsSubmission && ['Menunggu Deposit', 'Menunggu Pembayaran'].indexOf(status) >= 0) return { ok: false, error: 'Kirim deposit atau bukti pembayaran terlebih dahulu untuk membuka preview ini.' };
-    ids = [previewKey_('A', appRef), previewKey_('T', username)];
-    usedMsg = 'Jatah preview calon member untuk pendaftaran ini sudah dipakai. Selesaikan pendaftaran untuk membuka seluruh menu VIP.';
-  }
-  if (previewLedgerHas_(ledger, ids)) return { ok: false, error: usedMsg };
-
-  const pack = buildMpsPreviewPack_(tier);
-  const lock = LockService.getScriptLock();
-  lock.waitLock(15000);
-  try {
-    if (previewLedgerHas_(ledger, ids)) return { ok: false, error: usedMsg };
-    const now = new Date(), action = tier === 'PUBLIC' ? 'PREVIEW_PUBLIC' : 'PREVIEW_APPLICANT';
-    ids.forEach(function (id) { ledger.appendRow([id, sha256_(id), 'COMPLETED', now, now, action, tier === 'APPLICANT' ? appRef : '', '', 'Preview 1x digunakan']); });
-  } finally { try { lock.releaseLock(); } catch (e) {} }
-  recordMpsAudit_('PUBLIC', sha256_(device).slice(0, 12), 'PREVIEW_CLAIM', tier, 'SUCCESS', 'Preview VIP 1x diberikan (' + tier + ').');
-  pack.expiresAt = new Date(Date.now() + MPS_PREVIEW.seconds * 1000).toISOString();
-  pack.seconds = MPS_PREVIEW.seconds;
-  return pack;
+function apiClaimPreview() {
+  return {ok:false,error:'MPS tidak menyediakan free trial atau preview interaktif. Gunakan cuplikan publik statis; akses penuh mengikuti persetujuan keanggotaan dan hak VIP.'};
 }
+
 
 function previewCut_(value, max) { const s = String(value == null ? '' : value).replace(/\s+/g, ' ').trim(); return s.length > max ? s.slice(0, max - 1) + '…' : s; }
 
@@ -6379,48 +6639,36 @@ function apiAdminRunWheelDraw(session, payload) {
  * TIDAK memuat: VIP Briefings, pengumuman VIP, iklan VIP, kalender ekonomi, data member.
  * apiGetPublicCenter dan apiGetMemberIntelligence tidak diubah.
  * ====================================================================== */
-const MPS_PUBLIC_NEWS = Object.freeze({ includeAnalysis: true, maxItems: 50, cacheKey: 'mps_public_news_v49' });
+const MPS_PUBLIC_NEWS = Object.freeze({ maxItems: 12, cacheTtl: 120, summaryMaxChars: 280, cacheKey: 'mps_public_news_v482_public_teaser' });
+function invalidateMpsPublicNewsCache_() { removeMpsCacheBestEffort_(MPS_PUBLIC_NEWS.cacheKey,'public news teaser update'); }
 
 function publicNewsUrl_(value) { const u = String(value || '').trim(); return /^https:\/\//i.test(u) && u.length <= 500 ? u : ''; }
 
 function apiGetPublicNews() {
-  consumeRateLimit_('mps_public_news_global', 1200, 60, 'Terlalu banyak permintaan berita. Coba lagi sebentar.');
-  const cache = CacheService.getScriptCache();
-  const cached = safeParseJson_(cache.get(MPS_PUBLIC_NEWS.cacheKey) || '', null);
-  if (cached && cached.ok === true && Array.isArray(cached.news)) return cached;
-  const analysisByNews = {};
-  if (MPS_PUBLIC_NEWS.includeAnalysis) {
-    readMpsContentRows_(MPS_NEWS_ANALYSIS.sheet, MPS_NEWS_ANALYSIS.headers)
-      .filter(function (r) { return r.Status === 'Published'; })
-      .forEach(function (r) { analysisByNews[String(r['News ID'])] = r; });
-  }
-  const news = readMpsContentRows_(MPS_CONTENT.newsSheet, MPS_CONTENT.newsHeaders)
-    .filter(function (r) { return r.Status === 'Published'; })
-    .sort(function (a, b) { return (Number(!!b.Pinned) - Number(!!a.Pinned)) || (dateMs_(b['Published At']) - dateMs_(a['Published At'])); })
-    .slice(0, MPS_PUBLIC_NEWS.maxItems)
-    .map(function (r) {
-      const a = analysisByNews[String(r.ID)];
+  consumeRateLimit_('mps_public_news_global',1200,60,'Terlalu banyak permintaan berita. Coba lagi sebentar.');
+  const cache=CacheService.getScriptCache(),cached=safeParseJson_(cache.get(MPS_PUBLIC_NEWS.cacheKey)||'',null);
+  if(cached&&cached.ok===true&&Array.isArray(cached.news))return cached;
+  const news=readMpsContentRows_(MPS_CONTENT.newsSheet,MPS_CONTENT.newsHeaders,300)
+    .filter(function(r){return r.Status==='Published'&&String(r.Access||'').toUpperCase()==='PUBLIC';})
+    .sort(function(a,b){return (Number(!!b.Pinned)-Number(!!a.Pinned))||(dateMs_(b['Published At'])-dateMs_(a['Published At']));})
+    .slice(0,MPS_PUBLIC_NEWS.maxItems)
+    .map(function(r){
       return {
-        ID: String(r.ID || ''), PublishedAt: String(r['Published At'] || ''), Source: String(r.Source || ''), Category: String(r.Category || ''),
-        Title: String(r.Title || ''), Summary: String(r.Summary || ''), SourceURL: publicNewsUrl_(r['Source URL']),
-        Verification: String(r.Verification || ''), Pinned: !!r.Pinned,
-        Analysis: a ? { ImpactSummary: String(a['Impact Summary'] || ''), USDImpact: String(a['USD Impact'] || ''), XAUUSDBias: String(a['XAUUSD Bias'] || ''),
-          Bullish: String(a['Bullish Scenario'] || ''), Bearish: String(a['Bearish Scenario'] || ''), Neutral: String(a['Neutral Scenario'] || ''),
-          VolatilityRisk: String(a['Volatility & Risk'] || ''), AnalystContext: String(a['Analyst Context'] || '') } : null
+        ID:clean_(r.ID,80),
+        PublishedAt:String(r['Published At']||''),
+        Source:clean_(r.Source,100),
+        Category:clean_(r.Category,80),
+        Title:cleanNewsText_(r.Title,160),
+        Summary:cleanNewsText_(r.Summary,MPS_PUBLIC_NEWS.summaryMaxChars),
+        SourceURL:publicNewsUrl_(r['Source URL']),
+        Verification:clean_(r.Verification,80),
+        Pinned:!!r.Pinned
       };
     });
-  const out = { ok: true, news: news, updatedAt: PropertiesService.getScriptProperties().getProperty('MPS_CONTENT_LAST_SYNC') || '' };
-  try { cache.put(MPS_PUBLIC_NEWS.cacheKey, JSON.stringify(out), 120); } catch (e) {}
+  const out={ok:true,news:news,updatedAt:PropertiesService.getScriptProperties().getProperty('MPS_CONTENT_LAST_SYNC')||''};
+  try{cache.put(MPS_PUBLIC_NEWS.cacheKey,JSON.stringify(out),MPS_PUBLIC_NEWS.cacheTtl);}catch(e){}
   return out;
 }
-
-
-/* ======================================================================
- * TAMBAHAN v4.9 — SELF-TEST GERBANG PREMIUM (read-only)
- * Jalankan dari editor Apps Script: pilih mpsSelfTestPremiumGates lalu Run, lalu buka Executions/Logs.
- * Memakai sesi PALSU: membuktikan bahwa setiap endpoint premium menolak sesi tidak valid di backend.
- * Tidak mengubah data (hanya menaikkan penghitung rate limit). Uji akun VIP/non-VIP tetap manual.
- * ====================================================================== */
 function mpsSelfTestPremiumGates() {
   consumeRateLimit_('mps_selftest_gate', 3, 60, 'Self-test terlalu sering. Tunggu satu menit.');
   const fake = 'INVALID-' + Utilities.getUuid();

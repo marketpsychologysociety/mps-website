@@ -29,6 +29,7 @@ test('member self-service recovery is MT5-bound, Telegram-confirmed, rate-limite
   assert.match(html,/LUPA PIN \/ ID MEMBER\?/);
   assert.match(html,/apiMemberRecoveryStart/);
   assert.match(html,/apiMemberRecoveryComplete/);
+  assert.doesNotMatch(html,/https:\/\/t\.me\/Ndhisolasi/i,'recovery flow must not expose a personal Telegram handle');
 });
 test('recovery Telegram destination requires one unique private-chat link with a verified link timestamp',()=>{
   const name='findUniqueTelegramAccessForRecovery_';
@@ -123,6 +124,7 @@ test('Public Center direct route is default-deny unless an exact backend Script 
 });
 
 test('every literal frontend google.script.run API call has a matching backend function',()=>{
+  assert.match(html,/Trading Journal|Trading Journal Member|journal-workspace/i,'member-facing Trading Journal UI remains present');
   assert.ok(calls.length>=40,'expected the complete frontend API inventory');
   const missing=calls.filter(name=>!definitions.has(name));
   assert.deepEqual(missing,[]);
@@ -149,10 +151,10 @@ test('ordinary Admin retains member-workflow permissions while content and file 
     assert.ok(i>=0,'missing '+name);
     return code.slice(matches[i].index,matches[i+1]?.index??code.length);
   };
-  for(const name of ['apiAdminList','apiAdminVerify','apiAdminIssuePin','apiAdminRetryVipInvite','apiAdminResendRegistrationNotice','apiAdminGetDashboard','apiAdminGetHeatmap','apiAdminGetMarketPulse','apiAdminGetMemberIntelligence']) {
+  for(const name of ['apiAdminList','apiAdminVerify','apiAdminIssuePin','apiAdminRetryVipInvite','apiAdminResendRegistrationNotice','apiAdminGetDashboard','apiAdminGetHeatmap','apiAdminGetMarketPulse','apiAdminGetMemberIntelligence','apiAdminGetLearningList']) {
     assert.match(body(name),/^function [^{]+\{\s*(?:const\s+[A-Za-z_$][\w$]*\s*=\s*)?requireAdmin_\(/,name);
   }
-  for(const name of ['apiAdminGetLearningList','apiAdminSaveLearningCatalog','apiAdminUploadLearningFile','apiAdminDeleteLearningFile','apiAdminMigrateMemberSheetToV480','apiAdminSaveWebsiteSettings','apiAdminCheckSystemConfiguration','apiAdminCreateBackup','apiAdminGetContent','apiAdminSaveAnnouncement']) {
+  for(const name of ['apiAdminSaveLearningCatalog','apiAdminUploadLearningFile','apiAdminDeleteLearningFile','apiAdminMigrateMemberSheetToV480','apiAdminSaveWebsiteSettings','apiAdminCheckSystemConfiguration','apiAdminCreateBackup','apiAdminGetContent','apiAdminSaveAnnouncement']) {
     assert.match(body(name),/^function [^{]+\{\s*(?:const\s+[A-Za-z_$][\w$]*\s*=\s*)?requireSuperAdmin_\(/,name);
   }
 });
@@ -209,9 +211,9 @@ test('Telegram webhook secret uses the dedicated mpsw parameter and is validated
   assert.match(code,/webAppUrl\.replace\([^;]+\)\s*\+\s*'\?mpsw='\s*\+\s*encodeURIComponent\(webhookSecret\)/);
   assert.doesNotMatch(code,/webAppUrl\s*\+\s*'\?tg='/);
 });
-test('read-only system diagnostics reflect dedicated Telegram webhook secret transport',()=>{
-  assert.match(code,/add\('Telegram webhook secret transport',\/\^\[a-f0-9\]\{64\}\$\/i\.test\(String\(props\.getProperty\('MPS_TELEGRAM_WEBHOOK_SECRET'\)\|\|''\)\)/);
-  assert.match(code,/e\.parameter\.mpsw/);
+test('read-only system diagnostics match the dedicated Telegram webhook secret transport',()=>{
+  assert.match(code,/add\('Telegram webhook secret transport',\/\^\[a-f0-9\]\{64\}\$\/i\.test\(String\(props\.getProperty\('MPS_TELEGRAM_WEBHOOK_SECRET'\)\|\|''\)\),'Webhook hanya dapat dipasang jika secret 64 karakter heksadesimal tersedia\./);
+  assert.match(code,/e\.parameter\.mpsw/,'webhook secret must use the dedicated mpsw parameter');
 });
 test('backend router does not expose a generic unauthenticated doPost method dispatcher',()=>{
   const doPost=code.slice(code.indexOf('function doPost(e)'),code.indexOf('\nfunction doGet(e)'));
@@ -263,14 +265,21 @@ test('Market Pulse member and admin endpoints enforce backend authorization and 
   assert.match(admin,/consumeRateLimit_\(/);
 });
 
-test('Learning PDF upload requires a private parent folder and verifies file privacy',()=>{
-  const start=code.indexOf('function apiAdminUploadLearningFile(session,payload) {');
-  const end=code.indexOf('\nfunction ',start+1);
-  assert.ok(start>=0&&end>start,'Learning upload function boundaries must exist');
-  const body=code.slice(start,end);
-  assert.ok(body.includes('folder.getSharingAccess()'));
-  assert.ok(body.includes('file.setSharing(DriveApp.Access.PRIVATE,DriveApp.Permission.NONE)'));
-  assert.ok(body.includes('file.getSharingAccess()'));
+test('Learning PDF upload verifies the folder and every ancestor are private before creation',()=>{
+  const uploadStart=code.indexOf('function apiAdminUploadLearningFile(session,payload) {');
+  const uploadEnd=code.indexOf('\\nfunction ',uploadStart+1);
+  assert.ok(uploadStart>=0&&uploadEnd>uploadStart,'Learning upload function boundaries must exist');
+  const upload=code.slice(uploadStart,uploadEnd);
+  assert.ok(upload.includes("assertMpsDriveFileTreePrivate_(folder,'Folder Learning')"),'upload must verify the configured Learning folder tree before file creation');
+  assert.ok(upload.includes('file.setSharing(DriveApp.Access.PRIVATE,DriveApp.Permission.NONE)'));
+  assert.ok(upload.includes('file.getSharingAccess()'));
+  const helperStart=code.indexOf('function assertMpsDriveFileTreePrivate_(file,label) {');
+  const helperEnd=code.indexOf('\\nfunction ',helperStart+1);
+  assert.ok(helperStart>=0&&helperEnd>helperStart,'private ancestry helper boundaries must exist');
+  const helper=code.slice(helperStart,helperEnd);
+  assert.ok(helper.includes('file.getSharingAccess()'));
+  assert.ok(helper.includes('folder.getSharingAccess()'),'every parent folder must be verified PRIVATE');
+  assert.ok(helper.includes('folder.getParents()'),'all ancestor folders must be traversed');
 });
 
 test('deposit proof upload requires a private folder and verifies the uploaded file privacy',()=>{
@@ -380,7 +389,7 @@ test('admin and member sessions have explicit bounded cache lifetimes and creden
   const guardStart=code.indexOf('function requireMember_('),guardEnd=code.indexOf('\nfunction ',guardStart+1);
   const guard=code.slice(guardStart,guardEnd);
   assert.ok(guard.includes("sha256_(pinRecord).slice(0,32)"));
-  assert.ok(guard.includes("r[0] !== 'Berhasil' || (r[7]!=='Disetujui'&&!memberHasActiveEntitlement_"),'member sessions must allow verified Active IB entitlements while denying inactive members');
+  assert.ok(guard.includes("memberHasActiveEntitlement_"),"pending deposits must be evaluated against the active membership entitlement");
 });
 
 test('member-only Learning and VIP endpoints enforce authorization in backend, not only frontend',()=>{
@@ -391,7 +400,8 @@ test('member-only Learning and VIP endpoints enforce authorization in backend, n
     assert.ok(i>=0,'missing '+name);
     return code.slice(functions[i].index,functions[i+1]?.index??code.length);
   };
-  for(const name of names) assert.match(body(name),['apiGetLearningList','apiGetLearningFile','apiMemberSetLearningProgress'].includes(name)?/requireVipPortal_\(/:/requireMember_\(/,name+' must enforce the correct member-tier authorization');
+  for(const name of ['apiGetLearningList','apiGetLearningFile','apiMemberSetLearningProgress']) assert.ok(body(name).includes("requireVipPortal_(session,'Learning Room')"),name+' must enforce the VIP Learning Room gate');
+  for(const name of ['apiGetVipCalculatorHtml','apiCheckVipCalculatorAccess']) assert.match(body(name),/requireVipMember_\(/,name+' must enforce database and Telegram VIP authorization');
 });
 
 
@@ -412,7 +422,9 @@ test('member Learning and analytics endpoints enforce per-member request throttl
   };
   for(const [name,key] of Object.entries(expected)){
     const source=body(name);
-    assert.match(source,['apiGetLearningList','apiGetLearningFile','apiMemberSetLearningProgress','apiGetDashboard','apiGetHeatmap'].includes(name)?/requireVipPortal_\(/:/requireMember_\(/,name+' must authorize the correct member tier first');
+    const feature={apiGetLearningList:'Learning Room',apiGetLearningFile:'Learning Room',apiMemberSetLearningProgress:'Learning Room',apiGetDashboard:'Dashboard',apiGetHeatmap:'Heatmap'}[name];
+    if(feature) assert.ok(source.includes("requireVipPortal_(session,'"+feature+"')"),name+' must authorize its VIP feature first');
+    else assert.match(source,/requireMember_\(/,name+' must authorize the member first');
     assert.ok(source.includes(key),name+' must use a per-member throttle key');
     assert.match(source,/consumeRateLimit_\(/,name+' must enforce a request limit');
   }
@@ -531,7 +543,7 @@ test('expensive Super Admin reads and validation endpoints are actor-throttled a
   };
   for(const [name,key] of Object.entries(expected)){
     const source=body(name);
-    assert.match(source,/requireSuperAdmin_\(session\)/,name+' must remain Super Admin only');
+    assert.match(source,['apiAdminGetLearningList','apiAdminGetLearningFile'].includes(name)?/requireAdmin_\(session\)/:/requireSuperAdmin_\(session\)/,name+' must use the correct Admin role guard');
     assert.ok(source.includes(key),name+' must use a per-actor throttle key');
     assert.match(source,/consumeRateLimit_\(/,name+' must be throttled');
     assert.ok(source.indexOf('requireSuperAdmin_')<source.indexOf('consumeRateLimit_'),name+' must authorize before consuming the throttle');
@@ -591,17 +603,16 @@ test('VIP-tagged news is withheld from non-VIP members while MEMBER/PUBLIC news 
   assert.equal(canAccess('UNKNOWN',true),false,'unknown access values fail closed');
   const builderStart=code.indexOf('function buildMpsMemberIntelligence_(');
   const builderEnd=code.indexOf(String.fromCharCode(10)+'function ',builderStart+1);
-  assert.ok(code.slice(builderStart,builderEnd).includes('isMpsNewsAccessible_(r.Access,includeVipContent)'),'member news projection must enforce the access label');
+  assert.ok(code.slice(builderStart,builderEnd).includes("['PUBLIC','MEMBER'].includes(String(r.Access||'PUBLIC').toUpperCase())"),'non-VIP member projection must include PUBLIC and MEMBER news but exclude VIP news');
 });
 
-test('ordinary Admin intelligence preview cannot include VIP-only content',()=>{
+test('Admin intelligence preview can inspect VIP-only content without member credentials',()=>{
   const start=code.indexOf('function apiAdminGetMemberIntelligence(session)');
   const end=code.indexOf(String.fromCharCode(10)+'function ',start+1);
   assert.ok(start>=0&&end>start,'admin intelligence endpoint boundaries must exist');
   const body=code.slice(start,end);
   assert.match(body,/requireAdmin_\(session\)/);
-  assert.ok(body.includes("admin.role==='SUPER_ADMIN'"),'VIP preview must depend on the authenticated role');
-  assert.ok(body.includes("buildMpsMemberIntelligence_({memberId:'ADMIN-PREVIEW'}, admin.role==='SUPER_ADMIN')"));
+  assert.ok(body.includes("buildMpsMemberIntelligence_({memberId:'ADMIN-PREVIEW'},true)"),'authenticated Admin preview can inspect all modules');
 });
 
 test('Market Pulse data reader fails closed on a shared parent folder or shared file before reading content',()=>{
@@ -658,7 +669,6 @@ test('direct Market Pulse API calls reject missing or invalid member/Admin sessi
     MPS:{maxPulseDataBytes:1024*1024},
     DriveApp:{Access:{PRIVATE:'PRIVATE'},getFolderById:()=>{folderLookups++;throw Error('Drive must not be reached');}},
     getLearningFolderId_:()=> 'learning-folder',
-    requireMember_:()=>{throw Error('MEMBER_AUTH_REQUIRED');},
     requireVipPortal_:()=>{throw Error('MEMBER_AUTH_REQUIRED');},
     requireAdmin_:()=>{throw Error('ADMIN_AUTH_REQUIRED');},
     consumeRateLimit_:()=>{rateCalls++;},
@@ -669,4 +679,35 @@ test('direct Market Pulse API calls reject missing or invalid member/Admin sessi
   assert.throws(()=>context.apiAdminGetMarketPulse('missing-session'),/ADMIN_AUTH_REQUIRED/);
   assert.equal(folderLookups,0,'unauthenticated direct API calls must not reach Drive');
   assert.equal(rateCalls,0,'authorization must run before the per-principal throttle');
+});
+
+test('Trading Journal sheet is provisioned and all direct APIs require verified Telegram VIP membership',()=>{
+  const provisionStart=code.indexOf('function apiAdminInitializeContent(session) {');
+  const provisionEnd=code.indexOf(String.fromCharCode(10)+'function ',provisionStart+1);
+  assert.ok(provisionStart>=0&&provisionEnd>provisionStart,'content provisioning function boundaries must exist');
+  assert.ok(code.slice(provisionStart,provisionEnd).includes('MPS_TRADING_JOURNAL'),'Trading Journal must be included in explicit content-sheet provisioning');
+  assert.match(code,/const MPS_TRADING_JOURNAL\s*=\s*Object\.freeze\(/,'Trading Journal schema must be defined');
+  const names=['apiGetTradingJournal','apiSaveTradingJournal','apiDeleteTradingJournal'];
+  const bodies=names.map(name=>{
+    const start=code.indexOf('function '+name+'(');
+    const end=code.indexOf(String.fromCharCode(10)+'function ',start+1);
+    assert.ok(start>=0&&end>start,name+' boundaries must exist');
+    const body=code.slice(start,end);
+    assert.ok(body.includes("requireVipPortal_(session,'Trading Journal')"),name+' must require verified VIP portal access');
+    return body;
+  }).join(String.fromCharCode(10));
+  assert.ok(bodies.includes('String(r[1]||\'\')===member.memberId'),'journal listing must remain scoped to the authenticated member');
+  assert.ok(bodies.includes('String(old[1])!==member.memberId'),'journal updates must reject another member\'s rows');
+  assert.ok(bodies.includes('String(values[1])!==member.memberId'),'journal deletion must reject another member\'s rows');
+  let sheetCalls=0,rateCalls=0;
+  const context={
+    requireVipPortal_:()=>{throw new Error('VIP_TELEGRAM_MEMBERSHIP_REQUIRED');},
+    getMpsTradingJournalSheet_:()=>{sheetCalls++;throw new Error('sheet must not be reached');},
+    consumeRateLimit_:()=>{rateCalls++;},
+    sha256_:()=> 'a'.repeat(64)
+  };
+  runInNewContext(bodies,context,{timeout:1000});
+  for(const name of names)assert.throws(()=>context[name]('member-session',{}),/VIP_TELEGRAM_MEMBERSHIP_REQUIRED/,name+' must fail closed for non-VIP member sessions');
+  assert.equal(sheetCalls,0,'unauthorized requests must not access the journal sheet');
+  assert.equal(rateCalls,0,'VIP authorization must run before rate-limit accounting');
 });

@@ -26,7 +26,7 @@ const candidateFunctions=[
  'enqueueMpsVipFollowup_','deliverMpsVipInviteTask_','runMpsVipFollowupQueue_','enqueueMpsVipJoinRequestNotice_',
  'getMpsExistingVipAccessSheetForTransition_','findUniqueMpsTransitionRow_',
  'resolveMpsVipChatMemberTransition_','createMpsVipTransitionStatusWriter_','removeMpsCacheBestEffort_',
- 'processMpsVipChatMemberEvent_','apiAdminResendRegistrationNotice'
+ 'processMpsVipChatMemberEvent_','hideMpsVipTickerEventsForMember_','apiAdminResendRegistrationNotice'
 ].map(name=>extractFunction(candidate,name)).join('\n');
 const memberHeaders=[
  'ID Member','Waktu Daftar','Nama Panggilan','Username Telegram','Negara','Tujuan Bergabung','Catatan Member','Status Pendaftaran',
@@ -80,6 +80,7 @@ function runtime({eligible=true,failCache=false,failRevoke=false,failKick=false,
   MPS_AUDIT_LOGS:{sheet:'MPS Audit Logs',headers:auditHeaders.slice()},
   MPS_VIP_TICKER_EVENTS:{sheet:'MPS VIP Ticker Events',headers:tickerHeaders.slice()},
   MPS_VIP_FOLLOWUP_QUEUE:{sheet:'MPS Telegram VIP Follow-up Queue',headers:followupHeaders.slice()},
+  MPS_VIP_ENTITLEMENTS:{sheet:'MPS VIP Entitlements',headers:['Member ID','Status','Granted At','Granted By','Expires At','Revoked At','Reason','Updated At']},
   SpreadsheetApp:{openById:id=>{assert.equal(id,'isolated-vip-runtime');return ss;},flush:()=>{}},
   LockService:{getScriptLock:()=>({waitLock:()=>{if(held)throw Error('MOCK_LOCK_REENTRANT');held=true;acquired++;},releaseLock:()=>{if(!held)throw Error('MOCK_LOCK_NOT_HELD');held=false;released++;}})},
   PropertiesService:{getScriptProperties:()=>({getProperty:key=>key==='MPS_SPREADSHEET_ID'?'isolated-vip-runtime':key==='MPS_TELEGRAM_VIP_CHAT_ID'?'-1001234567890':key==='MPS_PIN_DELIVERED_MPS-ABCDEF12'?'1':''})},
@@ -87,8 +88,10 @@ function runtime({eligible=true,failCache=false,failRevoke=false,failKick=false,
   openDatabase_:()=>ss,
   getMemberSheet_:()=>sheet('Database Member'),
   getTelegramAccessSheet_:()=>sheet('VIP Access'),
+  getMpsContentSheet_:name=>sheet(name),
   findMemberById_:(sh,id)=>{const rows=data.get('Database Member');const i=rows.findIndex((r,n)=>n>0&&String(r[0])===String(id));return i<0?0:i+1;},
   findTelegramAccessByMemberId_:(sh,id)=>{const rows=data.get('VIP Access');const i=rows.findIndex((r,n)=>n>0&&String(r[0])===String(id));return i<0?0:i+1;},
+  hasActiveMpsVipEntitlement_:()=>true,
   requireAdmin_:session=>({actorId:'mock-admin',role:'ADMIN'}),
   consumeRateLimit_:()=>true,
   clean_:(v,n)=>String(v??'').replace(/\\s+/g,' ').trim().slice(0,n),
@@ -152,7 +155,7 @@ test('candidate chat_member activation writes actual VIP Access and Database Mem
  assert.equal(h.sheets.get('MPS Telegram VIP Member Cursor').length,2);
  assert.equal(h.sheets.get('MPS VIP Ticker Events').length,2);
  assert.equal(h.sheets.get('MPS Audit Logs').length,2);
- assert.equal(h.stats().held,false);assert.equal(h.stats().cacheRemovals,1);
+ assert.equal(h.stats().held,false);assert.equal(h.stats().cacheRemovals,2);
 });
 test('VIP membership transition remains committed when post-commit public cache invalidation fails',()=>{
  const h=runtime({failCache:true});
@@ -160,7 +163,7 @@ test('VIP membership transition remains committed when post-commit public cache 
  const access=h.sheets.get('VIP Access')[1],member=h.sheets.get('Database Member')[1];
  assert.equal(access[6],'Aktif');assert.equal(member[29],'Aktif');
  assert.equal(h.sheets.get('MPS Telegram VIP Transition Intents')[1][11],'COMPLETED');
- assert.equal(h.stats().held,false);assert.equal(h.stats().cacheRemovals,1);
+ assert.equal(h.stats().held,false);assert.equal(h.stats().cacheRemovals,2);
 });
 test('candidate chat_member leave updates both VIP status stores without adding another join ticker',()=>{
  const h=runtime();

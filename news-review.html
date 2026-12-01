@@ -44,6 +44,7 @@
     .nr-check strong{display:block;color:var(--nr-gold);margin-bottom:7px}
     .nr-check span{color:var(--nr-muted);font-size:13px;line-height:1.65}
     .nr-footnote{border-top:1px solid var(--nr-line);padding-top:20px;color:var(--nr-muted);font-size:12px;line-height:1.7}
+    .nr-news-hero{position:relative;overflow:hidden;border:1px solid var(--nr-line);border-radius:16px;margin:0 0 18px;min-height:150px;background:#0a1220}.nr-news-hero img{width:100%;height:190px;object-fit:cover;display:block;opacity:.8}.nr-news-hero span{position:absolute;inset:auto 0 0;padding:18px;background:linear-gradient(transparent,rgba(4,9,18,.96));color:#fff;font-weight:900;letter-spacing:1px}.nr-news-card{padding:20px;border:1px solid var(--nr-line);border-radius:14px;background:linear-gradient(145deg,#121e30,#0b121e);min-width:0}.nr-news-card h3{color:var(--nr-gold);margin:8px 0}.nr-news-card p{color:var(--nr-muted);font-size:14px;line-height:1.7}.nr-news-meta{font-size:11px;color:#aebbd0;letter-spacing:.5px}.nr-news-link{display:inline-block;margin-top:8px;color:var(--nr-gold);font-size:12px;font-weight:800;text-decoration:none}.nr-news-status{color:var(--nr-muted);font-size:13px;padding:12px 0}
     @media(max-width:700px){.nr-grid,.nr-source-list{grid-template-columns:1fr}.nr-checklist{grid-template-columns:1fr}.nr-hero{padding:54px 16px 42px}.nr-disclosure{display:block}.nr-disclosure strong{display:block;margin-bottom:5px}.nr-source{align-items:flex-start}}
   </style>
 </head>
@@ -60,10 +61,17 @@
     <span class="nr-kicker">MAKROEKONOMI · EMAS · XAUUSD</span>
     <h1>NEWS <em>&amp; REVIEW</em></h1>
     <p>Membaca berita bukan sekadar mengetahui apa yang terjadi. Pelajari bagaimana kebijakan bank sentral, inflasi, tenaga kerja, imbal hasil obligasi, dolar AS, dan risiko geopolitik dapat membentuk sentimen pasar emas.</p>
-    <div class="nr-disclosure"><strong>CATATAN KETERSEDIAAN</strong><span>Halaman ini adalah pusat referensi dan kerangka analisis edukatif. Ini bukan feed berita real-time, bukan kalender ekonomi live, dan tidak mengklaim ada peristiwa terbaru yang belum diverifikasi. Tanggal rilis, angka aktual, dan pernyataan resmi harus diperiksa langsung pada sumber primer di bawah sebelum digunakan.</span></div>
+  <div class="nr-disclosure"><strong>CATATAN KETERSEDIAAN</strong><span>Halaman ini adalah pusat referensi dan kerangka analisis edukatif. Ini bukan feed berita real-time, bukan kalender ekonomi live, dan tidak mengklaim ada peristiwa terbaru yang belum diverifikasi. Tanggal rilis, angka aktual, dan pernyataan resmi harus diperiksa langsung pada sumber primer di bawah sebelum digunakan.</span></div>
+    <div class="nr-disclosure"><strong>CATATAN KETERSEDIAAN</strong><span>Halaman ini menampilkan teaser berita publik yang sudah dipublikasikan dan disaring oleh backend MPS. Ini bukan feed harga real-time atau kalender ekonomi live. Analisis lengkap, skenario XAUUSD, dan konteks premium tetap khusus VIP. Tanggal rilis dan angka aktual harus diperiksa pada sumber primer sebelum digunakan.</span></div>
   </div>
 </header>
 <main class="nr-main nr-wrap">
+  <section class="nr-section" id="nr-public-news">
+    <div class="nr-section-head"><span class="nr-eyebrow">PUBLIC NEWS · TEASER</span><h2>Berita publik terbaru</h2><p class="nr-section-intro">Ringkasan singkat yang ditandai PUBLIC oleh Admin MPS. Informasi premium tidak dikirim melalui endpoint publik.</p></div>
+    <div class="nr-news-hero"><img src="assets/mps-hero-bull-bear-1024.webp" alt="MPS market intelligence" loading="lazy"><span>MARKET INTELLIGENCE · XAUUSD</span></div>
+    <div id="nrNewsStatus" class="nr-news-status" role="status" aria-live="polite">Memuat teaser berita publik...</div>
+    <div id="nrNewsGrid" class="nr-grid"></div>
+  </section>
   <section class="nr-section">
     <div class="nr-section-head"><span class="nr-eyebrow">PETA FAKTOR MAKRO</span><h2>Enam penggerak yang perlu dipantau</h2><p class="nr-section-intro">Hubungan di bawah merupakan kerangka interpretasi, bukan rumus sebab-akibat yang selalu berlaku. Reaksi harga bergantung pada ekspektasi pasar, posisi pelaku, likuiditas, dan konteks saat data dirilis.</p></div>
     <div class="nr-grid">
@@ -106,6 +114,7 @@
   <div class="footer-copy">© 2026 Market Psychology Society. Hak cipta dilindungi.</div>
 </footer>
 <script src="config.js"></script>
+<script src="js/public-news.js"></script>
 <script src="js/main.js"></script>
 <script>
 (()=>{const btn=document.getElementById('installMpsApp');const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;if(!('serviceWorker' in navigator))return;window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{}));if(!btn||isStandalone())return;let installPrompt=null;const ua=navigator.userAgent||'';const isAppleMobile=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(isAppleMobile){btn.hidden=false;btn.addEventListener('click',()=>alert('Untuk memasang MPS di iPhone/iPad:\n1. Buka MPS melalui Safari.\n2. Tekan tombol Bagikan.\n3. Pilih “Tambahkan ke Layar Utama”.\n4. Tekan “Tambahkan”.'));}window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;btn.hidden=false;});btn.addEventListener('click',async()=>{if(isAppleMobile)return;if(!installPrompt){alert('Jika opsi instalasi belum muncul, buka menu browser lalu pilih “Pasang aplikasi” atau “Tambahkan ke layar utama”.');return;}installPrompt.prompt();try{const choice=await installPrompt.userChoice;if(choice&&choice.outcome==='accepted')btn.hidden=true;}catch(_){}installPrompt=null;});window.addEventListener('appinstalled',()=>{btn.hidden=true;installPrompt=null;});})();

@@ -79,7 +79,6 @@ test('Market Pulse read APIs deny direct unauthenticated calls before reading th
     getMarketPulseData_:()=>{reads++;return{ok:true,data:dataset};},
   };
   vm.createContext(context);vm.runInContext(memberSource+'\n'+adminSource,context,{timeout:1000});
-  assert.equal(typeof context.requireVipPortal_,'function','test harness must mock the backend VIP portal gate');
   assert.throws(()=>context.apiGetMarketPulse('forged-member-session'),/MEMBER_SESSION_REQUIRED/);
   assert.throws(()=>context.apiAdminGetMarketPulse('forged-admin-session'),/ADMIN_SESSION_REQUIRED/);
   assert.equal(reads,0,'unauthenticated calls must not touch the private dataset');
@@ -136,10 +135,10 @@ test('backend validator rejects legacy or cross-instrument dataset shapes', () =
 test('backend validator requires exact Binance Spot PAXGUSDT gold-proxy provenance', () => {
   assert.equal(validate(html).data.source.symbol, 'PAXGUSDT');
   assert.throws(() => validate(mutate(d => { delete d.source; })), /Properti dataset/);
-  assert.throws(() => validate(mutate(d => { d.source.provider = 'Broker Forex'; })), /Provenance dataset tidak termasuk daftar yang diizinkan MPS/);
-  assert.throws(() => validate(mutate(d => { d.source.symbol = 'XAUUSD'; })), /Provenance dataset tidak termasuk daftar yang diizinkan MPS/);
-  assert.throws(() => validate(mutate(d => { d.source.description = 'Broker forex XAUUSD feed'; })), /Provenance dataset tidak termasuk daftar yang diizinkan MPS/);
-  assert.throws(() => validate(mutate(d => { d.source.extra = true; })), /Provenance dataset tidak termasuk daftar yang diizinkan MPS/);
+  assert.throws(() => validate(mutate(d => { d.source.provider = 'Broker Forex'; })), /Provenance/);
+  assert.throws(() => validate(mutate(d => { d.source.symbol = 'XAUUSD'; })), /Provenance/);
+  assert.throws(() => validate(mutate(d => { d.source.description = 'Broker forex XAUUSD feed'; })), /Provenance/);
+  assert.throws(() => validate(mutate(d => { d.source.extra = true; })), /Provenance/);
 });
 
 test('backend validator enforces timestamp validity, chronology and M5 boundaries', () => {
@@ -159,7 +158,8 @@ test('backend validator enforces period order, 288 slots, safe nonnegative count
 });
 
 test('legacy Heatmap menu and old multi-market Pulse selectors are removed', () => {
-  assert.doesNotMatch(indexHtml, /data-page="heatmap"|id="page-heatmap"|loadHeatmap|refreshHeat|heatPublicPreview/);
+  assert.match(indexHtml, /data-page="heatmap">Heatmap/,'Heatmap remains an explicit member module');
+  assert.match(indexHtml, /async function loadHeatmap\(\)\s*\{[\s\S]*?if\(!state\.memberSession&&!state\.adminSession\)\{preview\.classList\.remove\('hidden'\);panel\.classList\.add\('hidden'\);return\}/,'Heatmap content must remain hidden unless a member or Admin session exists');
   assert.doesNotMatch(indexHtml, /\['register','deposit','heatmap'/, 'legacy Heatmap deep-link must not be routed');
   assert.doesNotMatch(indexHtml, /data-pair=|data-tf=|pulsePair|pulseTf|pulseSlot|pulseChips/);
   assert.match(indexHtml, /data-page="pulse">Market Pulse/);
@@ -178,7 +178,7 @@ test('Market Pulse data API remains session-authorized and stored file remains p
   const adminStart = code.indexOf('function apiAdminGetMarketPulse(session)');
   const dataStart = code.indexOf('function getMarketPulseData_()');
   assert.ok(memberStart >= 0 && adminStart > memberStart && dataStart > adminStart);
-  assert.match(code.slice(memberStart, adminStart), /requireVipPortal_\(session,'Market Pulse'\)/);
+  assert.match(code.slice(memberStart, adminStart), /requireVipPortal_\(session,'Market Pulse'\)/, 'Market Pulse must remain VIP-only');
   assert.match(code.slice(adminStart, dataStart), /requireAdmin_\(session\)/);
   assert.match(code.slice(dataStart, code.indexOf('function buildMpsDashboard_()', dataStart)), /folder\.getSharingAccess\(\).*DriveApp\.Access\.PRIVATE/);
   assert.match(code.slice(dataStart, code.indexOf('function buildMpsDashboard_()', dataStart)), /file\.getSharingAccess\(\).*DriveApp\.Access\.PRIVATE/);

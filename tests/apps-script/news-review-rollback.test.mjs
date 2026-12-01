@@ -37,6 +37,7 @@ function harness({failWrite=false,failRollback=false,officialUrl='https://exampl
     cleanNewsText_:v=>String(v??'').trim(),
     safeErrorMessage_:e=>String(e&&e.message||e),
     CacheService:{getScriptCache:()=>({remove:()=>{}})},
+    invalidateMpsPublicNewsCache_:()=>true,
     recordMpsAudit_:()=>true,
     adminRole_:()=>'SUPER_ADMIN',adminActorRef_:()=>'SUPER_ADMIN'
   };

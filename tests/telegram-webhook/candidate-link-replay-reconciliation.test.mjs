@@ -48,8 +48,8 @@ function harness({kind='application',storedUser=userId,storedChat=chatId,expired
   const sheet=makeSheet(rows),accessSheet=makeSheet(accessRows),appSheet=makeSheet(appRows),memberSheet=makeSheet(memberRows);
   let lockHeld=false,lockAcquires=0,lockReleases=0;
   const context={
-    PropertiesService:{getScriptProperties:()=>({getProperty:()=>''})},
     console,
+    PropertiesService:{getScriptProperties:()=>({getProperty:()=> '0'})},
     MPS_MEMBER_LINKS:{headers},
     MPS_APPLICATIONS:{headers:Array(15).fill('')},
     MPS:{headers:Array(30).fill('')},
