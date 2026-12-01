@@ -4774,7 +4774,7 @@ function syncMpsNewsCore_() {
         const published = parseGdeltDate_(a.seendate) || new Date();
         const domain = clean_(a.domain || getHostFromUrl_(link),80);
         const category = classifyMpsNews_(title,'Geopolitik');
-        sh.appendRow([id,published,sheetText_('GDELT · '+domain),sheetText_(category),sheetText_(title),sheetText_('Liputan terdeteksi dari agregator berita global. Verifikasi isi dan sumber asli sebelum dipublikasikan.'),sheetText_(link),'Review','Belum Diverifikasi','PUBLIC',false,new Date(),new Date()]);
+        sh.appendRow([id,published,sheetText_('GDELT · '+domain),sheetText_(category),sheetText_(title),sheetText_('Liputan terdeteksi dari agregator berita global. Verifikasi isi dan sumber asli sebelum dipublikasikan.'),sheetText_(link),'Review','Belum Diverifikasi','VIP',false,new Date(),new Date()]);
         existing[id]=true; reviewed++;
       });
     } else failed.push('GDELT: HTTP '+response.getResponseCode());
@@ -4809,6 +4809,42 @@ function apiAdminSaveNewsAnalysis(session,payload) {
   removeMpsCacheBestEffort_('mps_public_center_v481','public center content update');const auditWritten=recordMpsAudit_(adminRole_(session),adminActorRef_(session),'NEWS_ANALYSIS_SAVED',id,'SUCCESS','Analisis berita disimpan dengan status '+status+'.');
   return {ok:true,message:status==='Published'?'Analisis MPS siap dipakai untuk publikasi berita.':'Draft analisis disimpan.',auditWarning:auditWritten?'':'Penulisan atau pemeliharaan audit log tidak dapat dikonfirmasi; Super Admin perlu memeriksa MPS Audit Logs.'};
 }
+
+/**
+ * Additional per-item News audience control. Existing review/analysis APIs remain unchanged.
+ * Default access is fail-closed; Super Admin must explicitly choose PUBLIC or VIP.
+ */
+function apiAdminSetNewsAccess(session, newsId, access) {
+  requireSuperAdmin_(session);
+  const id=clean_(newsId,60);
+  const audience=String(access||'').trim().toUpperCase();
+  if(!id||!['PUBLIC','VIP'].includes(audience)) throw new Error('ID berita atau pilihan akses tidak valid.');
+  const lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh=getMpsContentSheet_(MPS_CONTENT.newsSheet,MPS_CONTENT.newsHeaders);
+    const row=sh?findMpsContentRow_(sh,id):0;
+    if(!row) throw new Error('Berita tidak ditemukan.');
+    const before=sh.getRange(row,1,1,MPS_CONTENT.newsHeaders.length).getValues()[0];
+    const next=before.slice();
+    next[9]=audience;
+    next[12]=new Date();
+    try {
+      sh.getRange(row,1,1,next.length).setValues([next]);
+    } catch(writeErr) {
+      try { sh.getRange(row,1,1,before.length).setValues([before]); }
+      catch(rollbackErr) { throw new Error('Perubahan akses berita gagal dan rollback tidak lengkap. Periksa baris berita sebelum mencoba ulang.'); }
+      throw new Error('Perubahan akses berita gagal; data sebelumnya berhasil dipulihkan: '+safeErrorMessage_(writeErr));
+    }
+    removeMpsCacheBestEffort_('mps_public_center_v481','news access update');
+    invalidateMpsPublicNewsCache_();
+    const auditWritten=recordMpsAudit_(adminRole_(session),adminActorRef_(session),'NEWS_ACCESS_CHANGED',id,'SUCCESS','Akses berita diubah menjadi '+audience+'.');
+    return {ok:true,access:audience,message:'Akses berita disimpan: '+audience+'.',auditWarning:auditWritten?'':'Audit log perlu diperiksa oleh Super Admin.'};
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 
 function apiSubmitAdvertisingRequest(payload) {
   payload=payload||{};
