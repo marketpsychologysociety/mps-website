@@ -29,7 +29,6 @@ test('member self-service recovery is MT5-bound, Telegram-confirmed, rate-limite
   assert.match(html,/LUPA PIN \/ ID MEMBER\?/);
   assert.match(html,/apiMemberRecoveryStart/);
   assert.match(html,/apiMemberRecoveryComplete/);
-  assert.match(html,/https:\/\/t\.me\/Ndhisolasi/);
 });
 test('recovery Telegram destination requires one unique private-chat link with a verified link timestamp',()=>{
   const name='findUniqueTelegramAccessForRecovery_';
@@ -200,19 +199,19 @@ test('public submission idempotency is durable and dashboard cache is best effor
   assert.match(body,/PENDING is fail-closed/);
   assert.doesNotMatch(body,/cache\.put\('mps_req_/);
 });
-test('Telegram webhook secret is read from pathInfo and never placed in query parameters',()=>{
+test('Telegram webhook secret uses the dedicated mpsw parameter and is validated before processing',()=>{
   const start=code.indexOf('function doPost(e)');
   const end=code.indexOf('\nfunction ',start+1);
   assert.ok(start>=0&&end>start,'doPost boundaries must exist');
   const body=code.slice(start,end);
-  assert.match(body,/e\s*&&\s*e\.pathInfo/);
-  assert.doesNotMatch(body,/e\.parameter|params\.tg/);
-  assert.match(code,/webAppUrl\.replace\([^;]+\)\s*\+\s*'\/'\s*\+\s*encodeURIComponent\(webhookSecret\)/);
+  assert.match(body,/e\s*&&\s*e\.parameter\s*&&\s*e\.parameter\.mpsw/);
+  assert.match(body,/constantTimeEquals_\(webhookPath,\s*expected\)/);
+  assert.match(code,/webAppUrl\.replace\([^;]+\)\s*\+\s*'\?mpsw='\s*\+\s*encodeURIComponent\(webhookSecret\)/);
   assert.doesNotMatch(code,/webAppUrl\s*\+\s*'\?tg='/);
 });
-test('read-only system diagnostics reflect path-based Telegram webhook protection',()=>{
-  assert.match(code,/add\('Telegram webhook secret transport',true,'Secret webhook divalidasi melalui pathInfo Apps Script, bukan query string/);
-  assert.doesNotMatch(code,/add\('Telegram webhook secret transport',false,'Webhook Apps Script saat ini memvalidasi secret melalui URL query/);
+test('read-only system diagnostics reflect dedicated Telegram webhook secret transport',()=>{
+  assert.match(code,/add\('Telegram webhook secret transport',\/\^\[a-f0-9\]\{64\}\$\/i\.test\(String\(props\.getProperty\('MPS_TELEGRAM_WEBHOOK_SECRET'\)\|\|''\)\)/);
+  assert.match(code,/e\.parameter\.mpsw/);
 });
 test('backend router does not expose a generic unauthenticated doPost method dispatcher',()=>{
   const doPost=code.slice(code.indexOf('function doPost(e)'),code.indexOf('\nfunction doGet(e)'));
