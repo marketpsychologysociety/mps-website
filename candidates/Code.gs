@@ -499,7 +499,7 @@ function submitCore_(data) {
   }
   if(result&&result.ok){
     if(action==='register')recordMpsAudit_('PUBLIC','APPLICATION','REGISTRATION_SUBMITTED',result.applicationRef,'SUCCESS','Pendaftaran awal disimpan; belum ada Member ID dan tidak ada notifikasi Telegram admin.');
-    else if(action==='deposit')recordMpsAudit_('PUBLIC','APPLICATION','DEPOSIT_SUBMITTED',result.applicationRef,'SUCCESS','Bukti deposit tersimpan; ID Member sementara diterbitkan; PIN dan aktivasi tetap menunggu persetujuan Admin.');
+    else if(action==='deposit')recordMpsAudit_('PUBLIC','APPLICATION','DEPOSIT_SUBMITTED',result.applicationRef,'SUCCESS','Bukti deposit tersimpan; Member ID belum diterbitkan dan hanya dibuat setelah persetujuan Admin.');
   }
   return result || { ok: false, error: 'Permintaan tidak dapat diproses.' };
 }
@@ -1413,17 +1413,17 @@ function adminVerifyApplication_(session,applicationRef,action,note) {
   let result;
   if(action==='approve'){
     try{result=apiAdminIssuePin(session,memberId);}catch(pinErr){result={ok:false,delivered:false,message:'Persetujuan dan penerbitan Member ID tersimpan, tetapi proses pengiriman PIN belum berhasil dijalankan: '+safeErrorMessage_(pinErr)};}
-    if(result.ok){result.status='Pendaftaran disetujui. ID Member sementara '+memberId+' diaktifkan; PIN terkirim dan akun aktif.';if(result.inviteQueued)result.vipInviteStatus='Undangan VIP masuk antrean; pengiriman menunggu konfirmasi Telegram.';else if(result.inviteSent===false)result.vipInviteWarning=result.message||'PIN terkirim, tetapi undangan VIP belum berhasil dikirim.';}
-    else {result.status='Persetujuan admin tersimpan. ID Member sementara '+memberId+' telah disahkan; aktivasi masih tertunda. Gunakan Kirim Ulang PIN setelah memeriksa Telegram.';result.pinWarning=result.message||'Pengiriman PIN belum terkonfirmasi.';}
+    if(result.ok){result.status='Pendaftaran disetujui. ID Member '+memberId+' diaktifkan; PIN terkirim dan akun aktif.';if(result.inviteQueued)result.vipInviteStatus='Undangan VIP masuk antrean; pengiriman menunggu konfirmasi Telegram.';else if(result.inviteSent===false)result.vipInviteWarning=result.message||'PIN terkirim, tetapi undangan VIP belum berhasil dikirim.';}
+    else {result.status='Persetujuan admin tersimpan. ID Member '+memberId+' telah disahkan; aktivasi masih tertunda. Gunakan Kirim Ulang PIN setelah memeriksa Telegram.';result.pinWarning=result.message||'Pengiriman PIN belum terkonfirmasi.';}
     result.memberId=memberId;
     telegramMessage='✅ PENGAJUAN MPS DISETUJUI\nApplication Ref: '+applicationRef+'\nMember ID: '+memberId+'\nNama: '+nickname+'\nStatus aktivasi: '+(result.ok?'Berhasil':'Menunggu Aktivasi');
   }else{
-    result={ok:true,status:'Pengajuan deposit ditolak. ID Member sementara tidak diaktifkan.',applicationRef:applicationRef};
+    result={ok:true,status:'Pengajuan deposit ditolak. Member ID tidak diterbitkan.',applicationRef:applicationRef};
     telegramMessage='❌ PENGAJUAN DEPOSIT MPS DITOLAK\nApplication Ref: '+applicationRef+'\nNama: '+nickname+(note?'\nCatatan: '+note:'');
   }
   try{runMpsVipFollowupQueue_(5);}catch(queueErr){console.error('Admin decision intent drain deferred: '+safeErrorMessage_(queueErr));}
   const auditStatus=action==='reject'?'SUCCESS':(result.ok&&result.inviteSent!==false&&!result.inviteQueued?'SUCCESS':'PARTIAL');
-  const auditDetails=action==='approve'?'ID Member sementara '+memberId+' diaktifkan setelah approval; aktivasi PIN '+(result.ok?'selesai':'tertunda')+'; undangan VIP '+(result.inviteQueued?'masuk antrean dan menunggu konfirmasi':result.inviteSent?'berhasil dikirim':'belum berhasil atau belum dikonfirmasi')+'.':'Pengajuan ditolak tanpa menerbitkan Member ID.';
+  const auditDetails=action==='approve'?'ID Member '+memberId+' diterbitkan setelah approval; aktivasi PIN '+(result.ok?'selesai':'tertunda')+'; undangan VIP '+(result.inviteQueued?'masuk antrean dan menunggu konfirmasi':result.inviteSent?'berhasil dikirim':'belum berhasil atau belum dikonfirmasi')+'.':'Pengajuan ditolak tanpa menerbitkan Member ID.';
   if(!recordMpsAudit_(adminRole_(session),adminActorRef_(session),action==='approve'?'APPLICATION_APPROVED':'APPLICATION_REJECTED',applicationRef,auditStatus,auditDetails))result.auditWarning='Perubahan tersimpan, tetapi audit log gagal ditulis. Super Admin perlu memeriksa MPS Audit Logs.';
   return result;
 }
@@ -1909,7 +1909,7 @@ function requireVipMember_(session) {
   const telegramUserId = String(record[28] || '').trim();
   const vipStatus = String(record[29] || '').trim();
   if (vipStatus !== 'Aktif' || !(joinedAt instanceof Date) || !telegramUserId || !/^\d{3,20}$/.test(telegramUserId)) {
-    const dbg = String(PropertiesService.getScriptProperties().getProperty('MPS_DEBUG_LINK_REASON') || '') !== '0';
+    const dbg = String(PropertiesService.getScriptProperties().getProperty('MPS_DEBUG_LINK_REASON') || '') === '1';
     let why = '';
     if (vipStatus !== 'Aktif') why = ' [Alasan uji: VIP Status di Database Member = "' + vipStatus + '", harus "Aktif" (kolom AD)]';
     else if (!(joinedAt instanceof Date)) why = ' [Alasan uji: waktu bergabung VIP belum tercatat sebagai tanggal (kolom AB)]';
@@ -2959,7 +2959,7 @@ function verifyTelegramApplication_(linkRow,link,msg,update) {
       if(!replayAppRow)throw new Error('Rekonsiliasi tautan gagal: Application Ref tidak ditemukan.');
       const replayApp=replayApps.getRange(replayAppRow,1,1,MPS_APPLICATIONS.headers.length).getValues()[0];
       if(String(replayApp[0]||'')!==appRef||String(replayApp[10]||'')!=='Terverifikasi'||String(replayApp[11]||'')!==userId||String(replayApp[12]||'')!==chatId)throw new Error('Rekonsiliasi tautan gagal: pengajuan tidak terikat pada identitas Telegram yang sama.');
-      enqueueMpsTelegramLinkConfirmation_(String(fresh[0]||''),chatId,'✅ Telegram berhasil terhubung ke pengajuan MPS. Admin akan memeriksa identitas dan bukti pembayaran/deposit sesuai paket. ID Member sementara sudah tersedia; akses akun tetap menunggu persetujuan Admin.');
+      enqueueMpsTelegramLinkConfirmation_(String(fresh[0]||''),chatId,'✅ Telegram berhasil terhubung ke pengajuan MPS. Admin akan memeriksa identitas dan bukti pembayaran/deposit sesuai paket. Member ID belum diterbitkan. ID Member hanya dibuat setelah Admin menyetujui data dan pembayaran.');
       return true;
     }
     if(String(fresh[3])!=='Menunggu'||!(fresh[2] instanceof Date)||fresh[2].getTime()<=Date.now())throw new Error('Tautan verifikasi kedaluwarsa atau sudah digunakan.');
@@ -2992,7 +2992,7 @@ function verifyTelegramApplication_(linkRow,link,msg,update) {
     linkSheet.getRange(actualLinkRow,4).setValue('Terverifikasi');linkSheet.getRange(actualLinkRow,7,1,5).setValues([[userId,chatId,sheetText_(username),sheetText_(first),now]]);
     appSheet.getRange(appRow,11,1,3).setValues([['Terverifikasi',userId,chatId]]);appSheet.getRange(appRow,8).setValue('Menunggu Validasi Admin');appSheet.getRange(appRow,15).setValue(now);
     if(planType==='ACTIVE_IB')depSheet.getRange(depRow,10,1,4).setValues([['Menunggu Validasi Admin',userId,chatId,now]]);
-    enqueueMpsTelegramLinkConfirmation_(String(fresh[0]||''),chatId,'✅ Telegram berhasil terhubung ke pengajuan MPS. Admin akan memeriksa identitas dan bukti pembayaran/deposit sesuai paket. ID Member sementara sudah tersedia; akses akun tetap menunggu persetujuan Admin.');
+    enqueueMpsTelegramLinkConfirmation_(String(fresh[0]||''),chatId,'✅ Telegram berhasil terhubung ke pengajuan MPS. Admin akan memeriksa identitas dan bukti pembayaran/deposit sesuai paket. Member ID belum diterbitkan. ID Member hanya dibuat setelah Admin menyetujui data dan pembayaran.');
     committed=true;
   }catch(err){
     const rollbackErrors=[];
