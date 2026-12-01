@@ -17,7 +17,10 @@ test('04 Telegram username is normalized and validated',()=>assert.match(fn('pre
 test('05 preview is configured as a ten-minute one-time view',()=>{assert.match(code,/seconds:\s*600/);assert.match(fn('apiClaimPreview'),/pack\.oneTime\s*=\s*true/);});
 test('06 preview applicant status uses an explicit allow-list',()=>assert.match(code,/allowedApplicantStatus:\s*\[/));
 test('07 approved and active statuses are blocked',()=>assert.match(code,/blockedApplicantStatus:\s*\[[^\]]*'Berhasil'/));
-test('08 Telegram username is required',()=>assert.match(code,/requireTelegramUsername:\s*true/));
+test('08 Telegram username is optional after bot verification',()=>assert.match(code,/requireTelegramUsername:\s*false/));
+test('08b Telegram bot verification and numeric Telegram User ID are mandatory before preview',()=>{const f=fn('apiClaimPreview');assert.match(f,/app\[10\].*!==\s*'Terverifikasi'/);assert.match(f,/app\[11\]/);assert.match(f,/PV-TGID-/);});
+test('08c Telegram verification accepts an initial application before payment',()=>{const f=fn('verifyTelegramApplication_');assert.match(f,/Menunggu Pembayaran/);assert.match(f,/Menunggu Deposit/);assert.match(f,/isPrePaymentStatus/);});
+test('08d initial registration issues a bot verification link',()=>{const f=fn('registerMember_');assert.match(f,/createMemberTelegramLink_\('',applicationRef/);assert.match(f,/telegramUrl:telegramLink\.url/);});
 test('09 applicants with an issued Member ID are rejected',()=>assert.match(fn('apiClaimPreview'),/if\s*\(String\(app\[8\]\s*\|\|\s*''\)\.trim\(\)\)\s*return deny/));
 test('10 server ledger keys include application and Telegram identity',()=>{const f=fn('apiClaimPreview');assert.match(f,/PV-APP-/);assert.match(f,/PV-TG-/);});
 test('11 verified Telegram identity and device can add anti-reuse keys',()=>{const f=fn('apiClaimPreview');assert.match(f,/PV-TGID-/);assert.match(f,/PV-DEV-/);});

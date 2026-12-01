@@ -525,21 +525,24 @@ function registerMember_(sheet, data, onCommitStarted) {
   if(findMpsPlanRow_(plans,applicationRef))throw new Error('Application Ref bentrok dengan catatan paket yang sudah ada. Ulangi pendaftaran.');
   const now = new Date(),monthlyFee=requestedPlan==='REGULAR'?100000:0;
   const appRow=apps.getLastRow()+1,planRow=plans.getLastRow()+1;
+  let telegramLink=null,telegramLinkPrepared=null;
   if(typeof onCommitStarted==='function')onCommitStarted();
   try {
     apps.appendRow([applicationRef, now, sheetText_(nickname), sheetText_(telegram), sheetText_(country),
       sheetText_(goal), sheetText_(note), requestedPlan==='REGULAR'?'Menunggu Pembayaran':'Menunggu Deposit', '', '', 'Belum Terhubung', '', '', '', now]);
     plans.appendRow([applicationRef,requestedPlan,now,monthlyFee,requestedPlan==='ACTIVE_IB'?'PENDING':'NOT_REQUIRED','','',requestedPlan==='REGULAR'?'Menunggu Pembayaran':'Menunggu Deposit','','','',now]);
+    telegramLink=createMemberTelegramLink_('',applicationRef,function(prepared){telegramLinkPrepared=prepared;});
   } catch(writeError) {
     // Compensate only the exact rows reserved by this locked request. Never
     // clear a sheet or touch existing member rows.
+    if(telegramLinkPrepared&&telegramLinkPrepared.row)try{const links=getMpsMemberLinksSheet_();if(telegramLinkPrepared.row<=links.getLastRow())links.getRange(telegramLinkPrepared.row,4).setValue('Dibatalkan');}catch(cleanLinkError){console.error('MPS registration Telegram-link compensation requires reconciliation.');}
     try { const pr=findMpsPlanRow_(plans,applicationRef);if(pr)plans.deleteRow(pr); } catch(cleanPlanError) { console.error('MPS plan-row compensation requires reconciliation.'); }
     try { const ar=findMpsApplicationRow_(apps,applicationRef);if(ar)apps.deleteRow(ar); } catch(cleanAppError) { console.error('MPS application-row compensation requires reconciliation.'); }
     writeError.message='Pendaftaran belum dapat dipastikan tersimpan. Jika Application Ref sudah tercatat, Admin harus merekonsiliasi sebelum pengiriman ulang. '+String(writeError.message||writeError);
     throw writeError;
   }
   return {
-    result: { ok: true, applicationRef: applicationRef, membershipPlan:requestedPlan, status:requestedPlan==='REGULAR'?'Pendaftaran Regular tersimpan. Lanjutkan pembayaran QRIS Rp100.000 menggunakan Application Ref ini.':'Pendaftaran Active IB tersimpan. Lanjutkan konfirmasi deposit Exness minimal Rp500.000 menggunakan Application Ref ini.' },
+    result: { ok: true, applicationRef: applicationRef, membershipPlan:requestedPlan, telegramUrl:telegramLink.url, telegramExpiresAt:telegramLink.expiresAt, status:requestedPlan==='REGULAR'?'Pendaftaran Regular tersimpan. Verifikasi Telegram melalui bot, lalu lanjutkan pembayaran QRIS Rp100.000.':'Pendaftaran Active IB tersimpan. Verifikasi Telegram melalui bot, lalu lanjutkan konfirmasi deposit Exness minimal Rp500.000.' },
     telegramMessage: ''
   };
 }
@@ -600,11 +603,12 @@ function saveDeposit_(sheet, data, onFileCreated, onProofLinked, onCommitStarted
   let link=null,oldDeposit=null,oldApp=app.slice(),oldLinkSnapshots=[];
   try{
     if(typeof onCommitStarted==='function')onCommitStarted();
-    const row=[applicationRef,now,sheetText_(accountName),sheetText_(mt5),sheetText_(accountType),amount,depositDate,file.getId(),fileUrl,'Menunggu Telegram','','','',now];
+    const telegramVerified=String(app[10]||'')==='Terverifikasi'&&/^\d{3,20}$/.test(String(app[11]||'').trim());
+    const row=[applicationRef,now,sheetText_(accountName),sheetText_(mt5),sheetText_(accountType),amount,depositDate,file.getId(),fileUrl,telegramVerified?'Menunggu Validasi Admin':'Menunggu Telegram',telegramVerified?String(app[11]).trim():'',telegramVerified?String(app[12]||'').trim():'','',now];
     if(existing){oldDeposit=deposits.getRange(existing,1,1,MPS_DEPOSITS.headers.length).getValues()[0];deposits.getRange(existing,1,1,row.length).setValues([row]);}
     else deposits.appendRow(row);
     if(linksBefore.getLastRow()>1){const linkRows=linksBefore.getRange(2,1,linksBefore.getLastRow()-1,MPS_MEMBER_LINKS.headers.length).getValues();linkRows.forEach(function(v,i){if(String(v[5]||'').toUpperCase()===applicationRef&&String(v[3])==='Menunggu')oldLinkSnapshots.push({row:i+2,values:v.slice()});});}
-    link=createMemberTelegramLink_('',applicationRef,function(prepared){link=prepared;});expireOtherApplicationLinks_(applicationRef,link.row);
+    if(!telegramVerified){link=createMemberTelegramLink_('',applicationRef,function(prepared){link=prepared;});expireOtherApplicationLinks_(applicationRef,link.row);}
     apps.getRange(appRow,8).setValue('Deposit Dikirim');apps.getRange(appRow,15).setValue(now);
     onProofLinked();
   }catch(err){
@@ -617,7 +621,7 @@ function saveDeposit_(sheet, data, onFileCreated, onProofLinked, onCommitStarted
     if(rollbackErrors.length){const failure=new Error('Penyimpanan deposit gagal: '+safeErrorMessage_(err)+'. Rollback tidak lengkap ('+rollbackErrors.join('; ')+'). File bukti tetap privat; lakukan rekonsiliasi sebelum percobaan ulang.');failure.preserveProofFile=true;throw failure;}
     throw err;
   }
-  return {result:{ok:true,applicationRef:applicationRef,memberId:'',status:'Konfirmasi deposit tersimpan. ID Member dan PIN diterbitkan setelah verifikasi Telegram serta persetujuan Admin.',telegramUrl:link.url,telegramExpiresAt:link.expiresAt},telegramMessage:''};
+  return {result:{ok:true,applicationRef:applicationRef,memberId:'',status:'Konfirmasi deposit tersimpan. ID Member dan PIN diterbitkan setelah verifikasi Telegram serta persetujuan Admin.',telegramUrl:link?link.url:'',telegramExpiresAt:link?link.expiresAt:''},telegramMessage:''};
 }
 
 function setupMPSStorage_() {
@@ -1000,6 +1004,64 @@ function initializeMPSAdmin_() {
     throw new Error('Bootstrap gagal; perubahan baru telah dibersihkan. '+String(err&&err.message||err));
   }
 }
+
+/**
+ * Owner identity guard for diagnostic-only functions.
+ * Fail closed when Apps Script cannot identify the signed-in caller.
+ * Never use getEffectiveUser() here: web apps may execute as the owner.
+ */
+function requireMpsOwnerCaller_() {
+  const actorEmail=String(Session.getActiveUser().getEmail()||'').trim().toLowerCase();
+  if(!actorEmail)throw new Error('Pemeriksaan ini hanya dapat dijalankan oleh pemilik Apps Script yang identitas akunnya dapat diverifikasi.');
+  const file=DriveApp.getFileById(ScriptApp.getScriptId());
+  const owner=file&&file.getOwner();
+  const ownerEmail=owner&&owner.getEmail?String(owner.getEmail()||'').trim().toLowerCase():'';
+  if(!ownerEmail||actorEmail!==ownerEmail)throw new Error('Akses ditolak. Hanya pemilik file Apps Script yang dapat menjalankan pemeriksaan ini.');
+  return {ownerEmail:ownerEmail};
+}
+
+/**
+ * Read-only status check for the owner. Returns presence/validity flags only;
+ * never returns passwords, tokens, TOTP secrets, file URLs, or property values.
+ * Does not initialize, repair, create, delete, or modify anything.
+ */
+function mpsAdminStatusOwner() {
+  requireMpsOwnerCaller_();
+  const props=PropertiesService.getScriptProperties();
+  const adminToken=String(props.getProperty('MPS_ADMIN_TOKEN')||'');
+  const protectedKeys=[
+    'MPS_SUPER_ADMIN_TOKEN','MPS_ADMIN_TOTP_SECRET','MPS_SUPER_ADMIN_TOTP_SECRET',
+    'MPS_ADMIN_TOTP_LAST_STEP','MPS_SUPER_ADMIN_TOTP_LAST_STEP',
+    'MPS_OWNER_BOOTSTRAP_STATE','MPS_OWNER_BOOTSTRAP_COMPLETED_AT','MPS_OWNER_BOOTSTRAP_FILE_ID'
+  ];
+  const present={};
+  protectedKeys.forEach(function(key){present[key]=props.getProperty(key)!==null;});
+  const adminSecret=String(props.getProperty('MPS_ADMIN_TOTP_SECRET')||'').trim();
+  const superSecret=String(props.getProperty('MPS_SUPER_ADMIN_TOTP_SECRET')||'').trim();
+  const superToken=String(props.getProperty('MPS_SUPER_ADMIN_TOKEN')||'');
+  const result={
+    ok:true,
+    readOnly:true,
+    ownerVerified:true,
+    adminTokenPresent:!!adminToken,
+    adminTokenStrong:adminToken.length>=32&&((/[a-z]/.test(adminToken)?1:0)+(/[A-Z]/.test(adminToken)?1:0)+(/[0-9]/.test(adminToken)?1:0)+(/[^A-Za-z0-9]/.test(adminToken)?1:0))>=3,
+    superAdminTokenPresent:!!superToken,
+    adminTotpConfigured:isValidTotpSecret_(adminSecret),
+    superAdminTotpConfigured:isValidTotpSecret_(superSecret),
+    totpSecretsDistinct:!!adminSecret&&!!superSecret&&adminSecret!==superSecret,
+    bootstrapState:props.getProperty('MPS_OWNER_BOOTSTRAP_STATE')||'NONE',
+    bootstrapCompleted:!!props.getProperty('MPS_OWNER_BOOTSTRAP_COMPLETED_AT'),
+    bootstrapFileRecorded:!!props.getProperty('MPS_OWNER_BOOTSTRAP_FILE_ID'),
+    protectedPropertyPresence:present,
+    message:'Pemeriksaan selesai. Tidak ada perubahan pada Script Properties, database, token, password, atau MFA.'
+  };
+  result.adminReady=result.adminTokenStrong&&result.superAdminTokenPresent&&result.adminTotpConfigured&&result.superAdminTotpConfigured&&result.totpSecretsDistinct;
+  const hasAnyAdminSetup=!!adminToken||!!superToken||protectedKeys.some(function(key){return present[key];});
+  result.state=result.adminReady?'LENGKAP':(hasAnyAdminSetup?'SETENGAH_JADI':'BELUM_DIINISIALISASI');
+  console.log(JSON.stringify(result));
+  return result;
+}
+
 function requireSuperAdmin_(session) {
   const info=getAdminSession_(session);
   if(info.role!=='SUPER_ADMIN') throw new Error('Akses ditolak. Tindakan ini hanya tersedia untuk Super Admin.');
@@ -2969,15 +3031,18 @@ function verifyTelegramApplication_(linkRow,link,msg,update) {
     if(!planRow)throw new Error('Ledger paket pendaftaran tidak ditemukan.');
     const plan=plans.getRange(planRow,1,1,MPS_MEMBERSHIP_PLANS.headers.length).getValues()[0],planType=String(plan[1]||'');
     if(!['REGULAR','ACTIVE_IB'].includes(planType))throw new Error('Jenis paket pendaftaran tidak valid.');
-    const allowedAppStatuses=planType==='REGULAR'?['Pembayaran Dikirim','Menunggu Validasi Admin']:['Deposit Dikirim','Menunggu Validasi Admin'];
-    if(!allowedAppStatuses.includes(String(appSnapshot[7]||'')))throw new Error('Pendaftaran tidak sedang menunggu verifikasi Telegram.');
+    const currentAppStatus=String(appSnapshot[7]||'');
+    const prePaymentStatus=planType==='REGULAR'?'Menunggu Pembayaran':'Menunggu Deposit';
+    const isPrePaymentStatus=currentAppStatus===prePaymentStatus;
+    const allowedAppStatuses=planType==='REGULAR'?['Menunggu Pembayaran','Pembayaran Dikirim','Menunggu Validasi Admin']:['Menunggu Deposit','Deposit Dikirim','Menunggu Validasi Admin'];
+    if(!allowedAppStatuses.includes(currentAppStatus))throw new Error('Pendaftaran tidak sedang menunggu verifikasi Telegram.');
     const supplied=normalizeTelegram_(msg.from.username?'@'+msg.from.username:'');const registered=normalizeTelegram_(appSnapshot[3]||'');
     if(registered&&registered.replace(/^@/,'').toLowerCase()!==supplied.replace(/^@/,'').toLowerCase())throw new Error('Username Telegram berbeda dari data pendaftaran. Hubungi admin untuk koreksi.');
-    if(planType==='ACTIVE_IB'){
+    if(planType==='ACTIVE_IB'&&!isPrePaymentStatus){
       depSheet=getMpsDepositsSheet_();depRow=findMpsDepositRow_(depSheet,appRef);if(!depRow)throw new Error('Data deposit Exness tidak ditemukan.');
       depSnapshot=depSheet.getRange(depRow,1,1,MPS_DEPOSITS.headers.length).getValues()[0];
       if(!['Menunggu Telegram','Menunggu Validasi Admin'].includes(String(depSnapshot[9]||'')))throw new Error('Status deposit Exness tidak mengizinkan verifikasi Telegram.');
-    }else{
+    }else if(planType==='REGULAR'&&!isPrePaymentStatus){
       if(Number(plan[3]||0)!==100000||String(plan[7]||'')!=='Menunggu Validasi Pembayaran')throw new Error('Paket Regular belum memiliki pembayaran QRIS yang menunggu validasi.');
       const regularPayments=getMpsRegularPaymentsSheet_(),regularPaymentRow=findMpsRegularPaymentRow_(regularPayments,appRef);
       if(!regularPaymentRow)throw new Error('Bukti pembayaran QRIS Regular tidak ditemukan.');
@@ -2990,9 +3055,12 @@ function verifyTelegramApplication_(linkRow,link,msg,update) {
     const username=String(msg.from.username||''),first=clean_(msg.from.first_name,80),now=new Date(),rowData=[appRef,userId,chatId,sheetText_(normalizeTelegram_(username?'@'+username:'')),sheetText_(first),now,'Menunggu persetujuan','','','',''];
     if(accessRow)access.getRange(accessRow,1,1,11).setValues([rowData]);else{access.appendRow(rowData);accessRow=access.getLastRow();accessCreated=true;}
     linkSheet.getRange(actualLinkRow,4).setValue('Terverifikasi');linkSheet.getRange(actualLinkRow,7,1,5).setValues([[userId,chatId,sheetText_(username),sheetText_(first),now]]);
-    appSheet.getRange(appRow,11,1,3).setValues([['Terverifikasi',userId,chatId]]);appSheet.getRange(appRow,8).setValue('Menunggu Validasi Admin');appSheet.getRange(appRow,15).setValue(now);
-    if(planType==='ACTIVE_IB')depSheet.getRange(depRow,10,1,4).setValues([['Menunggu Validasi Admin',userId,chatId,now]]);
-    enqueueMpsTelegramLinkConfirmation_(String(fresh[0]||''),chatId,'✅ Telegram berhasil terhubung ke pengajuan MPS. Admin akan memeriksa identitas dan bukti pembayaran/deposit sesuai paket. Member ID belum diterbitkan. ID Member hanya dibuat setelah Admin menyetujui data dan pembayaran.');
+    appSheet.getRange(appRow,4).setValue(sheetText_(normalizeTelegram_(username?'@'+username:'')));
+    appSheet.getRange(appRow,11,1,3).setValues([['Terverifikasi',userId,chatId]]);
+    appSheet.getRange(appRow,8).setValue(isPrePaymentStatus?currentAppStatus:'Menunggu Validasi Admin');
+    appSheet.getRange(appRow,15).setValue(now);
+    if(planType==='ACTIVE_IB'&&depSheet)depSheet.getRange(depRow,10,1,4).setValues([['Menunggu Validasi Admin',userId,chatId,now]]);
+    enqueueMpsTelegramLinkConfirmation_(String(fresh[0]||''),chatId,'✅ Telegram berhasil terhubung ke pengajuan MPS. Selesaikan tahap pembayaran sesuai paket; Admin akan memeriksa data dan pembayaran. Member ID hanya diterbitkan setelah persetujuan Admin.');
     committed=true;
   }catch(err){
     const rollbackErrors=[];
@@ -3007,7 +3075,7 @@ function verifyTelegramApplication_(linkRow,link,msg,update) {
   }finally{lock.releaseLock();}
   if(failureMessage){
     try{recordMpsAudit_('TELEGRAM',appRef,'TELEGRAM_LINK_REJECTED',appRef,'FAILED',failureReason||'Alasan tidak tercatat.');}catch(auditErr){console.error('Audit penolakan tautan Telegram gagal.');}
-    if(/^[0-9]{1,20}$/.test(chatId))enqueueMpsTelegramMessage_(update,chatId,'link-verification-result','SEND_DM',failureMessage+(failureReason&&PropertiesService.getScriptProperties().getProperty('MPS_DEBUG_LINK_REASON')!=='0'?' [Alasan uji: '+failureReason+']':''));
+    if(/^[0-9]{1,20}$/.test(chatId))enqueueMpsTelegramMessage_(update,chatId,'link-verification-result','SEND_DM',failureMessage+(failureReason&&PropertiesService.getScriptProperties().getProperty('MPS_DEBUG_LINK_REASON')==='1'?' [Alasan uji: '+failureReason+']':''));
     return false;
   }
   if(committed){recordMpsAudit_('TELEGRAM',appRef,'TELEGRAM_LINKED',appRef,'SUCCESS','Akun Telegram diverifikasi untuk Application Ref; Member ID belum diterbitkan.');try{runMpsVipFollowupQueue_(5);}catch(queueErr){console.error('Telegram link confirmation queue drain deferred: '+safeErrorMessage_(queueErr));}}
@@ -6483,7 +6551,7 @@ const MPS_PREVIEW = Object.freeze({
   blockedApplicantStatus: ['Ditolak', 'Disetujui', 'Aktif', 'Berhasil', 'Menunggu Aktivasi', 'Menunggu Undangan'],
   allowedApplicantStatus: ['Menunggu Deposit', 'Menunggu Pembayaran', 'Deposit Dikirim', 'Pembayaran Dikirim', 'Menunggu Validasi Admin', 'Deposit Ditolak', 'Pembayaran Ditolak'],
   submittedApplicantStatus: ['Deposit Dikirim', 'Pembayaran Dikirim', 'Menunggu Validasi Admin'],
-  requireTelegramUsername: true,   // pendaftaran tanpa username Telegram tidak bisa klaim (kunci identitas utama)
+  requireTelegramUsername: false,  // Telegram User ID hasil verifikasi bot adalah identitas utama
   applicantNeedsSubmission: false  // true = calon member wajib sudah kirim deposit/bukti QRIS (identitas Telegram terverifikasi, paling kuat)
 });
 
@@ -6535,8 +6603,10 @@ function apiClaimPreview(payload) {
     if (MPS_PREVIEW.blockedApplicantStatus.indexOf(status) >= 0) return deny(generic);
     if (MPS_PREVIEW.allowedApplicantStatus.indexOf(status) < 0) return deny(generic);   // fail-closed untuk status tak dikenal
     if (MPS_PREVIEW.applicantNeedsSubmission && MPS_PREVIEW.submittedApplicantStatus.indexOf(status) < 0) return deny('Preview dibuka setelah Anda mengirim konfirmasi deposit atau pembayaran.');
-    if (MPS_PREVIEW.requireTelegramUsername && !storedUser) return deny('Preview memerlukan Username Telegram pada pendaftaran.');
-    if (storedUser && typedUser !== storedUser) return deny(generic);
+    const verifiedTelegramUserId=String(app[11]||'').trim();
+    if(String(app[10]||'')!=='Terverifikasi'||!/^\d{3,20}$/.test(verifiedTelegramUserId))
+      return deny('Selesaikan verifikasi Telegram melalui bot MPS terlebih dahulu sebelum membuka Preview.');
+    if (storedUser && typedUser && typedUser !== storedUser) return deny(generic);
     if (storedUser && findMemberRow_(getMemberSheet_(), '@' + storedUser)) return deny(generic);   // sudah tercatat sebagai member
     try {
       const plans = getMpsMembershipPlansSheet_(), planRow = findMpsPlanRow_(plans, ref);
@@ -6544,10 +6614,10 @@ function apiClaimPreview(payload) {
       if (p === 'REGULAR' || p === 'ACTIVE_IB') plan = p;
     } catch (planErr) { /* label saja; tidak memengaruhi keamanan */ }
 
-    const tgUserId = String(app[10] || '') === 'Terverifikasi' && /^\d{3,20}$/.test(String(app[11] || '').trim()) ? String(app[11]).trim() : '';
+    const tgUserId = verifiedTelegramUserId;
     const keys = ['PV-APP-' + hash('app', ref)];
     if (storedUser) keys.push('PV-TG-' + hash('tg', storedUser));
-    if (tgUserId) keys.push('PV-TGID-' + hash('tgid', tgUserId));
+    keys.push('PV-TGID-' + hash('tgid', tgUserId));
     if (device) keys.push('PV-DEV-' + hash('dev', device));
 
     const ledger = getMpsRequestLedgerSheet_(), last = ledger.getLastRow();
@@ -6785,6 +6855,7 @@ function apiGetPublicNews() {
   return out;
 }
 function mpsSelfTestPremiumGates() {
+  requireMpsOwnerCaller_();
   consumeRateLimit_('mps_selftest_gate', 3, 60, 'Self-test terlalu sering. Tunggu satu menit.');
   const fake = 'INVALID-' + Utilities.getUuid();
   const mustReject = [
