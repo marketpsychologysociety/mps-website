@@ -151,10 +151,10 @@ test('ordinary Admin retains member-workflow permissions while content and file 
     assert.ok(i>=0,'missing '+name);
     return code.slice(matches[i].index,matches[i+1]?.index??code.length);
   };
-  for(const name of ['apiAdminList','apiAdminVerify','apiAdminIssuePin','apiAdminRetryVipInvite','apiAdminResendRegistrationNotice','apiAdminGetDashboard','apiAdminGetHeatmap','apiAdminGetMarketPulse','apiAdminGetMemberIntelligence']) {
+  for(const name of ['apiAdminList','apiAdminVerify','apiAdminIssuePin','apiAdminRetryVipInvite','apiAdminResendRegistrationNotice','apiAdminGetDashboard','apiAdminGetHeatmap','apiAdminGetMarketPulse','apiAdminGetMemberIntelligence','apiAdminGetLearningList']) {
     assert.match(body(name),/^function [^{]+\{\s*(?:const\s+[A-Za-z_$][\w$]*\s*=\s*)?requireAdmin_\(/,name);
   }
-  for(const name of ['apiAdminGetLearningList','apiAdminSaveLearningCatalog','apiAdminUploadLearningFile','apiAdminDeleteLearningFile','apiAdminMigrateMemberSheetToV480','apiAdminSaveWebsiteSettings','apiAdminCheckSystemConfiguration','apiAdminCreateBackup','apiAdminGetContent','apiAdminSaveAnnouncement']) {
+  for(const name of ['apiAdminSaveLearningCatalog','apiAdminUploadLearningFile','apiAdminDeleteLearningFile','apiAdminMigrateMemberSheetToV480','apiAdminSaveWebsiteSettings','apiAdminCheckSystemConfiguration','apiAdminCreateBackup','apiAdminGetContent','apiAdminSaveAnnouncement']) {
     assert.match(body(name),/^function [^{]+\{\s*(?:const\s+[A-Za-z_$][\w$]*\s*=\s*)?requireSuperAdmin_\(/,name);
   }
 });
@@ -212,8 +212,8 @@ test('Telegram webhook secret uses the dedicated mpsw parameter and is validated
   assert.doesNotMatch(code,/webAppUrl\s*\+\s*'\?tg='/);
 });
 test('read-only system diagnostics match the dedicated Telegram webhook secret transport',()=>{
-  assert.match(code,/add\('Telegram webhook secret transport',true,'Secret webhook divalidasi melalui parameter khusus mpsw/);
-  assert.doesNotMatch(code,/add\('Telegram webhook secret transport',false,'Webhook Apps Script saat ini memvalidasi secret melalui URL query/);
+  assert.match(code,/add\('Telegram webhook secret transport',\/\^\[a-f0-9\]\{64\}\$\/i\.test\(String\(props\.getProperty\('MPS_TELEGRAM_WEBHOOK_SECRET'\)\|\|''\)\),'Webhook hanya dapat dipasang jika secret 64 karakter heksadesimal tersedia\./);
+  assert.match(code,/e\.parameter\.mpsw/,'webhook secret must use the dedicated mpsw parameter');
 });
 test('backend router does not expose a generic unauthenticated doPost method dispatcher',()=>{
   const doPost=code.slice(code.indexOf('function doPost(e)'),code.indexOf('\nfunction doGet(e)'));
