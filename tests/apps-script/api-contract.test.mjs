@@ -543,7 +543,7 @@ test('expensive Super Admin reads and validation endpoints are actor-throttled a
   };
   for(const [name,key] of Object.entries(expected)){
     const source=body(name);
-    assert.match(source,name==='apiAdminGetLearningList'?/requireAdmin_\(session\)/:/requireSuperAdmin_\(session\)/,name+' must use the correct Admin role guard');
+    assert.match(source,['apiAdminGetLearningList','apiAdminGetLearningFile'].includes(name)?/requireAdmin_\(session\)/:/requireSuperAdmin_\(session\)/,name+' must use the correct Admin role guard');
     assert.ok(source.includes(key),name+' must use a per-actor throttle key');
     assert.match(source,/consumeRateLimit_\(/,name+' must be throttled');
     assert.ok(source.indexOf('requireSuperAdmin_')<source.indexOf('consumeRateLimit_'),name+' must authorize before consuming the throttle');
@@ -603,17 +603,16 @@ test('VIP-tagged news is withheld from non-VIP members while MEMBER/PUBLIC news 
   assert.equal(canAccess('UNKNOWN',true),false,'unknown access values fail closed');
   const builderStart=code.indexOf('function buildMpsMemberIntelligence_(');
   const builderEnd=code.indexOf(String.fromCharCode(10)+'function ',builderStart+1);
-  assert.ok(code.slice(builderStart,builderEnd).includes('isMpsNewsAccessible_(r.Access,includeVipContent)'),'member news projection must enforce the access label');
+  assert.ok(code.slice(builderStart,builderEnd).includes("['PUBLIC','MEMBER'].includes(String(r.Access||'PUBLIC').toUpperCase())"),'non-VIP member projection must include PUBLIC and MEMBER news but exclude VIP news');
 });
 
-test('ordinary Admin intelligence preview cannot include VIP-only content',()=>{
+test('Admin intelligence preview can inspect VIP-only content without member credentials',()=>{
   const start=code.indexOf('function apiAdminGetMemberIntelligence(session)');
   const end=code.indexOf(String.fromCharCode(10)+'function ',start+1);
   assert.ok(start>=0&&end>start,'admin intelligence endpoint boundaries must exist');
   const body=code.slice(start,end);
   assert.match(body,/requireAdmin_\(session\)/);
-  assert.ok(body.includes("admin.role==='SUPER_ADMIN'"),'VIP preview must depend on the authenticated role');
-  assert.ok(body.includes("buildMpsMemberIntelligence_({memberId:'ADMIN-PREVIEW'}, admin.role==='SUPER_ADMIN')"));
+  assert.ok(body.includes("buildMpsMemberIntelligence_({memberId:'ADMIN-PREVIEW'},true)"),'authenticated Admin preview can inspect all modules');
 });
 
 test('Market Pulse data reader fails closed on a shared parent folder or shared file before reading content',()=>{
