@@ -254,7 +254,7 @@ test('Market Pulse member and admin endpoints enforce backend authorization and 
     return code.slice(functions[i].index,functions[i+1]?.index??code.length);
   };
   const member=body('apiGetMarketPulse');
-  assert.match(member,/requireMember_\(session\)/);
+  assert.match(member,/requireVipPortal_\(session,'Market Pulse'\)/);
   assert.match(member,/mps_market_pulse_/);
   assert.match(member,/consumeRateLimit_\(/);
   const admin=body('apiAdminGetMarketPulse');
@@ -380,7 +380,7 @@ test('admin and member sessions have explicit bounded cache lifetimes and creden
   const guardStart=code.indexOf('function requireMember_('),guardEnd=code.indexOf('\nfunction ',guardStart+1);
   const guard=code.slice(guardStart,guardEnd);
   assert.ok(guard.includes("sha256_(pinRecord).slice(0,32)"));
-  assert.ok(guard.includes("r[0] !== 'Berhasil' || r[7] !== 'Disetujui'"));
+  assert.ok(guard.includes("r[0] !== 'Berhasil' || (r[7]!=='Disetujui'&&!memberHasActiveEntitlement_"),'member sessions must allow verified Active IB entitlements while denying inactive members');
 });
 
 test('member-only Learning and VIP endpoints enforce authorization in backend, not only frontend',()=>{
@@ -391,7 +391,7 @@ test('member-only Learning and VIP endpoints enforce authorization in backend, n
     assert.ok(i>=0,'missing '+name);
     return code.slice(functions[i].index,functions[i+1]?.index??code.length);
   };
-  for(const name of names) assert.match(body(name),/require(?:Vip)?Member_\(/,name+' must enforce backend member authorization');
+  for(const name of names) assert.match(body(name),/require(?:VipPortal|Member)_\(/,name+' must enforce backend member authorization');
 });
 
 
@@ -412,7 +412,7 @@ test('member Learning and analytics endpoints enforce per-member request throttl
   };
   for(const [name,key] of Object.entries(expected)){
     const source=body(name);
-    assert.match(source,/requireMember_\(/,name+' must authorize the member first');
+    assert.match(source,['apiGetLearningList','apiGetLearningFile'].includes(name)?/requireVipPortal_\(/:/requireMember_\(/,name+' must authorize the correct member tier first');
     assert.ok(source.includes(key),name+' must use a per-member throttle key');
     assert.match(source,/consumeRateLimit_\(/,name+' must enforce a request limit');
   }
@@ -659,6 +659,7 @@ test('direct Market Pulse API calls reject missing or invalid member/Admin sessi
     DriveApp:{Access:{PRIVATE:'PRIVATE'},getFolderById:()=>{folderLookups++;throw Error('Drive must not be reached');}},
     getLearningFolderId_:()=> 'learning-folder',
     requireMember_:()=>{throw Error('MEMBER_AUTH_REQUIRED');},
+    requireVipPortal_:()=>{throw Error('MEMBER_AUTH_REQUIRED');},
     requireAdmin_:()=>{throw Error('ADMIN_AUTH_REQUIRED');},
     consumeRateLimit_:()=>{rateCalls++;},
     sha256_:()=> 'a'.repeat(64)
