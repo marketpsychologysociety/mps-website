@@ -162,7 +162,7 @@ test('VIP membership transition remains committed when post-commit public cache 
  const access=h.sheets.get('VIP Access')[1],member=h.sheets.get('Database Member')[1];
  assert.equal(access[6],'Aktif');assert.equal(member[29],'Aktif');
  assert.equal(h.sheets.get('MPS Telegram VIP Transition Intents')[1][11],'COMPLETED');
- assert.equal(h.stats().held,false);assert.equal(h.stats().cacheRemovals,1);
+ assert.equal(h.stats().held,false);assert.equal(h.stats().cacheRemovals,2);
 });
 test('candidate chat_member leave updates both VIP status stores without adding another join ticker',()=>{
  const h=runtime();
