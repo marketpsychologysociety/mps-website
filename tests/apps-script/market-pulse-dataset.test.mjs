@@ -79,6 +79,7 @@ test('Market Pulse read APIs deny direct unauthenticated calls before reading th
     getMarketPulseData_:()=>{reads++;return{ok:true,data:dataset};},
   };
   vm.createContext(context);vm.runInContext(memberSource+'\n'+adminSource,context,{timeout:1000});
+  assert.equal(typeof context.requireVipPortal_,'function','test harness must mock the backend VIP portal gate');
   assert.throws(()=>context.apiGetMarketPulse('forged-member-session'),/MEMBER_SESSION_REQUIRED/);
   assert.throws(()=>context.apiAdminGetMarketPulse('forged-admin-session'),/ADMIN_SESSION_REQUIRED/);
   assert.equal(reads,0,'unauthenticated calls must not touch the private dataset');
