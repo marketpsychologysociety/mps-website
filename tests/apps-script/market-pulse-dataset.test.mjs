@@ -170,7 +170,8 @@ test('legacy Heatmap menu and old multi-market Pulse selectors are removed', () 
   assert.match(indexHtml, /api\('apiGetMarketPulse',state\.memberSession\)/);
   assert.match(indexHtml, /api\('apiAdminGetMarketPulse',state\.adminSession\)/);
   assert.match(indexHtml, /return\{type:'neutral',label:'NETRAL',pct:upPct,total:total\}/, 'neutral slots must show the actual UP share rather than a hard-coded 50%');
-  assert.doesNotMatch(code.slice(code.indexOf('function doGet(e)'), code.indexOf('function doPost(e)')), /'heatmap'/);
+  const doGetSource = code.slice(code.indexOf('function doGet(e)'), code.indexOf('function doPost(e)'));
+  assert.match(doGetSource, /allowedPages\s*=\s*\[[^\]]*'heatmap'/, 'VIP Heatmap route must remain reachable; its content is protected by the member/Admin session gate');
 });
 
 test('Market Pulse data API remains session-authorized and stored file remains private', () => {
