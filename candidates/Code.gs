@@ -3,8 +3,8 @@
  * Isolated VIP transition integration; do not deploy without owner approval and live GAS acceptance tests.
  */
 /**
- * MARKET PSYCHOLOGY SOCIETY — Backend v4.8.1 candidate (reconstructed; GAS runtime acceptance pending)
- * Kandidat v4.8.1 berbasis source kompatibilitas v4.7.0 dan kandidat integrasi Calculator VIP. Mempertahankan spreadsheet, sheet, folder bukti,
+ * MARKET PSYCHOLOGY SOCIETY — Backend v4.8.2 candidate — Public News & VIP Gate Release (GAS runtime acceptance pending)
+ * Kandidat v4.8.2 berbasis source kompatibilitas v4.7.0 dan kandidat integrasi Calculator VIP. Mempertahankan spreadsheet, sheet, folder bukti,
  * Script Properties, dan integrasi Telegram yang sudah ada.
  * Local static review and syntax checks are being performed; Apps Script runtime and Telegram delivery have not been tested.
  * Mempertahankan 30 kolom Database Member yang sudah ada; data deposit pending baru dipisahkan dari tabel member. Endpoint pembersihan data uji
@@ -13,7 +13,7 @@
  */
 
 const MPS = Object.freeze({
-  version: '4.8.1-diag7',
+  version: '4.8.2',
   sheetName: 'Database Member',
   summarySheetName: 'Ringkasan',
   headers: [
@@ -2458,7 +2458,7 @@ function setupTelegram_() {
   });
   const setResult = parseTelegramResponse_(setResp);
   if (!setResult.ok) throw new Error('Telegram menolak pemasangan webhook: ' + (setResult.description || 'kesalahan tidak diketahui'));
-  const test = sendTelegram_('✅ Koneksi webhook Telegram MPS v4.8.1 berhasil.');
+  const test = sendTelegram_('✅ Koneksi webhook Telegram MPS v4.8.2 berhasil.');
   if (!test.ok) throw new Error('Webhook aktif, tetapi pesan uji admin gagal: ' + test.error);
   recordMpsAudit_('ADMIN','TELEGRAM_SETUP','TELEGRAM_WEBHOOK_CONFIGURED','BOT','SUCCESS','Webhook Telegram diperbarui; URL dan token webhook tidak dicatat.');
   return { ok: true, message: vipChatId
@@ -4134,7 +4134,7 @@ function json_(value) {
 }
 
 /* ========================================================================
- * MPS PUBLIC & MEMBER INTELLIGENCE CENTER — v4.8.1
+ * MPS PUBLIC & MEMBER INTELLIGENCE CENTER — v4.8.2
  * Semua konten publik dipisahkan dari Database Member dan data Market Pulse.
  * Status akses hanya PUBLIC dan VIP. Admin adalah peran pengelola.
  * ====================================================================== */
@@ -4741,7 +4741,7 @@ function syncMpsNewsCore_() {
   let imported = 0, reviewed = 0, failed = [];
   sources.forEach(function(src) {
     try {
-      const response = UrlFetchApp.fetch(src.url,{muteHttpExceptions:true,followRedirects:true,headers:{'User-Agent':'MPS-Market-Center/4.8.1'}});
+      const response = UrlFetchApp.fetch(src.url,{muteHttpExceptions:true,followRedirects:true,headers:{'User-Agent':'MPS-Market-Center/4.8.2'}});
       if (response.getResponseCode() < 200 || response.getResponseCode() >= 300) throw new Error('HTTP '+response.getResponseCode());
       const doc = XmlService.parse(response.getContentText());
       const root = doc.getRootElement();
@@ -4765,7 +4765,7 @@ function syncMpsNewsCore_() {
   try {
     const q = '(war OR conflict OR sanctions OR Iran OR Iraq OR Israel OR Ukraine OR oil OR geopolitical)';
     const url = 'https://api.gdeltproject.org/api/v2/doc/doc?query='+encodeURIComponent(q)+'&mode=ArtList&format=json&maxrecords=20&sort=HybridRel';
-    const response = UrlFetchApp.fetch(url,{muteHttpExceptions:true,followRedirects:true,headers:{'User-Agent':'MPS-Market-Center/4.8.1'}});
+    const response = UrlFetchApp.fetch(url,{muteHttpExceptions:true,followRedirects:true,headers:{'User-Agent':'MPS-Market-Center/4.8.2'}});
     if (response.getResponseCode() >= 200 && response.getResponseCode() < 300) {
       const data = JSON.parse(response.getContentText());
       (data.articles || []).forEach(function(a) {
