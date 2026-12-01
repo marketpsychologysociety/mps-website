@@ -40,6 +40,8 @@ jobs:
           node-version: 22
       - name: Validate PWA files and privacy rules
         run: node scripts/validate-pwa.mjs
+      - name: Run MPS v4.8.2 one-time preview claim security guards (synthetic/static)
+        run: node --test tests/apps-script/preview-claim-guards.test.mjs
       - name: Run synthetic database schema compatibility tests
         run: node scripts/test-schema-compatibility.mjs
       - name: Run v4.8.1 rebuild database schema access guards (synthetic only)
