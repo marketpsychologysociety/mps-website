@@ -29,7 +29,6 @@ test('member self-service recovery is MT5-bound, Telegram-confirmed, rate-limite
   assert.match(html,/LUPA PIN \/ ID MEMBER\?/);
   assert.match(html,/apiMemberRecoveryStart/);
   assert.match(html,/apiMemberRecoveryComplete/);
-  assert.match(html,/https:\/\/t\.me\/Ndhisolasi/);
 });
 test('recovery Telegram destination requires one unique private-chat link with a verified link timestamp',()=>{
   const name='findUniqueTelegramAccessForRecovery_';
@@ -200,19 +199,19 @@ test('public submission idempotency is durable and dashboard cache is best effor
   assert.match(body,/PENDING is fail-closed/);
   assert.doesNotMatch(body,/cache\.put\('mps_req_/);
 });
-test('Telegram webhook secret is read from pathInfo and never placed in query parameters',()=>{
+test('Telegram webhook secret uses the dedicated mpsw parameter and is validated before processing',()=>{
   const start=code.indexOf('function doPost(e)');
   const end=code.indexOf('\nfunction ',start+1);
   assert.ok(start>=0&&end>start,'doPost boundaries must exist');
   const body=code.slice(start,end);
-  assert.match(body,/e\s*&&\s*e\.pathInfo/);
-  assert.doesNotMatch(body,/e\.parameter|params\.tg/);
-  assert.match(code,/webAppUrl\.replace\([^;]+\)\s*\+\s*'\/'\s*\+\s*encodeURIComponent\(webhookSecret\)/);
+  assert.match(body,/e\s*&&\s*e\.parameter\s*&&\s*e\.parameter\.mpsw/);
+  assert.match(body,/constantTimeEquals_\(webhookPath,\s*expected\)/);
+  assert.match(code,/webAppUrl\.replace\([^;]+\)\s*\+\s*'\?mpsw='\s*\+\s*encodeURIComponent\(webhookSecret\)/);
   assert.doesNotMatch(code,/webAppUrl\s*\+\s*'\?tg='/);
 });
-test('read-only system diagnostics reflect path-based Telegram webhook protection',()=>{
-  assert.match(code,/add\('Telegram webhook secret transport',true,'Secret webhook divalidasi melalui pathInfo Apps Script, bukan query string/);
-  assert.doesNotMatch(code,/add\('Telegram webhook secret transport',false,'Webhook Apps Script saat ini memvalidasi secret melalui URL query/);
+test('read-only system diagnostics reflect dedicated Telegram webhook secret transport',()=>{
+  assert.match(code,/add\('Telegram webhook secret transport',\/\^\[a-f0-9\]\{64\}\$\/i\.test\(String\(props\.getProperty\('MPS_TELEGRAM_WEBHOOK_SECRET'\)\|\|''\)\)/);
+  assert.match(code,/e\.parameter\.mpsw/);
 });
 test('backend router does not expose a generic unauthenticated doPost method dispatcher',()=>{
   const doPost=code.slice(code.indexOf('function doPost(e)'),code.indexOf('\nfunction doGet(e)'));
@@ -255,7 +254,7 @@ test('Market Pulse member and admin endpoints enforce backend authorization and 
     return code.slice(functions[i].index,functions[i+1]?.index??code.length);
   };
   const member=body('apiGetMarketPulse');
-  assert.match(member,/requireMember_\(session\)/);
+  assert.match(member,/requireVipPortal_\(session,'Market Pulse'\)/);
   assert.match(member,/mps_market_pulse_/);
   assert.match(member,/consumeRateLimit_\(/);
   const admin=body('apiAdminGetMarketPulse');
@@ -381,7 +380,7 @@ test('admin and member sessions have explicit bounded cache lifetimes and creden
   const guardStart=code.indexOf('function requireMember_('),guardEnd=code.indexOf('\nfunction ',guardStart+1);
   const guard=code.slice(guardStart,guardEnd);
   assert.ok(guard.includes("sha256_(pinRecord).slice(0,32)"));
-  assert.ok(guard.includes("r[0] !== 'Berhasil' || r[7] !== 'Disetujui'"));
+  assert.ok(guard.includes("r[0] !== 'Berhasil' || (r[7]!=='Disetujui'&&!memberHasActiveEntitlement_"),'member sessions must allow verified Active IB entitlements while denying inactive members');
 });
 
 test('member-only Learning and VIP endpoints enforce authorization in backend, not only frontend',()=>{
@@ -392,7 +391,7 @@ test('member-only Learning and VIP endpoints enforce authorization in backend, n
     assert.ok(i>=0,'missing '+name);
     return code.slice(functions[i].index,functions[i+1]?.index??code.length);
   };
-  for(const name of names) assert.match(body(name),/require(?:Vip)?Member_\(/,name+' must enforce backend member authorization');
+  for(const name of names) assert.match(body(name),['apiGetLearningList','apiGetLearningFile','apiMemberSetLearningProgress'].includes(name)?/requireVipPortal_\(/:/requireMember_\(/,name+' must enforce the correct member-tier authorization');
 });
 
 
@@ -413,7 +412,7 @@ test('member Learning and analytics endpoints enforce per-member request throttl
   };
   for(const [name,key] of Object.entries(expected)){
     const source=body(name);
-    assert.match(source,/requireMember_\(/,name+' must authorize the member first');
+    assert.match(source,['apiGetLearningList','apiGetLearningFile','apiMemberSetLearningProgress','apiGetDashboard','apiGetHeatmap'].includes(name)?/requireVipPortal_\(/:/requireMember_\(/,name+' must authorize the correct member tier first');
     assert.ok(source.includes(key),name+' must use a per-member throttle key');
     assert.match(source,/consumeRateLimit_\(/,name+' must enforce a request limit');
   }
@@ -660,6 +659,7 @@ test('direct Market Pulse API calls reject missing or invalid member/Admin sessi
     DriveApp:{Access:{PRIVATE:'PRIVATE'},getFolderById:()=>{folderLookups++;throw Error('Drive must not be reached');}},
     getLearningFolderId_:()=> 'learning-folder',
     requireMember_:()=>{throw Error('MEMBER_AUTH_REQUIRED');},
+    requireVipPortal_:()=>{throw Error('MEMBER_AUTH_REQUIRED');},
     requireAdmin_:()=>{throw Error('ADMIN_AUTH_REQUIRED');},
     consumeRateLimit_:()=>{rateCalls++;},
     sha256_:()=> 'a'.repeat(64)

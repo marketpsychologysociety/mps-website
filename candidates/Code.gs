@@ -97,6 +97,116 @@ function isMpsPublicCenterEnabled_() {
 }
 
 /** Web app entry point. */
+/** Owner-only one-time bootstrap for distinct Admin/Super Admin credentials and MFA. */
+function initializeMPSAdmin_() {
+  const props=PropertiesService.getScriptProperties();
+  const scriptId=ScriptApp.getScriptId();
+  const scriptFile=DriveApp.getFileById(scriptId);
+  const owner=scriptFile&&scriptFile.getOwner();
+  const ownerEmail=owner&&owner.getEmail?String(owner.getEmail()||'').trim().toLowerCase():'';
+  const actorEmail=String(Session.getEffectiveUser().getEmail()||'').trim().toLowerCase();
+  if(!ownerEmail||!actorEmail||ownerEmail!==actorEmail)
+    throw new Error('Bootstrap hanya boleh dijalankan oleh pemilik file Apps Script dari editor. Akses owner tidak dapat diverifikasi.');
+
+  const adminToken=String(props.getProperty('MPS_ADMIN_TOKEN')||'');
+  let classes=0;
+  if(/[a-z]/.test(adminToken))classes++;
+  if(/[A-Z]/.test(adminToken))classes++;
+  if(/[0-9]/.test(adminToken))classes++;
+  if(/[^A-Za-z0-9]/.test(adminToken))classes++;
+  if(adminToken.length<32||classes<3)
+    throw new Error('MPS_ADMIN_TOKEN yang sudah ada belum memenuhi syarat minimal 32 karakter dan 3 kelompok karakter. Bootstrap dibatalkan tanpa perubahan.');
+
+  const protectedKeys=[
+    'MPS_SUPER_ADMIN_TOKEN','MPS_ADMIN_TOTP_SECRET','MPS_SUPER_ADMIN_TOTP_SECRET',
+    'MPS_ADMIN_TOTP_LAST_STEP','MPS_SUPER_ADMIN_TOTP_LAST_STEP',
+    'MPS_OWNER_BOOTSTRAP_STATE','MPS_OWNER_BOOTSTRAP_COMPLETED_AT','MPS_OWNER_BOOTSTRAP_FILE_ID'
+  ];
+  const alreadyConfigured=protectedKeys.filter(function(key){return props.getProperty(key)!==null;});
+  if(alreadyConfigured.length)
+    throw new Error('Bootstrap tidak dijalankan: konfigurasi Admin/MFA atau penanda bootstrap sudah ada. Tidak ada properti yang ditimpa.');
+
+  function randomHex(uuidCount) {
+    let out='';
+    for(let i=0;i<uuidCount;i++)out+=Utilities.getUuid().replace(/-/g,'').toLowerCase();
+    if(!/^[a-f0-9]+$/.test(out))throw new Error('Sumber acak tidak valid.');
+    return out;
+  }
+  function toBase32(hex) {
+    const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    let buffer=0,bits=0,out='';
+    for(let i=0;i<hex.length;i+=2){
+      buffer=(buffer<<8)|parseInt(hex.substr(i,2),16);
+      bits+=8;
+      while(bits>=5){bits-=5;out+=alphabet.charAt((buffer>>bits)&31);}
+    }
+    if(bits>0)out+=alphabet.charAt((buffer<<(5-bits))&31);
+    return out;
+  }
+  const superAdminToken='MPS-'+randomHex(3)+'!';
+  const adminTotpSecret=toBase32(randomHex(2).slice(0,40));
+  const superTotpSecret=toBase32(randomHex(2).slice(0,40));
+  if(superAdminToken===adminToken||adminTotpSecret===superTotpSecret||
+     !isValidTotpSecret_(adminTotpSecret)||!isValidTotpSecret_(superTotpSecret))
+    throw new Error('Pembuatan kredensial awal gagal pada pemeriksaan internal. Tidak ada perubahan dilakukan.');
+
+  const createdAt=new Date().toISOString();
+  const fileName='MPS-ADMIN-BOOTSTRAP-ONE-TIME-'+createdAt.replace(/[:.]/g,'-')+'.txt';
+  const handoff=[
+    'MARKET PSYCHOLOGY SOCIETY — ONE-TIME ADMIN CREDENTIAL HANDOFF',
+    'Dibuat: '+createdAt,
+    '',
+    'SIMPAN kredensial ini di tempat aman. Jangan kirim melalui chat, email, atau grup.',
+    'Setelah berhasil login dan mencatat secret MFA di aplikasi Authenticator, hapus file ini dari Drive.',
+    '',
+    'ADMIN PASSWORD: (tidak dibuat ulang; gunakan MPS_ADMIN_TOKEN yang sudah tersimpan)',
+    '',
+    'SUPER ADMIN PASSWORD:',
+    superAdminToken,
+    '',
+    'ADMIN MFA — masukkan secret Base32 ini ke aplikasi Authenticator:',
+    adminTotpSecret,
+    '',
+    'SUPER ADMIN MFA — masukkan secret Base32 ini ke aplikasi Authenticator:',
+    superTotpSecret,
+    '',
+    'Akun Admin dan Super Admin menggunakan password dan secret MFA yang berbeda.',
+    'Jangan bagikan akses ke file ini. Jika file tidak dapat dibuka sebagai PRIVATE, bootstrap seharusnya dibatalkan.'
+  ].join('\n');
+
+  let handoffFile=null;
+  try {
+    props.setProperty('MPS_OWNER_BOOTSTRAP_STATE','PREPARING');
+    handoffFile=DriveApp.createFile(fileName,handoff,MimeType.PLAIN_TEXT);
+    handoffFile.setSharing(DriveApp.Access.PRIVATE,DriveApp.Permission.NONE);
+    if(String(handoffFile.getSharingAccess())!==String(DriveApp.Access.PRIVATE))
+      throw new Error('File serah-terima kredensial tidak dapat dipastikan PRIVATE.');
+
+    props.setProperty('MPS_SUPER_ADMIN_TOKEN',superAdminToken);
+    props.setProperty('MPS_ADMIN_TOTP_SECRET',adminTotpSecret);
+    props.setProperty('MPS_SUPER_ADMIN_TOTP_SECRET',superTotpSecret);
+    props.setProperty('MPS_OWNER_BOOTSTRAP_FILE_ID',handoffFile.getId());
+    props.setProperty('MPS_OWNER_BOOTSTRAP_COMPLETED_AT',createdAt);
+    props.deleteProperty('MPS_OWNER_BOOTSTRAP_STATE');
+
+    const url=handoffFile.getUrl();
+    Logger.log('MPS Admin bootstrap selesai. Buka file kredensial privat milik owner: '+url);
+    return {ok:true,message:'Bootstrap selesai. Buka file Drive privat yang dibuat untuk owner; URL juga tersedia di Execution log.',fileUrl:url};
+  } catch(err) {
+    const cleanupErrors=[];
+    [
+      'MPS_SUPER_ADMIN_TOKEN','MPS_ADMIN_TOTP_SECRET','MPS_SUPER_ADMIN_TOTP_SECRET',
+      'MPS_OWNER_BOOTSTRAP_FILE_ID','MPS_OWNER_BOOTSTRAP_COMPLETED_AT','MPS_OWNER_BOOTSTRAP_STATE'
+    ].forEach(function(key){
+      try{props.deleteProperty(key);}catch(cleanErr){cleanupErrors.push(key);}
+    });
+    if(handoffFile)try{handoffFile.setTrashed(true);}catch(fileErr){cleanupErrors.push('private handoff file');}
+    if(cleanupErrors.length)
+      throw new Error('Bootstrap gagal dan pembersihan tidak lengkap: '+cleanupErrors.join(', ')+'. Hentikan percobaan ulang dan audit Script Properties serta Drive secara manual.');
+    throw new Error('Bootstrap gagal; perubahan baru telah dibersihkan. '+String(err&&err.message||err));
+  }
+}
+
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (p.publicCenter === '1') {
@@ -1710,7 +1820,9 @@ function apiAdminSaveLearningCatalog(session,payload) {
   return {ok:true,message:'Katalog materi Learning diperbarui.',auditWarning:auditWritten?'':'Penulisan atau pemeliharaan audit log tidak dapat dikonfirmasi; Super Admin perlu memeriksa MPS Audit Logs.'};
 }
 function apiAdminUploadLearningFile(session,payload) {
-  requireSuperAdmin_(session);payload=payload||{};
+  const admin=requireSuperAdmin_(session);
+  consumeRateLimit_('mps_admin_learning_upload_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),3,900,'Unggahan Learning terlalu sering. Coba lagi nanti.');
+  payload=payload||{};
   const name=clean_(payload.name,120).replace(/[\/:*?"<>|]/g,'_');
   const title=clean_(payload.title||name.replace(/\.pdf$/i,''),140),category=clean_(payload.category||'Other',60),level=clean_(payload.level||'All Levels',40),description=cleanNewsText_(payload.description,700),status=String(payload.status||'Draft'),order=Number(payload.sortOrder||999);
   if(!/\.pdf$/i.test(name)||!title||!['Published','Draft','Hidden'].includes(status)||!Number.isFinite(order)||order<0)throw new Error('Nama file, judul, status, atau urutan PDF tidak valid.');
@@ -1743,7 +1855,8 @@ function apiAdminUploadLearningFile(session,payload) {
 }
 
 function apiAdminDeleteLearningFile(session,fileId) {
-  requireSuperAdmin_(session);
+  const admin=requireSuperAdmin_(session);
+  consumeRateLimit_('mps_admin_learning_delete_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),5,900,'Penghapusan Learning terlalu sering. Coba lagi nanti.');
   const id=String(fileId||'').trim();if(!/^[A-Za-z0-9_-]{15,}$/.test(id))throw new Error('File ID tidak valid.');
   const folderId=getLearningFolderId_(),file=DriveApp.getFileById(id);
   if(file.isTrashed()||file.getMimeType()!==MimeType.PDF)throw new Error('File bukan PDF Learning aktif.');
@@ -1769,7 +1882,8 @@ function apiAdminValidateMarketPulseUpload(session,payload) {
 }
 
 function apiAdminUploadMarketPulse(session,payload) {
-  requireSuperAdmin_(session);
+  const admin=requireSuperAdmin_(session);
+  consumeRateLimit_('mps_admin_pulse_publish_'+sha256_(String(admin.actorId||admin.role)).slice(0,20),3,900,'Publikasi Market Pulse terlalu sering. Coba lagi nanti.');
   const lock=LockService.getScriptLock();lock.waitLock(20000);
   try{return adminUploadMarketPulseCore_(session,payload);}finally{lock.releaseLock();}
 }
@@ -4077,7 +4191,7 @@ function apiAdminCheckSystemConfiguration(session) {
   add('Admin MFA replay protection state',validMfaReplayState(adminMfaLastStep)&&validMfaReplayState(superMfaLastStep),
     'Status replay protection diperiksa tanpa menampilkan counter atau secret.');
 
-  add('Telegram webhook secret transport',true,'Secret webhook divalidasi melalui pathInfo Apps Script, bukan query string. Tetap lindungi URL lengkap dan rotasi secret jika pernah terekspos.');
+  add('Telegram webhook secret transport',/^[a-f0-9]{64}$/i.test(String(props.getProperty('MPS_TELEGRAM_WEBHOOK_SECRET')||'')),'Webhook hanya dapat dipasang jika secret 64 karakter heksadesimal tersedia. Secret dikirim melalui parameter khusus mpsw; jangan gunakan token bot sebagai secret.');
   add('Pemisahan kredensial Admin',!!(adminSecret&&superSecret&&adminSecret!==superSecret),'Token Admin dan Super Admin harus berbeda.');
   const botToken=String(props.getProperty('MPS_TELEGRAM_BOT_TOKEN')||'');
   add('Telegram bot token format',/^\d{5,15}:[A-Za-z0-9_-]{20,}$/.test(botToken),'Format token diperiksa tanpa menampilkan nilainya.');

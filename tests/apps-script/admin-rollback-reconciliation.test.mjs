@@ -253,6 +253,7 @@ function ambiguousMemberAppendHarness() {
   getMpsApplicationsSheet_:()=>apps,findMpsApplicationRow_:()=>2,
   getMpsDepositsSheet_:()=>deposits,findMpsDepositRow_:()=>2,
   getMemberSheet_:()=>db,findMemberById_:(sheet,id)=>{for(let i=1;i<dbRows.length;i++)if(String(dbRows[i][0])===String(id))return i+1;return 0;},
+  ensurePendingMemberId_:(sheet,row)=>{const id='MPS-ABCDEF1234';app[8]=id;return id;},
   ensureUniqueMt5_:()=>true,validateProofFileForApproval_:()=>({fileId:'proof-file-id'}),
   getTelegramAccessSheet_:()=>accessSheet,findTelegramAccessByMemberId_:()=>2,
   enqueueMpsAdminDecisionIntent_:()=>({ok:true}),sheetText_:v=>String(v??''),safeErrorMessage_:e=>String(e&&e.message||e),console
@@ -299,6 +300,7 @@ function adminApproveHarness(failAt=[]) {
   getMpsApplicationsSheet_:()=>apps,findMpsApplicationRow_:()=>2,
   getMpsDepositsSheet_:()=>deposits,findMpsDepositRow_:()=>2,
   getMemberSheet_:()=>db,findMemberById_:(sheet,id)=>{for(let i=1;i<dbRows.length;i++)if(String(dbRows[i][0])===String(id))return i+1;return 0;},
+  ensurePendingMemberId_:(sheet,row)=>{const id='MPS-ABCDEF1234';app[8]=id;return id;},
   ensureUniqueMt5_:()=>true,validateProofFileForApproval_:()=>({fileId:'proof-file-id'}),
   getTelegramAccessSheet_:()=>accessSheet,findTelegramAccessByMemberId_:()=>2,
   enqueueMpsAdminDecisionIntent_:()=>({ok:true}),

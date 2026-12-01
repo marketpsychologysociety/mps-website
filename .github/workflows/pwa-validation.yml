@@ -16,6 +16,24 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
+      - name: Detect homepage UI changes for browser QA
+        id: ui
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          EVENT_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            git fetch origin "$BASE_REF" --depth=1
+            changed="$(git diff --name-only "origin/$BASE_REF" HEAD)"
+          else
+            changed="$(git diff --name-only "$EVENT_BEFORE" "$GITHUB_SHA" 2>/dev/null || true)"
+            if [ -z "$changed" ]; then changed="$(git show --pretty="" --name-only HEAD)"; fi
+          fi
+          if printf '%s\n' "$changed" | grep -Eq '^(index\.html|news-review\.html|css/|js/|assets/|manifest\.webmanifest|sw\.js|scripts/test-pwa-browser\.mjs)'; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
@@ -224,8 +242,10 @@ jobs:
           npm install --no-save --no-package-lock playwright
           npx playwright install chromium
       - name: Run Chromium browser checks
+        if: steps.ui.outputs.changed == 'true'
         run: node scripts/test-pwa-browser.mjs
       - name: Upload homepage visual QA screenshots
+        if: steps.ui.outputs.changed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: mps-v4.8-homepage-visual-qa

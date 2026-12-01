@@ -72,12 +72,14 @@ test('Market Pulse read APIs deny direct unauthenticated calls before reading th
   let reads=0;
   const context={
     requireMember_:session=>{if(session!=='valid-member-session')throw new Error('MEMBER_SESSION_REQUIRED');return{memberId:'MPS-AAAAAAAAAA'};},
+    requireVipPortal_:session=>{if(session!=='valid-member-session')throw new Error('MEMBER_SESSION_REQUIRED');return{memberId:'MPS-AAAAAAAAAA'};},
     requireAdmin_:session=>{if(session!=='valid-admin-session')throw new Error('ADMIN_SESSION_REQUIRED');return{role:'ADMIN'};},
     sha256_:value=>'member-hash-'+value,
     consumeRateLimit_:()=>{},
     getMarketPulseData_:()=>{reads++;return{ok:true,data:dataset};},
   };
   vm.createContext(context);vm.runInContext(memberSource+'\n'+adminSource,context,{timeout:1000});
+  assert.equal(typeof context.requireVipPortal_,'function','test harness must mock the backend VIP portal gate');
   assert.throws(()=>context.apiGetMarketPulse('forged-member-session'),/MEMBER_SESSION_REQUIRED/);
   assert.throws(()=>context.apiAdminGetMarketPulse('forged-admin-session'),/ADMIN_SESSION_REQUIRED/);
   assert.equal(reads,0,'unauthenticated calls must not touch the private dataset');
@@ -134,10 +136,10 @@ test('backend validator rejects legacy or cross-instrument dataset shapes', () =
 test('backend validator requires exact Binance Spot PAXGUSDT gold-proxy provenance', () => {
   assert.equal(validate(html).data.source.symbol, 'PAXGUSDT');
   assert.throws(() => validate(mutate(d => { delete d.source; })), /Properti dataset/);
-  assert.throws(() => validate(mutate(d => { d.source.provider = 'Broker Forex'; })), /Provenance wajib Binance Spot PAXGUSDT/);
-  assert.throws(() => validate(mutate(d => { d.source.symbol = 'XAUUSD'; })), /Provenance wajib Binance Spot PAXGUSDT/);
-  assert.throws(() => validate(mutate(d => { d.source.description = 'Broker forex XAUUSD feed'; })), /Provenance wajib Binance Spot PAXGUSDT/);
-  assert.throws(() => validate(mutate(d => { d.source.extra = true; })), /Provenance wajib Binance Spot PAXGUSDT/);
+  assert.throws(() => validate(mutate(d => { d.source.provider = 'Broker Forex'; })), /Provenance dataset tidak termasuk daftar yang diizinkan MPS/);
+  assert.throws(() => validate(mutate(d => { d.source.symbol = 'XAUUSD'; })), /Provenance dataset tidak termasuk daftar yang diizinkan MPS/);
+  assert.throws(() => validate(mutate(d => { d.source.description = 'Broker forex XAUUSD feed'; })), /Provenance dataset tidak termasuk daftar yang diizinkan MPS/);
+  assert.throws(() => validate(mutate(d => { d.source.extra = true; })), /Provenance dataset tidak termasuk daftar yang diizinkan MPS/);
 });
 
 test('backend validator enforces timestamp validity, chronology and M5 boundaries', () => {
@@ -176,7 +178,7 @@ test('Market Pulse data API remains session-authorized and stored file remains p
   const adminStart = code.indexOf('function apiAdminGetMarketPulse(session)');
   const dataStart = code.indexOf('function getMarketPulseData_()');
   assert.ok(memberStart >= 0 && adminStart > memberStart && dataStart > adminStart);
-  assert.match(code.slice(memberStart, adminStart), /requireMember_\(session\)/);
+  assert.match(code.slice(memberStart, adminStart), /requireVipPortal_\(session,'Market Pulse'\)/);
   assert.match(code.slice(adminStart, dataStart), /requireAdmin_\(session\)/);
   assert.match(code.slice(dataStart, code.indexOf('function buildMpsDashboard_()', dataStart)), /folder\.getSharingAccess\(\).*DriveApp\.Access\.PRIVATE/);
   assert.match(code.slice(dataStart, code.indexOf('function buildMpsDashboard_()', dataStart)), /file\.getSharingAccess\(\).*DriveApp\.Access\.PRIVATE/);
