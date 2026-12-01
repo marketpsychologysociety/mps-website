@@ -4755,7 +4755,7 @@ function syncMpsNewsCore_() {
         const published = parseFeedDate_(xmlChildText_(item,'pubDate') || xmlChildText_(item,'published') || xmlChildText_(item,'updated')) || new Date();
         const summary = cleanNewsText_(xmlChildText_(item,'description') || xmlChildText_(item,'summary') || '',420);
         const category = classifyMpsNews_(title,src.category);
-        sh.appendRow([id,published,sheetText_(src.name),sheetText_(category),sheetText_(title),sheetText_(summary),sheetText_(link),'Published','Official Source','VIP',false,new Date(),new Date()]);
+        sh.appendRow([id,published,sheetText_(src.name),sheetText_(category),sheetText_(title),sheetText_(summary),sheetText_(link),'Published','Official Source','PUBLIC',false,new Date(),new Date()]);
         existing[id]=true; imported++;
       });
     } catch(err) { failed.push(src.name+': '+safeErrorMessage_(err)); }
@@ -4774,7 +4774,7 @@ function syncMpsNewsCore_() {
         const published = parseGdeltDate_(a.seendate) || new Date();
         const domain = clean_(a.domain || getHostFromUrl_(link),80);
         const category = classifyMpsNews_(title,'Geopolitik');
-        sh.appendRow([id,published,sheetText_('GDELT · '+domain),sheetText_(category),sheetText_(title),sheetText_('Liputan terdeteksi dari agregator berita global. Verifikasi isi dan sumber asli sebelum dipublikasikan.'),sheetText_(link),'Review','Belum Diverifikasi','VIP',false,new Date(),new Date()]);
+        sh.appendRow([id,published,sheetText_('GDELT · '+domain),sheetText_(category),sheetText_(title),sheetText_('Liputan terdeteksi dari agregator berita global. Verifikasi isi dan sumber asli sebelum dipublikasikan.'),sheetText_(link),'Review','Belum Diverifikasi','PUBLIC',false,new Date(),new Date()]);
         existing[id]=true; reviewed++;
       });
     } else failed.push('GDELT: HTTP '+response.getResponseCode());
@@ -4811,14 +4811,14 @@ function apiAdminSaveNewsAnalysis(session,payload) {
 }
 
 /**
- * Additional per-item News audience control. Existing review/analysis APIs remain unchanged.
+ * Legacy compatibility endpoint: Published News is public regardless of Access. VIP selection is disabled.
  * Default access is fail-closed; Super Admin must explicitly choose PUBLIC or VIP.
  */
 function apiAdminSetNewsAccess(session, newsId, access) {
   requireSuperAdmin_(session);
   const id=clean_(newsId,60);
   const audience=String(access||'').trim().toUpperCase();
-  if(!id||!['PUBLIC','VIP'].includes(audience)) throw new Error('ID berita atau pilihan akses tidak valid.');
+  if(!id||audience!=='PUBLIC') throw new Error('Semua berita Published bersifat publik. Pilihan VIP tidak tersedia.');
   const lock=LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -6668,8 +6668,8 @@ function apiAdminRunWheelDraw(session, payload) {
 
 /* ======================================================================
  * TAMBAHAN v4.9 — NEWS & REVIEW PUBLIK
- * Endpoint baru tanpa login dan tanpa VIP gate. Hanya berita berstatus Published (kolom Access
- * diabaikan karena keputusan produk: News & Review publik) dan ulasan analisis berstatus Published.
+ * Endpoint publik tanpa login dan tanpa VIP gate. Semua berita berstatus Published ditampilkan
+ * tanpa pengecualian berdasarkan kolom Access; analisis VIP dan briefing tidak disertakan.
  * TIDAK memuat: VIP Briefings, pengumuman VIP, iklan VIP, kalender ekonomi, data member.
  * apiGetPublicCenter dan apiGetMemberIntelligence tidak diubah.
  * ====================================================================== */
@@ -6683,7 +6683,7 @@ function apiGetPublicNews() {
   const cache=CacheService.getScriptCache(),cached=safeParseJson_(cache.get(MPS_PUBLIC_NEWS.cacheKey)||'',null);
   if(cached&&cached.ok===true&&Array.isArray(cached.news))return cached;
   const news=readMpsContentRows_(MPS_CONTENT.newsSheet,MPS_CONTENT.newsHeaders,300)
-    .filter(function(r){return r.Status==='Published'&&String(r.Access||'').toUpperCase()==='PUBLIC';})
+    .filter(function(r){return r.Status==='Published';})
     .sort(function(a,b){return (Number(!!b.Pinned)-Number(!!a.Pinned))||(dateMs_(b['Published At'])-dateMs_(a['Published At']));})
     .slice(0,MPS_PUBLIC_NEWS.maxItems)
     .map(function(r){
