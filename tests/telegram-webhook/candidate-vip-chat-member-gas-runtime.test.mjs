@@ -154,7 +154,7 @@ test('candidate chat_member activation writes actual VIP Access and Database Mem
  assert.equal(h.sheets.get('MPS Telegram VIP Member Cursor').length,2);
  assert.equal(h.sheets.get('MPS VIP Ticker Events').length,2);
  assert.equal(h.sheets.get('MPS Audit Logs').length,2);
- assert.equal(h.stats().held,false);assert.equal(h.stats().cacheRemovals,1);
+ assert.equal(h.stats().held,false);assert.equal(h.stats().cacheRemovals,2);
 });
 test('VIP membership transition remains committed when post-commit public cache invalidation fails',()=>{
  const h=runtime({failCache:true});
