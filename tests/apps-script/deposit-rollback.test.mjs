@@ -48,6 +48,7 @@ function depositHarness({failAt='',failBotProperty=false,realLinkHelper=false}={
   getMpsApplicationsSheet_:()=>apps,findMpsApplicationRow_:()=>2,
   getMpsMembershipPlansSheet_:()=>makeSheet([new Array(8).fill(''),[appRef,'ACTIVE_IB']], 'plans',{state}),
   findMpsPlanRow_:()=>2,
+  ensurePendingMemberId_:(sheet,row)=>{const id='MPS-ABCDEF1234';sheet.getRange(row,9).setValue(id);return id;},
   getMpsDepositsSheet_:()=>deposits,
   findMpsDepositRow_:(sheet,ref)=>{for(let i=1;i<depositsRows.length;i++)if(depositsRows[i][0]===ref)return i+1;return 0;},
   getMpsMemberLinksSheet_:()=>links,
