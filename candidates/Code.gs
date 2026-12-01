@@ -1000,6 +1000,61 @@ function initializeMPSAdmin_() {
     throw new Error('Bootstrap gagal; perubahan baru telah dibersihkan. '+String(err&&err.message||err));
   }
 }
+
+/**
+ * Owner identity guard for diagnostic-only functions.
+ * Fail closed when Apps Script cannot identify the signed-in caller.
+ * Never use getEffectiveUser() here: web apps may execute as the owner.
+ */
+function requireMpsOwnerCaller_() {
+  const actorEmail=String(Session.getActiveUser().getEmail()||'').trim().toLowerCase();
+  if(!actorEmail)throw new Error('Pemeriksaan ini hanya dapat dijalankan oleh pemilik Apps Script yang identitas akunnya dapat diverifikasi.');
+  const file=DriveApp.getFileById(ScriptApp.getScriptId());
+  const owner=file&&file.getOwner();
+  const ownerEmail=owner&&owner.getEmail?String(owner.getEmail()||'').trim().toLowerCase():'';
+  if(!ownerEmail||actorEmail!==ownerEmail)throw new Error('Akses ditolak. Hanya pemilik file Apps Script yang dapat menjalankan pemeriksaan ini.');
+  return {ownerEmail:ownerEmail};
+}
+
+/**
+ * Read-only status check for the owner. Returns presence/validity flags only;
+ * never returns passwords, tokens, TOTP secrets, file URLs, or property values.
+ * Does not initialize, repair, create, delete, or modify anything.
+ */
+function mpsAdminStatusOwner() {
+  const owner=requireMpsOwnerCaller_();
+  const props=PropertiesService.getScriptProperties();
+  const adminToken=String(props.getProperty('MPS_ADMIN_TOKEN')||'');
+  const protectedKeys=[
+    'MPS_SUPER_ADMIN_TOKEN','MPS_ADMIN_TOTP_SECRET','MPS_SUPER_ADMIN_TOTP_SECRET',
+    'MPS_ADMIN_TOTP_LAST_STEP','MPS_SUPER_ADMIN_TOTP_LAST_STEP',
+    'MPS_OWNER_BOOTSTRAP_STATE','MPS_OWNER_BOOTSTRAP_COMPLETED_AT','MPS_OWNER_BOOTSTRAP_FILE_ID'
+  ];
+  const present={};
+  protectedKeys.forEach(function(key){present[key]=props.getProperty(key)!==null;});
+  const adminSecret=String(props.getProperty('MPS_ADMIN_TOTP_SECRET')||'').trim();
+  const superSecret=String(props.getProperty('MPS_SUPER_ADMIN_TOTP_SECRET')||'').trim();
+  const superToken=String(props.getProperty('MPS_SUPER_ADMIN_TOKEN')||'');
+  const result={
+    ok:true,
+    readOnly:true,
+    ownerVerified:true,
+    adminTokenPresent:!!adminToken,
+    adminTokenStrong:adminToken.length>=32&&((/[a-z]/.test(adminToken)?1:0)+(/[A-Z]/.test(adminToken)?1:0)+(/[0-9]/.test(adminToken)?1:0)+(/[^A-Za-z0-9]/.test(adminToken)?1:0))>=3,
+    superAdminTokenPresent:!!superToken,
+    adminTotpConfigured:isValidTotpSecret_(adminSecret),
+    superAdminTotpConfigured:isValidTotpSecret_(superSecret),
+    totpSecretsDistinct:!!adminSecret&&!!superSecret&&adminSecret!==superSecret,
+    bootstrapState:props.getProperty('MPS_OWNER_BOOTSTRAP_STATE')||'NONE',
+    bootstrapCompleted:!!props.getProperty('MPS_OWNER_BOOTSTRAP_COMPLETED_AT'),
+    bootstrapFileRecorded:!!props.getProperty('MPS_OWNER_BOOTSTRAP_FILE_ID'),
+    protectedPropertyPresence:present,
+    message:'Pemeriksaan selesai. Tidak ada perubahan pada Script Properties, database, token, password, atau MFA.'
+  };
+  result.adminReady=result.adminTokenStrong&&result.superAdminTokenPresent&&result.adminTotpConfigured&&result.superAdminTotpConfigured&&result.totpSecretsDistinct;
+  return result;
+}
+
 function requireSuperAdmin_(session) {
   const info=getAdminSession_(session);
   if(info.role!=='SUPER_ADMIN') throw new Error('Akses ditolak. Tindakan ini hanya tersedia untuk Super Admin.');
@@ -3007,7 +3062,7 @@ function verifyTelegramApplication_(linkRow,link,msg,update) {
   }finally{lock.releaseLock();}
   if(failureMessage){
     try{recordMpsAudit_('TELEGRAM',appRef,'TELEGRAM_LINK_REJECTED',appRef,'FAILED',failureReason||'Alasan tidak tercatat.');}catch(auditErr){console.error('Audit penolakan tautan Telegram gagal.');}
-    if(/^[0-9]{1,20}$/.test(chatId))enqueueMpsTelegramMessage_(update,chatId,'link-verification-result','SEND_DM',failureMessage+(failureReason&&PropertiesService.getScriptProperties().getProperty('MPS_DEBUG_LINK_REASON')!=='0'?' [Alasan uji: '+failureReason+']':''));
+    if(/^[0-9]{1,20}$/.test(chatId))enqueueMpsTelegramMessage_(update,chatId,'link-verification-result','SEND_DM',failureMessage+(failureReason&&PropertiesService.getScriptProperties().getProperty('MPS_DEBUG_LINK_REASON')==='1'?' [Alasan uji: '+failureReason+']':''));
     return false;
   }
   if(committed){recordMpsAudit_('TELEGRAM',appRef,'TELEGRAM_LINKED',appRef,'SUCCESS','Akun Telegram diverifikasi untuk Application Ref; Member ID belum diterbitkan.');try{runMpsVipFollowupQueue_(5);}catch(queueErr){console.error('Telegram link confirmation queue drain deferred: '+safeErrorMessage_(queueErr));}}
@@ -6785,6 +6840,7 @@ function apiGetPublicNews() {
   return out;
 }
 function mpsSelfTestPremiumGates() {
+  requireMpsOwnerCaller_();
   consumeRateLimit_('mps_selftest_gate', 3, 60, 'Self-test terlalu sering. Tunggu satu menit.');
   const fake = 'INVALID-' + Utilities.getUuid();
   const mustReject = [
