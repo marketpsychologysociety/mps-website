@@ -11,7 +11,7 @@ function extract(name){
   assert.ok(start>=0&&end>start,name+' boundaries must exist');
   return source.slice(start,end);
 }
-const runtimeSource=['listLearningFiles_','apiGetLearningFile','apiAdminGetLearningFile','assertMpsDriveFileTreePrivate_'].map(extract).join('\n');
+const runtimeSource=['listLearningFiles_','apiGetLearningFile','apiAdminGetLearningFile','getLearningFolderId_','assertMpsDriveFolderTreePrivate_'].map(extract).join('\n');
 const fileId='learning-file-0123456789';
 
 function harness({catalogStatus='Published',privateFile='PRIVATE',privateFolder='PRIVATE',privateAncestor='PRIVATE',inFolder=true,mime='application/pdf',bytes=[37,80,68,70,45,49],trashed=false,authorized=true,adminRole='SUPER_ADMIN'}={}){
@@ -25,16 +25,17 @@ function harness({catalogStatus='Published',privateFile='PRIVATE',privateFolder=
     getParents:()=>{let used=false;return{hasNext:()=>!used,next:()=>{used=true;return parent;}};},
     getBlob:()=>({getBytes:()=>bytes})
   };
-  const folder={getId:()=> 'learning-folder',getParents:()=>({hasNext:()=>false,next:()=>null}),getFiles:()=>{let used=false;return{hasNext:()=>!used,next:()=>{used=true;return file;}};},getSharingAccess:()=>privateFolder};
+  const folder={getId:()=> 'learning-folder',getParents:()=>{let used=false;return{hasNext:()=>!used,next:()=>{used=true;return ancestor;}};},getFiles:()=>{let used=false;return{hasNext:()=>!used,next:()=>{used=true;return file;}};},getSharingAccess:()=>privateFolder};
   const context={
     MPS:{maxLearningFileBytes:8*1024*1024},
     MPS_LEARNING_CATALOG:{sheet:'MPS Learning Catalog',headers:[]},
     MPS_LEARNING_PROGRESS:{sheet:'MPS Learning Progress',headers:[]},
     MimeType:{PDF:'application/pdf'},DriveApp:{Access:{PRIVATE:'PRIVATE'},getFolderById:()=>folder,getFileById:id=>{driveFileReads++;assert.equal(id,fileId);return file;}},
-    getLearningFolderId_:()=> 'learning-folder',
+    PropertiesService:{getScriptProperties:()=>({getProperty:key=>key==='MPS_LEARNING_FOLDER_ID'?'learning-folder':key==='MPS_PROOF_FOLDER_ID'?'proof-folder':''})},
     readMpsContentRows_:(sheet)=>sheet==='MPS Learning Catalog'?catalog:[],
     formatDateForClient_:()=> '2026-11-01',
     requireMember_:()=>{if(!authorized)throw Error('MEMBER_AUTH_REQUIRED');return{memberId:'MPS-ABCDEF1234'};},
+    requireVipPortal_:()=>{if(!authorized)throw Error('MEMBER_AUTH_REQUIRED');return{memberId:'MPS-ABCDEF1234'};},
     requireSuperAdmin_:()=>{if(adminRole!=='SUPER_ADMIN')throw Error('SUPER_ADMIN_REQUIRED');return{role:adminRole,actorId:adminRole};},
     consumeRateLimit_:()=>{},sha256_:()=> 'a'.repeat(64),
     Utilities:{base64Encode:()=> 'UEZERg=='}
@@ -91,5 +92,5 @@ test('Super Admin can retrieve a private Learning PDF only from the configured f
   const sharedFolder=harness({privateFolder:'ANYONE'});
   assert.throws(()=>sharedFolder.admin(),/Folder Learning tidak PRIVATE/);
   const sharedFile=harness({privateFile:'ANYONE'});
-  assert.throws(()=>sharedFile.admin(),/File Learning PDF tidak PRIVATE/);
+  assert.throws(()=>sharedFile.admin(),/File tidak tersedia atau melebihi batas ukuran 8 MB/);
 });
