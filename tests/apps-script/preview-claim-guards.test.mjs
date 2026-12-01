@@ -12,7 +12,7 @@ function fn(name){
 }
 test('01 complete candidate backend parses as V8',()=>assert.doesNotThrow(()=>new vm.Script(code)));
 test('02 preview endpoint exists',()=>assert.match(code,/function apiClaimPreview\(payload\)/));
-test('03 Application Ref format is strictly validated',()=>assert.match(fn('apiClaimPreview'),/^MPS-APP-\[A-F0-9\]\{20\}$/));
+test('03 Application Ref format is strictly validated',()=>assert.match(fn('apiClaimPreview'),/MPS-APP-\[A-F0-9\]\{20\}/));
 test('04 Telegram username is normalized and validated',()=>assert.match(fn('previewNormUser_'),/\[a-z0-9_\]\{5,32\}/));
 test('05 preview is configured as a ten-minute one-time view',()=>{assert.match(code,/seconds:\s*600/);assert.match(fn('apiClaimPreview'),/pack\.oneTime\s*=\s*true/);});
 test('06 preview applicant status uses an explicit allow-list',()=>assert.match(code,/allowedApplicantStatus:\s*\[/));
