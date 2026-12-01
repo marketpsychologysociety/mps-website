@@ -391,7 +391,7 @@ test('member-only Learning and VIP endpoints enforce authorization in backend, n
     assert.ok(i>=0,'missing '+name);
     return code.slice(functions[i].index,functions[i+1]?.index??code.length);
   };
-  for(const name of names) assert.match(body(name),/require(?:VipPortal|Member)_\(/,name+' must enforce backend member authorization');
+  for(const name of names) assert.match(body(name),['apiGetLearningList','apiGetLearningFile','apiMemberSetLearningProgress'].includes(name)?/requireVipPortal_\(/:/requireMember_\(/,name+' must enforce the correct member-tier authorization');
 });
 
 
@@ -412,7 +412,7 @@ test('member Learning and analytics endpoints enforce per-member request throttl
   };
   for(const [name,key] of Object.entries(expected)){
     const source=body(name);
-    assert.match(source,['apiGetLearningList','apiGetLearningFile'].includes(name)?/requireVipPortal_\(/:/requireMember_\(/,name+' must authorize the correct member tier first');
+    assert.match(source,['apiGetLearningList','apiGetLearningFile','apiMemberSetLearningProgress'].includes(name)?/requireVipPortal_\(/:/requireMember_\(/,name+' must authorize the correct member tier first');
     assert.ok(source.includes(key),name+' must use a per-member throttle key');
     assert.match(source,/consumeRateLimit_\(/,name+' must enforce a request limit');
   }
