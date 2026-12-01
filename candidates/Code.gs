@@ -4811,8 +4811,8 @@ function apiAdminSaveNewsAnalysis(session,payload) {
 }
 
 /**
- * Legacy compatibility endpoint: Published News is public regardless of Access. VIP selection is disabled.
- * Default access is fail-closed; Super Admin must explicitly choose PUBLIC or VIP.
+ * Compatibility endpoint: Published News is always public regardless of Access.
+ * The endpoint only normalizes an existing item's Access field to PUBLIC; VIP selection is not supported.
  */
 function apiAdminSetNewsAccess(session, newsId, access) {
   requireSuperAdmin_(session);
