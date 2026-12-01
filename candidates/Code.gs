@@ -4222,7 +4222,7 @@ function apiGetPublicCenter() {
 /** VIP endpoint: membutuhkan sesi member yang sudah Berhasil dan deposit Disetujui. */
 function isMpsNewsAccessible_(access, includeVipContent) {
   const level=String(access||'PUBLIC').trim().toUpperCase();
-  return includeVipContent===true?['PUBLIC','MEMBER','VIP'].includes(level):level==='PUBLIC';
+  return includeVipContent===true?['PUBLIC','MEMBER','VIP'].includes(level):['PUBLIC','MEMBER'].includes(level);
 }
 
 function buildMpsMemberIntelligence_(member, includeVipContent) {
@@ -4236,7 +4236,7 @@ function buildMpsMemberIntelligence_(member, includeVipContent) {
   const analysisRows=vip?readMpsContentRows_(MPS_NEWS_ANALYSIS.sheet,MPS_NEWS_ANALYSIS.headers).filter(function(r){return r.Status==='Published';}):[];
   const analysisByNews={};analysisRows.forEach(function(r){analysisByNews[String(r['News ID'])]=r;});
   const news=readMpsContentRows_(MPS_CONTENT.newsSheet,MPS_CONTENT.newsHeaders)
-    .filter(function(r){return r.Status==='Published'&&(vip||String(r.Access||'').toUpperCase()==='PUBLIC');})
+    .filter(function(r){return r.Status==='Published'&&(vip||['PUBLIC','MEMBER'].includes(String(r.Access||'PUBLIC').toUpperCase()));})
     .sort(function(a,b){return dateMs_(b['Published At'])-dateMs_(a['Published At']);}).slice(0,vip?50:MPS_PUBLIC_NEWS.maxItems)
     .map(function(r){
       if(!vip)return {ID:clean_(r.ID,80),PublishedAt:String(r['Published At']||''),Source:clean_(r.Source,100),Category:clean_(r.Category,80),Title:cleanNewsText_(r.Title,160),Summary:cleanNewsText_(r.Summary,MPS_PUBLIC_NEWS.summaryMaxChars),SourceURL:publicNewsUrl_(r['Source URL']),Verification:clean_(r.Verification,80),Pinned:!!r.Pinned};
