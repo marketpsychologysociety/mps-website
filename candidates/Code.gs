@@ -605,7 +605,6 @@ function saveDeposit_(sheet, data, onFileCreated, onProofLinked, onCommitStarted
     else deposits.appendRow(row);
     if(linksBefore.getLastRow()>1){const linkRows=linksBefore.getRange(2,1,linksBefore.getLastRow()-1,MPS_MEMBER_LINKS.headers.length).getValues();linkRows.forEach(function(v,i){if(String(v[5]||'').toUpperCase()===applicationRef&&String(v[3])==='Menunggu')oldLinkSnapshots.push({row:i+2,values:v.slice()});});}
     link=createMemberTelegramLink_('',applicationRef,function(prepared){link=prepared;});expireOtherApplicationLinks_(applicationRef,link.row);
-    ensurePendingMemberId_(apps,appRow);
     apps.getRange(appRow,8).setValue('Deposit Dikirim');apps.getRange(appRow,15).setValue(now);
     onProofLinked();
   }catch(err){
@@ -618,7 +617,7 @@ function saveDeposit_(sheet, data, onFileCreated, onProofLinked, onCommitStarted
     if(rollbackErrors.length){const failure=new Error('Penyimpanan deposit gagal: '+safeErrorMessage_(err)+'. Rollback tidak lengkap ('+rollbackErrors.join('; ')+'). File bukti tetap privat; lakukan rekonsiliasi sebelum percobaan ulang.');failure.preserveProofFile=true;throw failure;}
     throw err;
   }
-  return {result:{ok:true,applicationRef:applicationRef,memberId:String(apps.getRange(appRow,9).getDisplayValue()||''),status:'Konfirmasi deposit tersimpan. ID Member sementara telah diterbitkan; akun dan PIN tetap menunggu verifikasi Telegram serta persetujuan Admin.',telegramUrl:link.url,telegramExpiresAt:link.expiresAt},telegramMessage:''};
+  return {result:{ok:true,applicationRef:applicationRef,memberId:'',status:'Konfirmasi deposit tersimpan. ID Member dan PIN diterbitkan setelah verifikasi Telegram serta persetujuan Admin.',telegramUrl:link.url,telegramExpiresAt:link.expiresAt},telegramMessage:''};
 }
 
 function setupMPSStorage_() {
@@ -6178,16 +6177,15 @@ function apiSubmitRegularPayment(data) {
     try{
       payments.appendRow([paymentRef,ref,now,100000,dateText,proofFile.getId(),proofFile.getUrl(),'Menunggu Validasi','','','',now]);
       if(String(appBefore[10]||'')!=='Terverifikasi')telegramLink=createMemberTelegramLink_('',ref,function(prepared){linkPrepared=prepared;});
-      const memberId=ensurePendingMemberId_(apps,appRow);
+      const memberId='';
       plans.getRange(planRow,8).setValue('Menunggu Validasi Pembayaran');
       plans.getRange(planRow,12).setValue(now);
       apps.getRange(appRow,8).setValue('Pembayaran Dikirim');
-      apps.getRange(appRow,9).setValue(memberId);
       apps.getRange(appRow,11).setValue(String(appBefore[10]||'')==='Terverifikasi'?'Terverifikasi':'Menunggu Verifikasi Telegram');
       apps.getRange(appRow,15).setValue(now);
       try{recordMpsAudit_('PUBLIC','APPLICATION','REGULAR_PAYMENT_SUBMITTED',ref,'SUCCESS','Bukti QRIS Rp100.000 tersimpan privat; terpisah dari deposit Exness.');}catch(auditErr){console.warn('Regular QRIS audit write deferred: '+safeErrorMessage_(auditErr));}
-      committedResult={ok:true,applicationRef:ref,paymentRef:paymentRef,memberId:memberId,status:'Bukti QRIS tersimpan. Pembayaran menunggu pemeriksaan Admin.',telegramUrl:telegramLink?telegramLink.url:'',telegramExpiresAt:telegramLink?telegramLink.expiresAt:''};
-      adminTelegramMessage='💳 PEMBAYARAN REGULAR MPS\nApplication Ref: '+ref+'\nPayment Ref: '+paymentRef+'\nMember ID sementara: '+memberId+'\nNama: '+String(appBefore[2]||'')+'\nTelegram: '+String(appBefore[3]||'')+'\nNominal: Rp100.000\nStatus: Menunggu Validasi Admin';
+      committedResult={ok:true,applicationRef:ref,paymentRef:paymentRef,memberId:'',status:'Bukti QRIS tersimpan. Pembayaran menunggu pemeriksaan Admin. ID Member diterbitkan setelah persetujuan Admin.',telegramUrl:telegramLink?telegramLink.url:'',telegramExpiresAt:telegramLink?telegramLink.expiresAt:''};
+      adminTelegramMessage='💳 PEMBAYARAN REGULAR MPS\nApplication Ref: '+ref+'\nPayment Ref: '+paymentRef+'\nMember ID: belum diterbitkan; menunggu persetujuan Admin\nNama: '+String(appBefore[2]||'')+'\nTelegram: '+String(appBefore[3]||'')+'\nNominal: Rp100.000\nStatus: Menunggu Validasi Admin';
     }catch(writeError){
       const rollbackErrors=[];
       try{const pr=findMpsRegularPaymentByRef_(payments,paymentRef);if(pr)payments.deleteRow(pr);}catch(e){rollbackErrors.push('baris pembayaran: '+safeErrorMessage_(e));}
