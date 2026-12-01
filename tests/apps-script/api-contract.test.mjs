@@ -698,7 +698,7 @@ test('Trading Journal sheet is provisioned and all direct APIs require verified 
   }).join(String.fromCharCode(10));
   assert.ok(bodies.includes('String(r[1]||\'\')===member.memberId'),'journal listing must remain scoped to the authenticated member');
   assert.ok(bodies.includes('String(old[1])!==member.memberId'),'journal updates must reject another member\'s rows');
-  assert.ok(bodies.includes('String(rows[i][1])!==member.memberId'),'journal deletion must reject another member\'s rows');
+  assert.ok(bodies.includes('String(values[1])!==member.memberId'),'journal deletion must reject another member\'s rows');
   let sheetCalls=0,rateCalls=0;
   const context={
     requireVipPortal_:()=>{throw new Error('VIP_TELEGRAM_MEMBERSHIP_REQUIRED');},
