@@ -3883,6 +3883,9 @@ function safeFileName_(value) {
 
 function cleanRequestId_(value) {
   const id = String(value || '').trim();
+  // Awalan PV- (preview) dan WHEEL- (undian) dicadangkan untuk baris ledger yang ditulis server.
+  // Klien publik tidak boleh memakainya agar tidak bisa membakar jatah preview atau memblokir undian.
+  if (/^(?:PV|WHEEL)-/i.test(id)) return '';
   return /^[A-Za-z0-9_-]{12,80}$/.test(id) ? id : '';
 }
 
@@ -6473,11 +6476,15 @@ function apiAdminReviewRegularRenewal(session,renewalRef,decision,note){
  * isi analisis berita, tanpa kode Calculator. Semua menu VIP tetap dikunci requireVipPortal_.
  * ====================================================================== */
 const MPS_PREVIEW = Object.freeze({
-  seconds: 600,                 // lama tampil preview
+  seconds: 600,                 // lama tampil preview (hanya tampilan di klien)
   hourlyGlobalCap: 200,         // total percobaan klaim per jam (semua pengunjung)
   perDeviceHourly: 6,           // percobaan per perangkat per jam
-  blockedApplicantStatus: ['Ditolak', 'Disetujui', 'Aktif', 'Menunggu Aktivasi', 'Menunggu Undangan'],
-  applicantNeedsSubmission: false  // true = calon member wajib sudah kirim deposit/bukti QRIS
+  perRefHourly: 6,              // percobaan per Application Ref per jam
+  blockedApplicantStatus: ['Ditolak', 'Disetujui', 'Aktif', 'Berhasil', 'Menunggu Aktivasi', 'Menunggu Undangan'],
+  allowedApplicantStatus: ['Menunggu Deposit', 'Menunggu Pembayaran', 'Deposit Dikirim', 'Pembayaran Dikirim', 'Menunggu Validasi Admin', 'Deposit Ditolak', 'Pembayaran Ditolak'],
+  submittedApplicantStatus: ['Deposit Dikirim', 'Pembayaran Dikirim', 'Menunggu Validasi Admin'],
+  requireTelegramUsername: true,   // pendaftaran tanpa username Telegram tidak bisa klaim (kunci identitas utama)
+  applicantNeedsSubmission: false  // true = calon member wajib sudah kirim deposit/bukti QRIS (identitas Telegram terverifikasi, paling kuat)
 });
 
 function previewNormUser_(value) {
@@ -6491,9 +6498,83 @@ function previewLedgerHas_(ledger, ids) {
   return false;
 }
 
-/** Endpoint publik. Mengembalikan paket preview satu kali, atau penolakan yang ramah. */
-function apiClaimPreview() {
-  return {ok:false,error:'MPS tidak menyediakan free trial atau preview interaktif. Gunakan cuplikan publik statis; akses penuh mengikuti persetujuan keanggotaan dan hak VIP.'};
+/**
+ * Endpoint publik. Preview calon member TEPAT 1 kali.
+ * Kunci satu-kali disimpan di MPS Request Ledger yang sudah ada (tanpa tab baru, tanpa migrasi, tanpa hapus data):
+ *   PV-APP-<hash Application Ref>, PV-TG-<hash username Telegram>, PV-TGID-<hash Telegram User ID terverifikasi>,
+ *   PV-DEV-<hash perangkat>. Salah satu kunci yang sudah ada = ditolak. Identitas utama adalah pendaftaran
+ *   (Application Ref + username Telegram); perangkat hanya lapisan tambahan, bukan satu-satunya.
+ * Pemeriksaan dan penulisan terjadi di dalam ScriptLock yang sama, sehingga request paralel tidak menggandakan jatah.
+ * Respons hanya ringkasan aman: tanpa ID Member, PIN, status VIP, PDF, Pulse, Signals, analisis, Calculator, atau jurnal.
+ */
+function apiClaimPreview(payload) {
+  const deny = function (message) { return { ok: false, error: message }; };
+  payload = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
+  const ref = clean_(payload.applicationRef, 40).toUpperCase();
+  if (!/^MPS-APP-[A-F0-9]{20}$/.test(ref)) return deny('Isi Application Ref dari pendaftaran Anda untuk membuka preview. Preview hanya bisa dibuka 1 kali.');
+  const typedUser = previewNormUser_(payload.telegram);
+  const deviceRaw = String(payload.deviceId || '').trim();
+  const device = /^[A-Za-z0-9_-]{16,64}$/.test(deviceRaw) ? deviceRaw : '';
+  const generic = 'Preview tidak tersedia untuk data ini. Pastikan Application Ref dan Username Telegram sesuai pendaftaran, dan akun belum disetujui.';
+  const hash = function (kind, value) { return sha256_('mps-preview-v1|' + kind + '|' + String(value)).slice(0, 40); };
+
+  // Pembatas cepat berbasis cache (upaya terbaik). Penentu satu-kali tetap ledger di bawah.
+  consumeRateLimit_('mps_preview_global', MPS_PREVIEW.hourlyGlobalCap, 3600, 'Permintaan preview sedang ramai. Coba lagi beberapa menit.');
+  consumeRateLimit_('mps_preview_ref_' + hash('ratelimit-ref', ref).slice(0, 24), MPS_PREVIEW.perRefHourly, 3600, 'Terlalu banyak percobaan preview. Coba lagi nanti.');
+  if (device) consumeRateLimit_('mps_preview_dev_' + hash('ratelimit-dev', device).slice(0, 24), MPS_PREVIEW.perDeviceHourly, 3600, 'Terlalu banyak percobaan preview dari perangkat ini. Coba lagi nanti.');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  let plan = 'APPLICANT', claimedKeys = 0;
+  try {
+    const apps = getMpsApplicationsSheet_(), appRow = findMpsApplicationRow_(apps, ref);
+    if (!appRow) return deny(generic);
+    const app = apps.getRange(appRow, 1, 1, MPS_APPLICATIONS.headers.length).getValues()[0];
+    const status = String(app[7] || '').trim(), storedUser = previewNormUser_(app[3]);
+    if (String(app[8] || '').trim()) return deny(generic);                       // sudah punya ID Member (sementara/aktif)
+    if (MPS_PREVIEW.blockedApplicantStatus.indexOf(status) >= 0) return deny(generic);
+    if (MPS_PREVIEW.allowedApplicantStatus.indexOf(status) < 0) return deny(generic);   // fail-closed untuk status tak dikenal
+    if (MPS_PREVIEW.applicantNeedsSubmission && MPS_PREVIEW.submittedApplicantStatus.indexOf(status) < 0) return deny('Preview dibuka setelah Anda mengirim konfirmasi deposit atau pembayaran.');
+    if (MPS_PREVIEW.requireTelegramUsername && !storedUser) return deny('Preview memerlukan Username Telegram pada pendaftaran.');
+    if (storedUser && typedUser !== storedUser) return deny(generic);
+    if (storedUser && findMemberRow_(getMemberSheet_(), '@' + storedUser)) return deny(generic);   // sudah tercatat sebagai member
+    try {
+      const plans = getMpsMembershipPlansSheet_(), planRow = findMpsPlanRow_(plans, ref);
+      const p = planRow ? String(plans.getRange(planRow, 2).getDisplayValue() || '').toUpperCase() : '';
+      if (p === 'REGULAR' || p === 'ACTIVE_IB') plan = p;
+    } catch (planErr) { /* label saja; tidak memengaruhi keamanan */ }
+
+    const tgUserId = String(app[10] || '') === 'Terverifikasi' && /^\d{3,20}$/.test(String(app[11] || '').trim()) ? String(app[11]).trim() : '';
+    const keys = ['PV-APP-' + hash('app', ref)];
+    if (storedUser) keys.push('PV-TG-' + hash('tg', storedUser));
+    if (tgUserId) keys.push('PV-TGID-' + hash('tgid', tgUserId));
+    if (device) keys.push('PV-DEV-' + hash('dev', device));
+
+    const ledger = getMpsRequestLedgerSheet_(), last = ledger.getLastRow();
+    const existing = {};
+    if (last >= 2) ledger.getRange(2, 1, last - 1, 1).getDisplayValues().forEach(function (r) { existing[String(r[0] || '')] = true; });
+    for (let i = 0; i < keys.length; i++) {
+      if (existing[keys[i]]) return deny('Preview 1× untuk pendaftaran atau perangkat ini sudah digunakan. Lanjutkan pendaftaran untuk akses penuh.');
+    }
+    // Tulis kunci SEBELUM data apa pun dikembalikan; verifikasi hasil tulis (fail-closed).
+    const now = new Date(), fingerprint = sha256_('preview-claim|' + ref);
+    const rows = keys.map(function (k) { return [k, fingerprint, 'COMPLETED', now, now, 'PREVIEW_CLAIM', ref, '', 'Preview 1x digunakan']; });
+    const start = ledger.getLastRow() + 1;
+    ledger.getRange(start, 1, rows.length, MPS_REQUEST_LEDGER.headers.length).setValues(rows);
+    SpreadsheetApp.flush();
+    const written = ledger.getRange(start, 1, rows.length, 1).getDisplayValues();
+    for (let j = 0; j < rows.length; j++) {
+      if (String(written[j][0] || '') !== rows[j][0]) throw new Error('Jatah preview tidak dapat dipastikan tercatat. Tidak ada data dikirim. Hubungi admin MPS.');
+    }
+    claimedKeys = rows.length;
+  } finally { try { lock.releaseLock(); } catch (e) {} }
+
+  let pack;
+  try { pack = buildMpsPreviewPack_(plan); }
+  catch (buildErr) { pack = { ok: true, tier: plan, menus: [] }; }
+  pack.ok = true; pack.oneTime = true; pack.seconds = MPS_PREVIEW.seconds;
+  try { recordMpsAudit_('PUBLIC', 'APPLICATION', 'PREVIEW_CLAIMED', ref, 'SUCCESS', 'Preview 1x digunakan (' + claimedKeys + ' kunci). Tidak ada ID Member, PIN, atau akses VIP yang diberikan.'); } catch (auditErr) {}
+  return pack;
 }
 
 
@@ -6505,7 +6586,7 @@ function buildMpsPreviewPack_(tier) {
   let dash = { samples: [], stats: [] };
   try {
     const d = buildMpsDashboard_();
-    dash.stats = [{ label: 'Member terverifikasi', value: String(d.totalMembers || 0) }, { label: 'Negara', value: String((d.countries || []).length) }];
+    dash.stats = [{ label: 'Member terverifikasi', value: String(d.totalSuccessful || 0) }, { label: 'Negara', value: String((d.countries || []).length) }];
     dash.samples = (d.countries || []).slice(0, 3).map(function (c) { return { title: previewCut_(c.country, 40), meta: String(c.count) + ' member', text: '' }; });
   } catch (e) {}
   menus.push({ id: 'dashboard', title: 'Dashboard', tagline: 'Statistik komunitas terverifikasi, tanpa data pribadi.', stats: dash.stats, samples: dash.samples, locked: ['Grafik penuh per negara dan per bulan'] });
