@@ -26,7 +26,7 @@ const candidateFunctions=[
  'enqueueMpsVipFollowup_','deliverMpsVipInviteTask_','runMpsVipFollowupQueue_','enqueueMpsVipJoinRequestNotice_',
  'getMpsExistingVipAccessSheetForTransition_','findUniqueMpsTransitionRow_',
  'resolveMpsVipChatMemberTransition_','createMpsVipTransitionStatusWriter_','removeMpsCacheBestEffort_',
- 'processMpsVipChatMemberEvent_','apiAdminResendRegistrationNotice'
+ 'processMpsVipChatMemberEvent_','hideMpsVipTickerEventsForMember_','apiAdminResendRegistrationNotice'
 ].map(name=>extractFunction(candidate,name)).join('\n');
 const memberHeaders=[
  'ID Member','Waktu Daftar','Nama Panggilan','Username Telegram','Negara','Tujuan Bergabung','Catatan Member','Status Pendaftaran',
@@ -88,6 +88,7 @@ function runtime({eligible=true,failCache=false,failRevoke=false,failKick=false,
   openDatabase_:()=>ss,
   getMemberSheet_:()=>sheet('Database Member'),
   getTelegramAccessSheet_:()=>sheet('VIP Access'),
+  getMpsContentSheet_:name=>sheet(name),
   findMemberById_:(sh,id)=>{const rows=data.get('Database Member');const i=rows.findIndex((r,n)=>n>0&&String(r[0])===String(id));return i<0?0:i+1;},
   findTelegramAccessByMemberId_:(sh,id)=>{const rows=data.get('VIP Access');const i=rows.findIndex((r,n)=>n>0&&String(r[0])===String(id));return i<0?0:i+1;},
   hasActiveMpsVipEntitlement_:()=>true,
