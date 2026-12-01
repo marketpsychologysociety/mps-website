@@ -1209,5 +1209,95 @@
     };
   })();
   </script>
+  <script id="mps-preview-v482">
+  (function(){
+    'use strict';
+    const main=document.querySelector('main.wrap'),nav=document.getElementById('mainNav');
+    if(!main||!nav||typeof api!=='function'||typeof go!=='function'||typeof setBusy!=='function')return;
+    const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+    const DEVICE_KEY='mps_pv_device',USED_KEY='mps_pv_used';
+    // Perangkat hanyalah lapisan tambahan; penentu satu-kali adalah Application Ref + Username Telegram di server.
+    function deviceId(){
+      try{
+        let v=localStorage.getItem(DEVICE_KEY);
+        if(v&&/^[A-Za-z0-9_-]{16,64}$/.test(v))return v;
+        if(!window.crypto||!window.crypto.getRandomValues)return '';
+        const b=new Uint8Array(18);window.crypto.getRandomValues(b);
+        v='d'+Array.from(b).map(x=>x.toString(16).padStart(2,'0')).join('');
+        localStorage.setItem(DEVICE_KEY,v);return v;
+      }catch(e){return ''}
+    }
+    const btn=el('button',null,'Preview');btn.dataset.page='preview';nav.appendChild(btn);
+    const sec=el('section','page');sec.id='page-preview';
+    const head=el('div','section-head'),hl=el('div');
+    hl.append(el('div','eyebrow','Calon Member'),el('h2',null,'Preview 1× Calon Member'));
+    head.append(hl,el('p',null,'Ringkasan aman · tepat satu kali'));
+    const panel=el('div','panel');
+    panel.append(el('p','muted','Calon member yang sudah mendaftar dapat membuka ringkasan fitur MPS tepat 1 kali. Preview tidak membuka materi PDF, data Market Pulse atau Trading Signals, analisis premium, Calculator, maupun jurnal pribadi. Preview juga tidak memberi ID Member, PIN, atau akses VIP. Akses penuh mengikuti persetujuan Admin.'));
+    const form=el('form'),grid=el('div','form-grid');
+    const f1=el('div','field'),l1=el('label',null,'Application Ref *'),i1=el('input');
+    i1.name='applicationRef';i1.required=true;i1.maxLength=40;i1.placeholder='MPS-APP-XXXXXXXXXXXXXXXXXXXX';i1.autocomplete='off';f1.append(l1,i1);
+    const f2=el('div','field'),l2=el('label',null,'Username Telegram (sesuai pendaftaran) *'),i2=el('input');
+    i2.name='telegram';i2.required=true;i2.maxLength=40;i2.placeholder='@username';i2.autocomplete='off';f2.append(l2,i2);
+    grid.append(f1,f2);
+    const go1=el('button','btn','BUKA PREVIEW (1×)');go1.type='submit';
+    const actions=el('div','actions');actions.style.marginTop='14px';actions.append(go1);
+    form.append(grid,actions);
+    const notice=el('div','notice hidden'),out=el('div','list');out.style.marginTop='14px';
+    panel.append(form,notice);
+    sec.append(head,panel,out);
+    main.appendChild(sec);
+    btn.addEventListener('click',()=>go('preview'));
+
+    // Pintasan dari halaman Daftar + isi otomatis Application Ref setelah pendaftaran berhasil.
+    const reg=document.getElementById('page-register');
+    if(reg){
+      const hint=el('div','panel');
+      hint.append(el('p','muted','Ingin melihat gambaran fitur MPS sebelum deposit? Calon member mendapat preview ringkasan tepat 1 kali.'));
+      const toPv=el('button','btn secondary','COBA PREVIEW 1× (CALON MEMBER)');toPv.type='button';
+      toPv.addEventListener('click',()=>go('preview'));hint.append(toPv);reg.appendChild(hint);
+      const rr=document.getElementById('registerResult');
+      if(rr&&window.MutationObserver)new MutationObserver(()=>{const m=/MPS-APP-[A-F0-9]{20}/.exec(rr.textContent||'');if(m&&!i1.value)i1.value=m[0]}).observe(rr,{childList:true,characterData:true,subtree:true});
+    }
+
+    let busy=false,timer=null;
+    function say(msg,type){notice.textContent=msg;notice.className='notice '+(type||'');notice.classList.remove('hidden')}
+    function clearOut(){out.replaceChildren();if(timer){clearInterval(timer);timer=null}}
+    function render(pack){
+      clearOut();
+      const bar=el('div','notice success');out.appendChild(bar);
+      (pack.menus||[]).forEach(m=>{
+        const card=el('div','panel');
+        card.append(el('h3',null,String(m.title||'')),el('p','muted',String(m.tagline||'')));
+        (m.stats||[]).forEach(s=>card.append(el('p',null,String(s.label||'')+': '+String(s.value||''))));
+        (m.samples||[]).forEach(s=>{const it=el('div','item');it.append(el('strong',null,String(s.title||'')));if(s.meta)it.append(el('div','muted',String(s.meta)));if(s.text)it.append(el('div','muted',String(s.text)));card.append(it)});
+        (m.locked||[]).forEach(t=>card.append(el('p','muted','🔒 '+String(t)+' — khusus Member VIP')));
+        out.appendChild(card);
+      });
+      let left=Math.max(30,Number(pack.seconds)||600);
+      const tick=()=>{
+        if(left<=0){clearOut();say('Waktu preview habis. Preview 1× sudah digunakan. Lanjutkan pendaftaran untuk akses penuh.','');return}
+        const mm=String(Math.floor(left/60)).padStart(2,'0'),ss=String(left%60).padStart(2,'0');
+        bar.textContent='Preview 1× aktif · tampil '+mm+':'+ss+' · tidak dapat dibuka lagi setelah ini.';left--;
+      };
+      tick();timer=setInterval(tick,1000);
+    }
+    form.addEventListener('submit',async e=>{
+      e.preventDefault();
+      if(busy)return;
+      try{if(localStorage.getItem(USED_KEY)==='1'){say('Perangkat ini sudah memakai preview 1×.','error');return}}catch(_){}
+      if(!confirm('Preview hanya bisa dibuka 1 kali dan tidak dapat diulang, termasuk setelah refresh atau login ulang. Lanjutkan?'))return;
+      busy=true;setBusy(go1,true);clearOut();notice.classList.add('hidden');
+      try{
+        const r=await api('apiClaimPreview',{applicationRef:i1.value,telegram:i2.value,deviceId:deviceId()});
+        if(!r||r.ok!==true){say((r&&r.error)||'Preview tidak tersedia.','error');return}
+        try{localStorage.setItem(USED_KEY,'1')}catch(_){}
+        say('Preview 1× dibuka. Data di bawah ini tidak dapat diambil ulang.','success');
+        render(r);form.reset();
+      }catch(err){say((err&&err.message?err.message:'Preview gagal dimuat.')+' Jangan kirim ulang berulang kali; jika jatah sudah terpakai, hubungi admin.','error')}
+      finally{busy=false;setBusy(go1,false,'BUKA PREVIEW (1×)')}
+    });
+  })();
+  </script>
 </body>
 </html>
