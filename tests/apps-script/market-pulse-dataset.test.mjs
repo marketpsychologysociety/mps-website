@@ -72,6 +72,7 @@ test('Market Pulse read APIs deny direct unauthenticated calls before reading th
   let reads=0;
   const context={
     requireMember_:session=>{if(session!=='valid-member-session')throw new Error('MEMBER_SESSION_REQUIRED');return{memberId:'MPS-AAAAAAAAAA'};},
+    requireVipPortal_:session=>{if(session!=='valid-member-session')throw new Error('MEMBER_SESSION_REQUIRED');return{memberId:'MPS-AAAAAAAAAA'};},
     requireAdmin_:session=>{if(session!=='valid-admin-session')throw new Error('ADMIN_SESSION_REQUIRED');return{role:'ADMIN'};},
     sha256_:value=>'member-hash-'+value,
     consumeRateLimit_:()=>{},
