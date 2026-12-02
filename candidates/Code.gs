@@ -1495,17 +1495,17 @@ function adminVerifyApplication_(session,applicationRef,action,note) {
  * Requires a verified VIP Access row and confirmed current group membership.
  * Never creates/reissues an invite and never writes VIP Access or Database Member.
  */
-function assertMpsExistingVipTelegramMember_(memberId) {
+function assertMpsExistingVipTelegramMember_(memberId, memberRecord) {
   const props=PropertiesService.getScriptProperties();
   const token=props.getProperty('MPS_TELEGRAM_BOT_TOKEN')||'';
   const group=props.getProperty('MPS_TELEGRAM_VIP_CHAT_ID')||'';
   if(!token||!group)throw new Error('Bot atau grup VIP belum dikonfigurasi; tidak ada perubahan entitlement.');
   const access=getTelegramAccessSheet_(),row=findTelegramAccessByMemberId_(access,memberId);
   if(!row)throw new Error('Baris VIP Access akun lama tidak ditemukan; pemulihan dibatalkan.');
-  const v=access.getRange(row,1,1,11).getValues()[0];
-  const telegramUserId=String(v[1]||'').trim(),linkedUserId=String(v[2]||'').trim();
-  if(!/^\d{3,20}$/.test(telegramUserId)||telegramUserId!==linkedUserId)
-    throw new Error('Identitas Telegram pada VIP Access tidak cocok; pemulihan dibatalkan.');
+  const accessRows=access.getLastRow()>1?access.getRange(2,1,access.getLastRow()-1,7).getDisplayValues():[];
+  if(!isVerifiedVipDatabaseState_(memberRecord,memberId,accessRows))
+    throw new Error('Status VIP pada Database Member dan VIP Access tidak cocok atau belum aktif. Pemulihan dibatalkan.');
+  const telegramUserId=String(memberRecord[28]||'').trim();
   let response;
   try{
     const http=UrlFetchApp.fetch('https://api.telegram.org/bot'+token+'/getChatMember',{
@@ -1514,9 +1514,8 @@ function assertMpsExistingVipTelegramMember_(memberId) {
     response=parseTelegramResponse_(http);
   }catch(err){throw new Error('Keanggotaan grup Telegram tidak dapat diverifikasi. Tidak ada perubahan entitlement.');}
   const status=response&&response.ok&&response.result?String(response.result.status||''):'';
-  const joined=status==='member'||status==='administrator'||status==='creator'||
-    (status==='restricted'&&response.result.is_member===true);
-  if(!joined)throw new Error('Akun belum terbukti menjadi anggota grup VIP Telegram. Pemulihan entitlement dibatalkan tanpa membuat undangan baru.');
+  if(!response||!response.ok||!response.result||!isTelegramVipStatusActive_(status,response.result.is_member===true))
+    throw new Error('Akun belum terbukti menjadi anggota grup VIP Telegram. Pemulihan entitlement dibatalkan tanpa membuat undangan baru.');
   return {verified:true,telegramUserId:telegramUserId,status:status};
 }
 
@@ -1537,7 +1536,7 @@ function apiAdminSetVipEntitlement(session, memberId, decision, expiresAtText, r
   if(!memberRow)throw new Error('Member tidak ditemukan.');
   const member=db.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];
   if(String(member[MPS_COL.registrationStatus-1])!=='Berhasil'||!memberHasActiveEntitlement_(member))throw new Error('Hak VIP hanya dapat diberikan kepada member MPS yang keanggotaannya aktif dan tervalidasi.');
-  if(existingMemberGrant)assertMpsExistingVipTelegramMember_(memberKey);
+  if(existingMemberGrant)assertMpsExistingVipTelegramMember_(memberKey,member);
   const lock=LockService.getScriptLock();lock.waitLock(15000);
   let row=0,before=null,now=new Date();
   try{
