@@ -360,7 +360,7 @@ function createMemberTelegramLink_(memberId,applicationRef,onPrepared) {
   if(typeof onPrepared==='function')onPrepared(prepared);
   const values=[hash,now,expires,'Menunggu',memberId,applicationRef,'','','','', ''];
   sh.appendRow(values);
-  return {ok:true,token:token,row:linkRow,url:'https://t.me/'+botUsername+'?start='+token,expiresAt:formatDateForClient_(expires),expiresIn:900};
+  return {ok:true,token:token,row:linkRow,url:'https://t.me/'+botUsername+'?start='+token,expiresAt:formatDateForClient_(expires),expiresIn:86400};
 }
 function findMpsMemberLinkRow_(sh,hash) {
   if(sh.getLastRow()<2)return 0;const vals=sh.getRange(2,1,sh.getLastRow()-1,1).getDisplayValues();
