@@ -754,11 +754,27 @@
       if(!items.length){el.textContent='Tidak ada pendaftaran baru yang menunggu. ';el.className='list muted';return}
       el.className='list';
       items.forEach(m=>{
+        const status=String(m.status||'Menunggu Deposit').trim();
         const card=adminCard((m.nickname||'Pendaftar')+' · '+(m.applicationRef||'Application Ref tidak tersedia'),
           'Terdaftar: '+(m.registeredAt||'—')+'\nTelegram: '+(m.telegram||'Belum dihubungkan')+' · Negara: '+(m.country||'—')+
-          '\nTujuan: '+(m.goal||'—')+'\nStatus: '+(m.status||'Menunggu Deposit')+
+          '\nTujuan: '+(m.goal||'—')+'\nStatus: '+status+
           '\nMember ID: '+(m.memberId||'Belum diterbitkan')+'\nCatatan: '+(m.adminNote||'—'));
-        const tag=document.createElement('span');tag.className='muted';tag.textContent='Menunggu konfirmasi deposit';card.append(tag);el.append(card);
+        const tag=document.createElement('span');tag.className='muted';tag.textContent='Menunggu konfirmasi deposit';card.append(tag);
+        if(['Menunggu Deposit','Menunggu Pembayaran'].includes(status)&&m.applicationRef){
+          const actions=document.createElement('div');actions.className='actions';
+          const renew=document.createElement('button');renew.type='button';renew.className='btn secondary';renew.textContent='BUAT ULANG LINK TELEGRAM';
+          renew.addEventListener('click',async()=>{
+            renew.disabled=true;
+            try{
+              const link=await api('apiCreateTelegramLink',state.adminSession,m.applicationRef);
+              try{await navigator.clipboard.writeText(link.url)}catch(e){}
+              showToast('Tautan Telegram baru dibuat. Salin dari clipboard dan kirim ke pendaftar. Berlaku 24 jam.');
+            }catch(err){showToast(err.message)}
+            finally{renew.disabled=false}
+          });
+          actions.append(renew);card.append(actions);
+        }
+        el.append(card);
       });
     }
     function renderAdminIbVerificationQueue(items){
@@ -824,7 +840,7 @@
         const actions=document.createElement('div');actions.className='actions';
         const approve=document.createElement('button');approve.className='btn';approve.textContent='SETUJUI';approve.disabled=m.telegramStatus!=='Terverifikasi';approve.title=approve.disabled?'Menunggu verifikasi Telegram member':'';approve.addEventListener('click',()=>verifyMember(m.applicationRef||m.memberId,'approve',note.value,approve));
         const reject=document.createElement('button');reject.className='btn danger';reject.textContent='TOLAK';reject.addEventListener('click',()=>verifyMember(m.applicationRef||m.memberId,'reject',note.value,reject));
-        actions.append(approve,reject);if(m.telegramStatus!=='Terverifikasi'){const renew=document.createElement('button');renew.className='btn secondary';renew.textContent='BUAT ULANG LINK TELEGRAM';renew.addEventListener('click',async()=>{try{const link=await api('apiCreateTelegramLink',state.adminSession,m.applicationRef||m.memberId);try{await navigator.clipboard.writeText(link.url)}catch(e){}showToast('Tautan Telegram baru dibuat. Salin dari clipboard dan kirim ke pendaftar. Berlaku 15 menit.')}catch(e){showToast(e.message)}});actions.append(renew)}card.append(note,actions);el.append(card);
+        actions.append(approve,reject);if(m.telegramStatus!=='Terverifikasi'){const renew=document.createElement('button');renew.className='btn secondary';renew.textContent='BUAT ULANG LINK TELEGRAM';renew.addEventListener('click',async()=>{try{const link=await api('apiCreateTelegramLink',state.adminSession,m.applicationRef||m.memberId);try{await navigator.clipboard.writeText(link.url)}catch(e){}showToast('Tautan Telegram baru dibuat. Salin dari clipboard dan kirim ke pendaftar. Berlaku 24 jam.')}catch(e){showToast(e.message)}});actions.append(renew)}card.append(note,actions);el.append(card);
       });
     }
 
@@ -842,7 +858,7 @@
         approve.addEventListener('click',async()=>{if(!confirm('Setujui pembayaran QRIS Regular Rp100.000? Ini bukan persetujuan deposit Exness. Setelah persetujuan, PIN dikirim ke Telegram dan akun aktif setelah pengiriman PIN terkonfirmasi.'))return;setBusy(approve,true);try{const r=await api('apiAdminReviewRegularPayment',state.adminSession,item.paymentRef,'approve',note.value);showToast((r.status||'Pembayaran diproses.')+(r.pinWarning?' '+r.pinWarning:'')+(r.notificationWarning?' '+r.notificationWarning:'')+(r.auditWarning?' '+r.auditWarning:''));await loadAdminQueue();await loadDashboard()}catch(err){showToast(err.message)}finally{setBusy(approve,false,'SETUJUI PEMBAYARAN')}});
         const reject=document.createElement('button');reject.className='btn danger';reject.textContent='TOLAK';reject.addEventListener('click',async()=>{if(!confirm('Tolak bukti pembayaran Regular ini?'))return;setBusy(reject,true);try{const r=await api('apiAdminReviewRegularPayment',state.adminSession,item.paymentRef,'reject',note.value);showToast((r.status||'Pembayaran ditolak.')+(r.notificationWarning?' '+r.notificationWarning:'')+(r.auditWarning?' '+r.auditWarning:''));await loadAdminQueue()}catch(err){showToast(err.message)}finally{setBusy(reject,false,'TOLAK')}});
         actions.append(approve,reject);
-        if(item.telegramStatus!=='Terverifikasi'){const renew=document.createElement('button');renew.className='btn secondary';renew.textContent='BUAT ULANG LINK TELEGRAM';renew.addEventListener('click',async()=>{try{const link=await api('apiCreateTelegramLink',state.adminSession,item.applicationRef);try{await navigator.clipboard.writeText(link.url)}catch(e){}showToast('Tautan Telegram baru dibuat. Salin dari clipboard dan kirim kepada pendaftar. Berlaku 15 menit.')}catch(err){showToast(err.message)}});actions.append(renew)}
+        if(item.telegramStatus!=='Terverifikasi'){const renew=document.createElement('button');renew.className='btn secondary';renew.textContent='BUAT ULANG LINK TELEGRAM';renew.addEventListener('click',async()=>{try{const link=await api('apiCreateTelegramLink',state.adminSession,item.applicationRef);try{await navigator.clipboard.writeText(link.url)}catch(e){}showToast('Tautan Telegram baru dibuat. Salin dari clipboard dan kirim kepada pendaftar. Berlaku 24 jam.')}catch(err){showToast(err.message)}});actions.append(renew)}
         card.append(proof,note,actions);el.append(card);
       });
     }
