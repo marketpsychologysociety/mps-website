@@ -212,16 +212,25 @@ function apiCreateTelegramLink(session, applicationRef) {
       const plans=getMpsMembershipPlansSheet_(),planRow=findMpsPlanRow_(plans,appRef);
       if(!planRow)throw new Error('Paket keanggotaan untuk pengajuan ini tidak ditemukan.');
       const plan=plans.getRange(planRow,1,1,MPS_MEMBERSHIP_PLANS.headers.length).getValues()[0];
+      const applicationStatus=String(app[7]||'');
       if(String(plan[1]||'')==='REGULAR'){
-        const payments=getMpsRegularPaymentsSheet_(),paymentRow=findMpsRegularPaymentRow_(payments,appRef);
-        if(!paymentRow)throw new Error('Bukti pembayaran QRIS Regular belum ditemukan.');
-        const payment=payments.getRange(paymentRow,1,1,MPS_REGULAR_PAYMENTS.headers.length).getValues()[0];
-        if(Number(payment[3]||0)!==100000||String(payment[7]||'')!=='Menunggu Validasi'||!['Pembayaran Dikirim','Menunggu Verifikasi Telegram','Menunggu Validasi Admin'].includes(String(app[7]||'')))throw new Error('Tautan Telegram hanya dapat diterbitkan untuk pembayaran Regular yang menunggu verifikasi.');
+        // Admin may resend the verification link before payment proof is submitted.
+        // This only renews the Telegram link; it does not create or validate a payment.
+        if(applicationStatus!=='Menunggu Pembayaran'){
+          const payments=getMpsRegularPaymentsSheet_(),paymentRow=findMpsRegularPaymentRow_(payments,appRef);
+          if(!paymentRow)throw new Error('Bukti pembayaran QRIS Regular belum ditemukan.');
+          const payment=payments.getRange(paymentRow,1,1,MPS_REGULAR_PAYMENTS.headers.length).getValues()[0];
+          if(Number(payment[3]||0)!==100000||String(payment[7]||'')!=='Menunggu Validasi'||!['Pembayaran Dikirim','Menunggu Verifikasi Telegram','Menunggu Validasi Admin'].includes(applicationStatus))throw new Error('Tautan Telegram hanya dapat diterbitkan untuk pembayaran Regular yang menunggu verifikasi.');
+        }
       }else if(String(plan[1]||'')==='ACTIVE_IB'){
-        const deposits=getMpsDepositsSheet_(),depositRow=findMpsDepositRow_(deposits,appRef);
-        if(!depositRow)throw new Error('Data deposit Exness tidak ditemukan.');
-        const deposit=deposits.getRange(depositRow,1,1,MPS_DEPOSITS.headers.length).getValues()[0];
-        if(!['Deposit Dikirim','Menunggu Telegram','Menunggu Validasi Admin'].includes(String(app[7]||''))||!['Menunggu Telegram','Menunggu Validasi Admin'].includes(String(deposit[9]||'')))throw new Error('Tautan Telegram hanya dapat diterbitkan untuk deposit Active IB yang menunggu verifikasi.');
+        // Admin may resend the verification link before the initial Exness deposit is submitted.
+        // This does not create, validate, or approve a deposit.
+        if(applicationStatus!=='Menunggu Deposit'){
+          const deposits=getMpsDepositsSheet_(),depositRow=findMpsDepositRow_(deposits,appRef);
+          if(!depositRow)throw new Error('Data deposit Exness tidak ditemukan.');
+          const deposit=deposits.getRange(depositRow,1,1,MPS_DEPOSITS.headers.length).getValues()[0];
+          if(!['Deposit Dikirim','Menunggu Telegram','Menunggu Validasi Admin'].includes(applicationStatus)||!['Menunggu Telegram','Menunggu Validasi Admin'].includes(String(deposit[9]||'')))throw new Error('Tautan Telegram hanya dapat diterbitkan untuk deposit Active IB yang menunggu verifikasi.');
+        }
       }else{
         throw new Error('Jenis paket keanggotaan tidak dikenali.');
       }
@@ -351,7 +360,7 @@ function createMemberTelegramLink_(memberId,applicationRef,onPrepared) {
   if(typeof onPrepared==='function')onPrepared(prepared);
   const values=[hash,now,expires,'Menunggu',memberId,applicationRef,'','','','', ''];
   sh.appendRow(values);
-  return {ok:true,token:token,row:linkRow,url:'https://t.me/'+botUsername+'?start='+token,expiresAt:formatDateForClient_(expires),expiresIn:900};
+  return {ok:true,token:token,row:linkRow,url:'https://t.me/'+botUsername+'?start='+token,expiresAt:formatDateForClient_(expires),expiresIn:86400};
 }
 function findMpsMemberLinkRow_(sh,hash) {
   if(sh.getLastRow()<2)return 0;const vals=sh.getRange(2,1,sh.getLastRow()-1,1).getDisplayValues();
@@ -1490,8 +1499,37 @@ function adminVerifyApplication_(session,applicationRef,action,note) {
   return result;
 }
 
+/**
+ * Read-only preflight for restoring entitlement to an EXISTING Telegram VIP.
+ * Requires a verified VIP Access row and confirmed current group membership.
+ * Never creates/reissues an invite and never writes VIP Access or Database Member.
+ */
+function assertMpsExistingVipTelegramMember_(memberId, memberRecord) {
+  const props=PropertiesService.getScriptProperties();
+  const token=props.getProperty('MPS_TELEGRAM_BOT_TOKEN')||'';
+  const group=props.getProperty('MPS_TELEGRAM_VIP_CHAT_ID')||'';
+  if(!token||!group)throw new Error('Bot atau grup VIP belum dikonfigurasi; tidak ada perubahan entitlement.');
+  const access=getTelegramAccessSheet_(),row=findTelegramAccessByMemberId_(access,memberId);
+  if(!row)throw new Error('Baris VIP Access akun lama tidak ditemukan; pemulihan dibatalkan.');
+  const accessRows=access.getLastRow()>1?access.getRange(2,1,access.getLastRow()-1,7).getDisplayValues():[];
+  if(!isVerifiedVipDatabaseState_(memberRecord,memberId,accessRows))
+    throw new Error('Status VIP pada Database Member dan VIP Access tidak cocok atau belum aktif. Pemulihan dibatalkan.');
+  const telegramUserId=String(memberRecord[28]||'').trim();
+  let response;
+  try{
+    const http=UrlFetchApp.fetch('https://api.telegram.org/bot'+token+'/getChatMember',{
+      method:'post',payload:{chat_id:group,user_id:telegramUserId},muteHttpExceptions:true
+    });
+    response=parseTelegramResponse_(http);
+  }catch(err){throw new Error('Keanggotaan grup Telegram tidak dapat diverifikasi. Tidak ada perubahan entitlement.');}
+  const status=response&&response.ok&&response.result?String(response.result.status||''):'';
+  if(!response||!response.ok||!response.result||!isTelegramVipStatusActive_(status,response.result.is_member===true))
+    throw new Error('Akun belum terbukti menjadi anggota grup VIP Telegram. Pemulihan entitlement dibatalkan tanpa membuat undangan baru.');
+  return {verified:true,telegramUserId:telegramUserId,status:status};
+}
+
 function apiAdminSetVipEntitlement(session, memberId, decision, expiresAtText, reason) {
-  const admin=requireSuperAdmin_(session),memberKey=clean_(memberId,40).toUpperCase(),action=String(decision||'').trim().toUpperCase(),note=clean_(reason,400);
+  const admin=requireSuperAdmin_(session),memberKey=clean_(memberId,40).toUpperCase(),requestedAction=String(decision||'').trim().toUpperCase(),existingMemberGrant=requestedAction==='GRANT_EXISTING',action=existingMemberGrant?'GRANT':requestedAction,note=clean_(reason,400);
   if(!/^MPS-(?:[A-F0-9]{8}|[A-F0-9]{10})$/.test(memberKey))throw new Error('ID Member tidak valid.');
   if(!['GRANT','REVOKE'].includes(action))throw new Error('Keputusan hak VIP tidak valid.');
   if(!note)throw new Error('Alasan pemberian atau pencabutan hak VIP wajib dicatat.');
@@ -1507,6 +1545,7 @@ function apiAdminSetVipEntitlement(session, memberId, decision, expiresAtText, r
   if(!memberRow)throw new Error('Member tidak ditemukan.');
   const member=db.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];
   if(String(member[MPS_COL.registrationStatus-1])!=='Berhasil'||!memberHasActiveEntitlement_(member))throw new Error('Hak VIP hanya dapat diberikan kepada member MPS yang keanggotaannya aktif dan tervalidasi.');
+  if(existingMemberGrant)assertMpsExistingVipTelegramMember_(memberKey,member);
   const lock=LockService.getScriptLock();lock.waitLock(15000);
   let row=0,before=null,now=new Date();
   try{
@@ -1534,7 +1573,8 @@ function apiAdminSetVipEntitlement(session, memberId, decision, expiresAtText, r
   let followup={ok:true},expiryAutomationWarning='';
   if(action==='GRANT'){
     if(expiry){try{ensureMpsVipEntitlementExpiryAutomation_();}catch(e){expiryAutomationWarning='Jadwal pencabutan otomatis untuk tanggal kedaluwarsa gagal dipasang; akses API tetap akan ditolak saat masa berlaku habis. Super Admin perlu memeriksa trigger.';}}
-    try{followup=sendVipInvite_(memberKey);}catch(e){followup={ok:false,error:safeErrorMessage_(e)};}
+    if(existingMemberGrant){followup={ok:true,alreadyJoined:true,queued:false};}
+    else{try{followup=sendVipInvite_(memberKey);}catch(e){followup={ok:false,error:safeErrorMessage_(e)};}}
     if(followup.ok&&followup.queued){try{runMpsVipFollowupQueue_(5);}catch(e){console.error('VIP grant invite queue deferred: '+safeErrorMessage_(e));}}
   }else{
     try{
@@ -1548,7 +1588,7 @@ function apiAdminSetVipEntitlement(session, memberId, decision, expiresAtText, r
     }catch(e){followup={ok:false,error:safeErrorMessage_(e)};}
   }
   const auditWritten=recordMpsAudit_(admin.role,admin.actorId,'VIP_ENTITLEMENT_'+action,memberKey,'SUCCESS',note);
-  return {ok:true,status:action==='GRANT'?'Aktif':'Dicabut',inviteQueued:!!followup.queued,followupOk:followup.ok!==false,followupError:followup.error||'',expiryAutomationWarning:expiryAutomationWarning,auditWarning:auditWritten?'':'Penulisan audit log tidak dapat dikonfirmasi.'};
+  return {ok:true,status:action==='GRANT'?'Aktif':'Dicabut',inviteQueued:!!followup.queued,followupOk:followup.ok!==false,followupError:followup.error||'',telegramInviteSkipped:existingMemberGrant,expiryAutomationWarning:expiryAutomationWarning,auditWarning:auditWritten?'':'Penulisan audit log tidak dapat dikonfirmasi.'};
 }
 
 function ensureMpsVipEntitlementExpiryAutomation_() {
@@ -2045,10 +2085,21 @@ function requireVipPortal_(session, label) {
 /** Pure checks are separated so the VIP gate can be regression-tested without Apps Script services. */
 function isVerifiedVipDatabaseState_(record, memberId, accessRows) {
   if (!Array.isArray(record) || record.length < 30 || !Array.isArray(accessRows)) return false;
+  const memberKey = String(memberId || '').trim().toUpperCase();
   const joinedAt = record[27], userId = String(record[28] || '').trim(), status = String(record[29] || '').trim();
-  if (status !== 'Aktif' || !(joinedAt instanceof Date) || !userId || !/^\d{3,20}$/.test(userId)) return false;
-  const matches=accessRows.filter(function(row) { return Array.isArray(row) && String(row[0] || '').toUpperCase() === String(memberId || '').toUpperCase() && String(row[1] || '') === userId && String(row[2] || '') === userId; });
-  return matches.length===1&&String(matches[0][6]||'')==='Aktif';
+  if (!memberKey || status !== 'Aktif' || !(joinedAt instanceof Date) || !userId || !/^\d{3,20}$/.test(userId)) return false;
+
+  // Fail closed: a duplicate Member ID is a conflict even when only one duplicate
+  // happens to carry the expected Telegram identifiers.
+  const memberRows = accessRows.filter(function(row) {
+    return Array.isArray(row) && String(row[0] || '').trim().toUpperCase() === memberKey;
+  });
+  if (memberRows.length !== 1) return false;
+
+  const accessRow = memberRows[0];
+  return String(accessRow[1] || '').trim() === userId &&
+    String(accessRow[2] || '').trim() === userId &&
+    String(accessRow[6] || '').trim() === 'Aktif';
 }
 
 function isTelegramVipStatusActive_(status, isMember) {
