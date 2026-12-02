@@ -1504,7 +1504,7 @@ function assertMpsExistingVipTelegramMember_(memberId) {
   if(!row)throw new Error('Baris VIP Access akun lama tidak ditemukan; pemulihan dibatalkan.');
   const v=access.getRange(row,1,1,11).getValues()[0];
   const telegramUserId=String(v[1]||'').trim(),linkedUserId=String(v[2]||'').trim();
-  if(!/^\\d{3,20}$/.test(telegramUserId)||telegramUserId!==linkedUserId)
+  if(!/^\d{3,20}$/.test(telegramUserId)||telegramUserId!==linkedUserId)
     throw new Error('Identitas Telegram pada VIP Access tidak cocok; pemulihan dibatalkan.');
   let response;
   try{
