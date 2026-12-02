@@ -212,16 +212,25 @@ function apiCreateTelegramLink(session, applicationRef) {
       const plans=getMpsMembershipPlansSheet_(),planRow=findMpsPlanRow_(plans,appRef);
       if(!planRow)throw new Error('Paket keanggotaan untuk pengajuan ini tidak ditemukan.');
       const plan=plans.getRange(planRow,1,1,MPS_MEMBERSHIP_PLANS.headers.length).getValues()[0];
+      const applicationStatus=String(app[7]||'');
       if(String(plan[1]||'')==='REGULAR'){
-        const payments=getMpsRegularPaymentsSheet_(),paymentRow=findMpsRegularPaymentRow_(payments,appRef);
-        if(!paymentRow)throw new Error('Bukti pembayaran QRIS Regular belum ditemukan.');
-        const payment=payments.getRange(paymentRow,1,1,MPS_REGULAR_PAYMENTS.headers.length).getValues()[0];
-        if(Number(payment[3]||0)!==100000||String(payment[7]||'')!=='Menunggu Validasi'||!['Pembayaran Dikirim','Menunggu Verifikasi Telegram','Menunggu Validasi Admin'].includes(String(app[7]||'')))throw new Error('Tautan Telegram hanya dapat diterbitkan untuk pembayaran Regular yang menunggu verifikasi.');
+        // Admin may resend the verification link before payment proof is submitted.
+        // This only renews the Telegram link; it does not create or validate a payment.
+        if(applicationStatus!=='Menunggu Pembayaran'){
+          const payments=getMpsRegularPaymentsSheet_(),paymentRow=findMpsRegularPaymentRow_(payments,appRef);
+          if(!paymentRow)throw new Error('Bukti pembayaran QRIS Regular belum ditemukan.');
+          const payment=payments.getRange(paymentRow,1,1,MPS_REGULAR_PAYMENTS.headers.length).getValues()[0];
+          if(Number(payment[3]||0)!==100000||String(payment[7]||'')!=='Menunggu Validasi'||!['Pembayaran Dikirim','Menunggu Verifikasi Telegram','Menunggu Validasi Admin'].includes(applicationStatus))throw new Error('Tautan Telegram hanya dapat diterbitkan untuk pembayaran Regular yang menunggu verifikasi.');
+        }
       }else if(String(plan[1]||'')==='ACTIVE_IB'){
-        const deposits=getMpsDepositsSheet_(),depositRow=findMpsDepositRow_(deposits,appRef);
-        if(!depositRow)throw new Error('Data deposit Exness tidak ditemukan.');
-        const deposit=deposits.getRange(depositRow,1,1,MPS_DEPOSITS.headers.length).getValues()[0];
-        if(!['Deposit Dikirim','Menunggu Telegram','Menunggu Validasi Admin'].includes(String(app[7]||''))||!['Menunggu Telegram','Menunggu Validasi Admin'].includes(String(deposit[9]||'')))throw new Error('Tautan Telegram hanya dapat diterbitkan untuk deposit Active IB yang menunggu verifikasi.');
+        // Admin may resend the verification link before the initial Exness deposit is submitted.
+        // This does not create, validate, or approve a deposit.
+        if(applicationStatus!=='Menunggu Deposit'){
+          const deposits=getMpsDepositsSheet_(),depositRow=findMpsDepositRow_(deposits,appRef);
+          if(!depositRow)throw new Error('Data deposit Exness tidak ditemukan.');
+          const deposit=deposits.getRange(depositRow,1,1,MPS_DEPOSITS.headers.length).getValues()[0];
+          if(!['Deposit Dikirim','Menunggu Telegram','Menunggu Validasi Admin'].includes(applicationStatus)||!['Menunggu Telegram','Menunggu Validasi Admin'].includes(String(deposit[9]||'')))throw new Error('Tautan Telegram hanya dapat diterbitkan untuk deposit Active IB yang menunggu verifikasi.');
+        }
       }else{
         throw new Error('Jenis paket keanggotaan tidak dikenali.');
       }
