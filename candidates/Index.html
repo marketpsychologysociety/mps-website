@@ -759,7 +759,7 @@
           'Terdaftar: '+(m.registeredAt||'—')+'\nTelegram: '+(m.telegram||'Belum dihubungkan')+' · Negara: '+(m.country||'—')+
           '\nTujuan: '+(m.goal||'—')+'\nStatus: '+status+
           '\nMember ID: '+(m.memberId||'Belum diterbitkan')+'\nCatatan: '+(m.adminNote||'—'));
-        const tag=document.createElement('span');tag.className='muted';tag.textContent='Menunggu konfirmasi deposit';card.append(tag);
+        const tag=document.createElement('span');tag.className='muted';tag.textContent=status==='Menunggu Pembayaran'?'Menunggu konfirmasi pembayaran':'Menunggu konfirmasi deposit';card.append(tag);
         if(['Menunggu Deposit','Menunggu Pembayaran'].includes(status)&&m.applicationRef){
           const actions=document.createElement('div');actions.className='actions';
           const renew=document.createElement('button');renew.type='button';renew.className='btn secondary';renew.textContent='BUAT ULANG LINK TELEGRAM';
