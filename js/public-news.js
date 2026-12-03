@@ -14,16 +14,7 @@ function render(items){
  const high=items.filter(isHighImpact);hiGrid?.replaceChildren();
  if(hiStatus)hiStatus.hidden=high.length>0;
  const validPairs=high.map(item=>({bull:bullOf(item),bear:bearOf(item)})).filter(x=>x.bull!==null&&x.bear!==null);
- if(validPairs.length){
-  const bull=Math.round(validPairs.reduce((s,x)=>s+x.bull,0)/validPairs.length),bear=Math.round(validPairs.reduce((s,x)=>s+x.bear,0)/validPairs.length);
-  const values=document.querySelectorAll('.nr-crystal-card .nr-value');
-  if(values[0])values[0].innerHTML=bull+'%<small>BULLISH SHARE · HIGH IMPACT</small>';
-  if(values[1])values[1].innerHTML=bear+'%<small>BEARISH SHARE · HIGH IMPACT</small>';
-  document.querySelectorAll('.nr-crystal-card .nr-state').forEach(el=>el.textContent='BERDASARKAN '+validPairs.length+' BERITA');
-  const mid=document.querySelector('.nr-mid');if(mid)mid.innerHTML='HIGH IMPACT SENTIMENT<br>'+validPairs.length+' DATA TERUKUR';
-  const pos=document.querySelector('.nr-bias.pos');if(pos)pos.textContent='BIAS POSITIF · '+bull+'%';
-  const neg=document.querySelector('.nr-bias.neg');if(neg)neg.textContent='BIAS NEGATIF · '+bear+'%';
- }
+ if(window.nrStage)window.nrStage.update(items);
  high.forEach(item=>{
   const card=document.createElement('article');card.className='nr-hi-card';
   const tag=document.createElement('div');tag.className='nr-hi-tag';tag.textContent='⚠ HIGH IMPACT · '+text(item.Category||'MARKET',50).toUpperCase();
