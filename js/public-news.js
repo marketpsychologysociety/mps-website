@@ -50,12 +50,12 @@ function renderSentiment(s){
 }
 function candles(){
  const svg=$('rdCandles');if(!svg||svg.childNodes.length)return;
- const ns='http://www.w3.org/2000/svg',pat=[[40,30,60],[55,20,40],[35,45,55],[60,25,35],[30,50,65],[48,35,45],[62,20,30],[38,42,58]];
+ /* Dekorasi latar saja (bukan data pasar). */
+ const ns='http://www.w3.org/2000/svg',pat=[[120,40,70],[140,28,50],[100,56,66],[150,34,46],[90,62,78],[128,44,58],[156,26,40],[108,52,70]];
+ const mk=(t,a)=>{const e=document.createElementNS(ns,t);Object.keys(a).forEach(k=>e.setAttribute(k,a[k]));return e};
  for(let side=0;side<2;side++)pat.forEach((p,k)=>{
-  const x=side?560+k*20:20+k*20,up=(k+side)%3!==0,col=up?'#22ff7a':'#ff3350';
-  const w=document.createElementNS(ns,'line');w.setAttribute('x1',x+4);w.setAttribute('x2',x+4);w.setAttribute('y1',150-p[0]-p[1]);w.setAttribute('y2',150-p[0]+p[2]);w.setAttribute('stroke',col);w.setAttribute('stroke-width','1.5');
-  const b=document.createElementNS(ns,'rect');b.setAttribute('x',x);b.setAttribute('width',8);b.setAttribute('y',150-p[0]-p[1]/2);b.setAttribute('height',p[1]);b.setAttribute('rx',1);b.setAttribute('fill',col);
-  svg.append(w,b);
+  const x=side?548+k*26:16+k*26,up=(k+side)%3!==0,col=up?'#22ff7a':'#ff3350',top=300-p[0]-p[1];
+  svg.append(mk('line',{x1:x+6,x2:x+6,y1:top-p[1]*.4,y2:top+p[1]+p[2]*.5,stroke:col,'stroke-width':2}),mk('rect',{x:x,width:12,y:top,height:p[1],rx:1.5,fill:col}));
  });
 }
 
