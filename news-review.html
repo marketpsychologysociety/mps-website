@@ -1,123 +1,47 @@
 <!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="News & Review MPS: kerangka membaca faktor makroekonomi yang memengaruhi emas, XAUUSD, suku bunga, inflasi, tenaga kerja, dan risiko geopolitik.">
-  <meta name="theme-color" content="#070912">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="apple-touch-icon" href="./assets/mps-app-icon-512.png">
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=mps-home-design1-20261118e">
-  <title>News &amp; Review | Market Psychology Society</title>
-  <style>
-    :root{--nr-gold:#f4bd45;--nr-ink:#f5f6fa;--nr-muted:#aebbd0;--nr-panel:#111a2a;--nr-line:rgba(244,189,69,.22)}
-    .nr-hero{padding:76px 20px 58px;background:radial-gradient(ellipse at 78% 15%,rgba(193,143,49,.2),transparent 38%),linear-gradient(135deg,#080d17,#101b2b 65%,#080d17);border-bottom:1px solid var(--nr-line)}
-    .nr-wrap{width:min(1120px,calc(100% - 32px));margin:auto}
-    .nr-kicker,.nr-eyebrow{font-size:11px;letter-spacing:1.8px;font-weight:800;color:var(--nr-gold)}
-    .nr-hero h1{font-size:clamp(34px,6vw,62px);line-height:1.05;margin:16px 0;color:var(--nr-ink)}
-    .nr-hero h1 em{color:var(--nr-gold);font-style:normal}
-    .nr-hero p{max-width:760px;color:var(--nr-muted);font-size:16px;line-height:1.8}
-    .nr-disclosure{display:flex;gap:12px;align-items:flex-start;padding:15px 17px;border:1px solid rgba(244,189,69,.34);border-radius:12px;background:rgba(244,189,69,.07);color:#e9dfc7;font-size:13px;line-height:1.65;margin-top:24px}
-    .nr-disclosure strong{color:var(--nr-gold);white-space:nowrap}
-    .nr-main{padding:42px 0 76px}
-    .nr-section{margin:0 0 44px}
-    .nr-section-head{margin-bottom:18px}
-    .nr-section h2{color:var(--nr-ink);font-size:clamp(23px,3vw,32px);margin:8px 0}
-    .nr-section-intro{color:var(--nr-muted);line-height:1.75;max-width:780px}
-    .nr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-    .nr-card{padding:22px;border:1px solid var(--nr-line);border-radius:15px;background:linear-gradient(145deg,#121e30,#0b121e);min-width:0}
-    .nr-card h3{margin:8px 0 10px;color:var(--nr-gold);font-size:19px}
-    .nr-card p,.nr-card li{color:var(--nr-muted);line-height:1.72;font-size:14px}
-    .nr-card ul{padding-left:19px;margin:12px 0}
-    .nr-tag{display:inline-block;font-size:10px;letter-spacing:1.2px;font-weight:800;color:#f4d995;border:1px solid var(--nr-line);border-radius:20px;padding:5px 9px}
-    .nr-source-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-    .nr-source{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:15px 17px;border:1px solid var(--nr-line);border-radius:12px;background:#0d1725;color:var(--nr-ink);text-decoration:none}
-    .nr-source:hover{border-color:var(--nr-gold)}
-    .nr-source small{display:block;color:var(--nr-muted);font-size:12px;margin-top:4px}
-    .nr-source b{color:var(--nr-gold);white-space:nowrap}
-    .nr-review{border-left:3px solid var(--nr-gold);padding:4px 0 4px 18px;margin:18px 0}
-    .nr-review h3{color:var(--nr-ink);margin:0 0 8px}
-    .nr-review p{color:var(--nr-muted);line-height:1.75;margin:0}
-    .nr-checklist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-    .nr-check{border:1px solid var(--nr-line);border-radius:12px;padding:17px;background:#0d1725}
-    .nr-check strong{display:block;color:var(--nr-gold);margin-bottom:7px}
-    .nr-check span{color:var(--nr-muted);font-size:13px;line-height:1.65}
-    .nr-footnote{border-top:1px solid var(--nr-line);padding-top:20px;color:var(--nr-muted);font-size:12px;line-height:1.7}
-    .nr-news-hero{position:relative;overflow:hidden;border:1px solid var(--nr-line);border-radius:16px;margin:0 0 18px;min-height:150px;background:#0a1220}.nr-news-hero img{width:100%;height:190px;object-fit:cover;display:block;opacity:.8}.nr-news-hero span{position:absolute;inset:auto 0 0;padding:18px;background:linear-gradient(transparent,rgba(4,9,18,.96));color:#fff;font-weight:900;letter-spacing:1px}.nr-news-card{padding:20px;border:1px solid var(--nr-line);border-radius:14px;background:linear-gradient(145deg,#121e30,#0b121e);min-width:0}.nr-news-card h3{color:var(--nr-gold);margin:8px 0}.nr-news-card p{color:var(--nr-muted);font-size:14px;line-height:1.7}.nr-news-meta{font-size:11px;color:#aebbd0;letter-spacing:.5px}.nr-news-link{display:inline-block;margin-top:8px;color:var(--nr-gold);font-size:12px;font-weight:800;text-decoration:none}.nr-news-status{color:var(--nr-muted);font-size:13px;padding:12px 0}
-    @media(max-width:700px){.nr-grid,.nr-source-list{grid-template-columns:1fr}.nr-checklist{grid-template-columns:1fr}.nr-hero{padding:54px 16px 42px}.nr-disclosure{display:block}.nr-disclosure strong{display:block;margin-bottom:5px}.nr-source{align-items:flex-start}}
-  </style>
-</head>
-<body>
-<nav class="navbar" aria-label="Navigasi utama">
-  <a href="index.html" class="nav-brand"><img src="assets/logo.svg" alt=""><span><strong>Market Psychology Society</strong><small>MPS · DISIPLIN DI ATAS IMPULS</small></span></a>
-  <button class="nav-toggle" id="navToggle" aria-label="Buka menu" aria-expanded="false" aria-controls="navLinks" type="button">☰</button>
-  <ul class="nav-links" id="navLinks">
-    <li><a href="index.html">Beranda</a></li><li><a href="heatmap.html">Pemantauan Pasar</a></li><li><a href="member-portal.html">Pusat Sinyal</a></li><li><a href="system.html">Analisis Pasar</a></li><li><a href="news-review.html" aria-current="page">News &amp; Review</a></li><li><a href="announcements.html">Pengumuman</a></li><li><a href="education.html">Ruang Belajar</a></li><li><a href="membership.html">Keanggotaan</a></li><li><a href="rebate.html">Mitra Exness &amp; Pengembalian Komisi</a></li><li><a class="mps-nav-login" href="member-portal.html">Masuk Anggota</a></li><li><button class="nav-join pwa-install-btn" id="installMpsApp" type="button" hidden>Pasang Aplikasi MPS</button></li>
-  </ul>
-</nav>
-<header class="nr-hero">
-  <div class="nr-wrap">
-    <span class="nr-kicker">MAKROEKONOMI · EMAS · XAUUSD</span>
-    <h1>NEWS <em>&amp; REVIEW</em></h1>
-    <p>Membaca berita bukan sekadar mengetahui apa yang terjadi. Pelajari bagaimana kebijakan bank sentral, inflasi, tenaga kerja, imbal hasil obligasi, dolar AS, dan risiko geopolitik dapat membentuk sentimen pasar emas.</p>
-  <div class="nr-disclosure"><strong>CATATAN KETERSEDIAAN</strong><span>Halaman ini adalah pusat referensi dan kerangka analisis edukatif. Ini bukan feed berita real-time, bukan kalender ekonomi live, dan tidak mengklaim ada peristiwa terbaru yang belum diverifikasi. Tanggal rilis, angka aktual, dan pernyataan resmi harus diperiksa langsung pada sumber primer di bawah sebelum digunakan.</span></div>
-    <div class="nr-disclosure"><strong>CATATAN KETERSEDIAAN</strong><span>Halaman ini menampilkan teaser berita publik yang sudah dipublikasikan dan disaring oleh backend MPS. Ini bukan feed harga real-time atau kalender ekonomi live. Analisis lengkap, skenario XAUUSD, dan konteks premium tetap khusus VIP. Tanggal rilis dan angka aktual harus diperiksa pada sumber primer sebelum digunakan.</span></div>
-  </div>
-</header>
-<main class="nr-main nr-wrap">
-  <section class="nr-section" id="nr-public-news">
-    <div class="nr-section-head"><span class="nr-eyebrow">PUBLIC NEWS · TEASER</span><h2>Berita publik terbaru</h2><p class="nr-section-intro">Ringkasan singkat yang ditandai PUBLIC oleh Admin MPS. Informasi premium tidak dikirim melalui endpoint publik.</p></div>
-    <div class="nr-news-hero"><img src="assets/mps-hero-bull-bear-1024.webp" alt="MPS market intelligence" loading="lazy"><span>MARKET INTELLIGENCE · XAUUSD</span></div>
-    <div id="nrNewsStatus" class="nr-news-status" role="status" aria-live="polite">Memuat teaser berita publik...</div>
-    <div id="nrNewsGrid" class="nr-grid"></div>
-  </section>
-  <section class="nr-section">
-    <div class="nr-section-head"><span class="nr-eyebrow">PETA FAKTOR MAKRO</span><h2>Enam penggerak yang perlu dipantau</h2><p class="nr-section-intro">Hubungan di bawah merupakan kerangka interpretasi, bukan rumus sebab-akibat yang selalu berlaku. Reaksi harga bergantung pada ekspektasi pasar, posisi pelaku, likuiditas, dan konteks saat data dirilis.</p></div>
-    <div class="nr-grid">
-      <article class="nr-card"><span class="nr-tag">BANK SENTRAL</span><h3>FOMC &amp; kebijakan The Fed</h3><p>Keputusan suku bunga, proyeksi ekonomi, konferensi pers, dan risalah rapat dapat mengubah ekspektasi jalur kebijakan moneter AS.</p><ul><li>Bandingkan keputusan dengan ekspektasi sebelum rilis.</li><li>Perhatikan perubahan nada: hawkish, netral, atau dovish.</li><li>Jangan menyimpulkan arah emas hanya dari satu kalimat.</li></ul></article>
-      <article class="nr-card"><span class="nr-tag">INFLASI</span><h3>CPI, PCE &amp; tekanan harga</h3><p>Inflasi yang lebih tinggi atau lebih rendah dari perkiraan dapat menggeser ekspektasi suku bunga dan imbal hasil riil.</p><ul><li>Bedakan inflasi umum dan inti.</li><li>Periksa angka bulanan, tahunan, serta revisi.</li><li>Bandingkan CPI dengan ukuran inflasi pilihan The Fed, PCE.</li></ul></article>
-      <article class="nr-card"><span class="nr-tag">TENAGA KERJA</span><h3>NFP &amp; kondisi pekerjaan</h3><p>Laporan ketenagakerjaan AS memberi gambaran permintaan tenaga kerja, upah, dan potensi tekanan inflasi.</p><ul><li>Baca payroll, tingkat pengangguran, dan upah rata-rata bersama-sama.</li><li>Periksa revisi dua bulan sebelumnya.</li><li>Angka kuat tidak otomatis bearish untuk emas bila konteks lain berbeda.</li></ul></article>
-      <article class="nr-card"><span class="nr-tag">OBLIGASI &amp; DOLAR</span><h3>Yield Treasury &amp; USD</h3><p>Emas tidak memberikan kupon. Perubahan imbal hasil riil dan kekuatan dolar sering menjadi bagian penting dari biaya peluang memegang emas.</p><ul><li>Pantau yield nominal dan TIPS/real yield.</li><li>Amati indeks dolar sebagai konteks, bukan sinyal tunggal.</li><li>Perhatikan apakah pergerakan yield dan emas saling mengonfirmasi.</li></ul></article>
-      <article class="nr-card"><span class="nr-tag">GEOPOLITIK</span><h3>Konflik &amp; ketidakpastian</h3><p>Ketegangan geopolitik dapat meningkatkan permintaan aset lindung nilai, tetapi respons emas tidak selalu searah atau bertahan lama.</p><ul><li>Utamakan konfirmasi dari beberapa sumber kredibel.</li><li>Pisahkan fakta terkonfirmasi dari klaim dan rumor.</li><li>Periksa respons dolar, obligasi, energi, dan volatilitas.</li></ul></article>
-      <article class="nr-card"><span class="nr-tag">PERMINTAAN EMAS</span><h3>Bank sentral &amp; arus investasi</h3><p>Pembelian bank sentral, arus ETF, permintaan fisik, dan posisi spekulatif dapat memberi konteks lebih luas di luar rilis data AS.</p><ul><li>Gunakan laporan berkala, bukan angka tanpa tanggal.</li><li>Bedakan data posisi dan arus transaksi.</li><li>Jangan menyamakan proksi PAXGUSDT dengan feed XAUUSD broker.</li></ul></article>
-    </div>
-  </section>
-  <section class="nr-section">
-    <div class="nr-section-head"><span class="nr-eyebrow">SUMBER PRIMER</span><h2>Periksa langsung sebelum mengambil kesimpulan</h2><p class="nr-section-intro">Tautan berikut mengarah ke lembaga penerbit data atau dokumen kebijakan. Jadwal dan angka dapat berubah; selalu cocokkan waktu publikasi dan zona waktu.</p></div>
-    <div class="nr-source-list">
-      <a class="nr-source" href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" target="_blank" rel="noopener noreferrer"><span><strong>Federal Reserve — FOMC</strong><small>Jadwal rapat, pernyataan, risalah, dan keputusan kebijakan</small></span><b>BUKA ↗</b></a>
-      <a class="nr-source" href="https://www.bls.gov/news.release/cpi.htm" target="_blank" rel="noopener noreferrer"><span><strong>BLS — Consumer Price Index</strong><small>Rilis CPI, inflasi umum dan inti</small></span><b>BUKA ↗</b></a>
-      <a class="nr-source" href="https://www.bls.gov/news.release/empsit.htm" target="_blank" rel="noopener noreferrer"><span><strong>BLS — Employment Situation</strong><small>Payroll, pengangguran, dan upah termasuk NFP</small></span><b>BUKA ↗</b></a>
-      <a class="nr-source" href="https://www.bea.gov/data/personal-consumption-expenditures-price-index" target="_blank" rel="noopener noreferrer"><span><strong>BEA — PCE Price Index</strong><small>Indeks harga pengeluaran konsumsi personal</small></span><b>BUKA ↗</b></a>
-      <a class="nr-source" href="https://home.treasury.gov/resource-center/data-chart-center/interest-rates" target="_blank" rel="noopener noreferrer"><span><strong>US Treasury — Interest Rates</strong><small>Data kurva imbal hasil Treasury</small></span><b>BUKA ↗</b></a>
-      <a class="nr-source" href="https://www.treasury.gov/resource-center/data-chart-center/quarterly-refunding/Pages/Treasury-Reporting-Rates.aspx" target="_blank" rel="noopener noreferrer"><span><strong>US Treasury — Treasury Reporting Rates</strong><small>Referensi suku bunga dan data Treasury</small></span><b>BUKA ↗</b></a>
-      <a class="nr-source" href="https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm" target="_blank" rel="noopener noreferrer"><span><strong>CFTC — Commitments of Traders</strong><small>Posisi futures dan opsi berdasarkan kategori pelaku</small></span><b>BUKA ↗</b></a>
-      <a class="nr-source" href="https://www.gold.org/goldhub/data" target="_blank" rel="noopener noreferrer"><span><strong>World Gold Council — Data</strong><small>Permintaan emas, ETF, bank sentral, dan statistik pasar</small></span><b>BUKA ↗</b></a>
-    </div>
-  </section>
-  <section class="nr-section">
-    <div class="nr-section-head"><span class="nr-eyebrow">REVIEW FRAMEWORK</span><h2>Cara MPS membaca satu rilis data</h2><p class="nr-section-intro">Gunakan urutan yang konsisten agar analisis tidak berubah menjadi reaksi emosional terhadap headline.</p></div>
-    <div class="nr-checklist">
-      <div class="nr-check"><strong>01 · Sebelum rilis</strong><span>Catat konsensus, angka sebelumnya, jadwal resmi, dan skenario yang sudah diperkirakan pasar.</span></div>
-      <div class="nr-check"><strong>02 · Saat data keluar</strong><span>Bandingkan aktual dengan konsensus dan revisi. Jangan hanya membaca judul berita atau satu angka.</span></div>
-      <div class="nr-check"><strong>03 · Setelah rilis</strong><span>Amati yield, USD, emas, volatilitas, dan struktur harga. Tunggu konfirmasi; hindari mengejar lonjakan awal.</span></div>
-    </div>
-    <div class="nr-review"><h3>Review bukan ramalan</h3><p>Catatan analisis yang baik menjelaskan fakta, sumber, waktu publikasi, ekspektasi, reaksi pasar, dan hal yang masih belum pasti. Jika sumber belum dapat diverifikasi, statusnya harus ditulis sebagai belum terverifikasi—bukan dipublikasikan sebagai berita aktual.</p></div>
-  </section>
-  <p class="nr-footnote">Informasi ini disediakan untuk edukasi dan diskusi. Bukan rekomendasi transaksi, bukan nasihat investasi personal, dan tidak menjanjikan keuntungan. Perdagangan emas/forex berisiko tinggi dan dapat menyebabkan kehilangan sebagian atau seluruh modal. Data pada halaman ini tidak terhubung ke feed berita otomatis atau kalender ekonomi live.</p>
+<html lang="id"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070912"><meta name="description" content="MPS News & Review — pemantauan sentimen dan berita XAUUSD.">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css?v=mps-home-design1-20261118e">
+<title>News &amp; Review | Market Psychology Society</title>
+<style>
+:root{--nr-bg:#050a14;--nr-panel:#0b1423;--nr-cyan:#28e8ff;--nr-green:#35ff87;--nr-red:#ff344f;--nr-white:#eaf4ff;--nr-muted:#8ea5bc}
+body{background:radial-gradient(ellipse at 50% 0%,#102039 0,#060b15 46%,#040811 100%);color:var(--nr-white)}
+.nr-shell{width:min(1240px,calc(100% - 32px));margin:auto}.nr-top{padding:38px 0 24px;text-align:center}.nr-brandline{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--nr-cyan);font-size:11px;font-weight:900;letter-spacing:3px}.nr-globe{width:27px;height:27px;border:1px solid var(--nr-cyan);border-radius:50%;display:grid;place-items:center;box-shadow:0 0 18px #28e8ff55}.nr-top h1{font:800 clamp(27px,5vw,48px)/1.08 var(--head);letter-spacing:2px;margin:14px 0 7px;color:#effaff;text-shadow:0 0 22px #28e8ff66}.nr-top h1 span{color:var(--nr-cyan)}.nr-top p{color:var(--nr-muted);margin:0;font-size:13px;letter-spacing:1px}
+.nr-stage{position:relative;isolation:isolate;overflow:hidden;border:1px solid #28e8ff55;border-radius:22px;background:linear-gradient(145deg,#091729ee,#050c18f2);box-shadow:0 0 36px #28e8ff16,inset 0 0 45px #28e8ff0a;padding:24px 24px 18px}
+.nr-stage:before{content:"";position:absolute;inset:0;z-index:-1;opacity:.18;background:linear-gradient(transparent 96%,#28e8ff44 97%),linear-gradient(90deg,transparent 96%,#28e8ff44 97%);background-size:42px 42px}
+.nr-stage:after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 70%,#0c4a7133,transparent 65%),linear-gradient(90deg,transparent,#07101caa,transparent)}
+.nr-stage-head{display:flex;justify-content:space-between;gap:10px;align-items:center;color:#b6d9eb;font-size:11px;font-weight:800;letter-spacing:1.5px}.nr-live{color:var(--nr-green);display:flex;align-items:center;gap:7px}.nr-live i{width:7px;height:7px;border-radius:50%;background:var(--nr-green);box-shadow:0 0 12px var(--nr-green)}
+.nr-crystals{min-height:330px;display:grid;grid-template-columns:1fr 1fr;gap:25px;align-items:end;padding:15px 7% 0;position:relative}.nr-crystals:before{content:"";position:absolute;left:7%;right:7%;bottom:7px;height:1px;background:linear-gradient(90deg,transparent,#28e8ff99,transparent);box-shadow:0 0 18px #28e8ff}
+.nr-crystal-card{text-align:center;position:relative;z-index:1}.nr-crystal-label{font-size:13px;font-weight:900;letter-spacing:3px;margin-bottom:8px}.nr-crystal-label.green{color:var(--nr-green);text-shadow:0 0 14px #35ff87aa}.nr-crystal-label.red{color:var(--nr-red);text-shadow:0 0 14px #ff344faa}
+.nr-crystal{height:245px;max-width:270px;margin:auto;position:relative;filter:drop-shadow(0 0 20px currentColor);animation:nr-float 4s ease-in-out infinite}.nr-crystal svg{width:100%;height:100%;overflow:visible}.nr-crystal.green{color:#35ff87}.nr-crystal.red{color:#ff344f;animation-delay:-1.5s}.nr-crystal svg .facet{fill:currentColor;fill-opacity:.12;stroke:currentColor;stroke-opacity:.7;stroke-width:1.5}.nr-crystal svg .facet2{fill:#fff;fill-opacity:.15}.nr-crystal svg .edge{fill:none;stroke:#fff;stroke-opacity:.5;stroke-width:1.2}.nr-crystal:after{content:"";position:absolute;inset:10% 20%;background:linear-gradient(115deg,transparent 38%,#fff7 48%,transparent 57%);transform:skewX(-15deg);opacity:.5;pointer-events:none}
+.nr-value{font:800 clamp(32px,5vw,48px)/1 var(--head);color:#f2fbff;text-shadow:0 0 18px currentColor;margin:5px 0}.nr-value small{display:block;font:700 10px var(--body);letter-spacing:2px;color:var(--nr-muted);margin-top:9px}.nr-state{font-size:10px;letter-spacing:1.2px;color:var(--nr-muted);margin-top:6px}
+.nr-sentiment-foot{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;margin:13px 0 0}.nr-bias{padding:10px 12px;border:1px solid;border-radius:9px;font-size:11px;font-weight:900;letter-spacing:1px;text-align:center}.nr-bias.pos{color:var(--nr-green);border-color:#35ff8755;background:#35ff870c}.nr-bias.neg{color:var(--nr-red);border-color:#ff344f55;background:#ff344f0c}.nr-mid{color:var(--nr-muted);font-size:10px;text-align:center;letter-spacing:1px}
+.nr-section{padding:32px 0}.nr-heading{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:16px}.nr-heading small{color:var(--nr-cyan);letter-spacing:2px;font-weight:900;font-size:10px}.nr-heading h2{margin:5px 0 0;font:700 clamp(21px,3vw,30px) var(--head);color:#eefaff}.nr-heading p{margin:0;color:var(--nr-muted);font-size:12px}
+.nr-tabs{display:flex;gap:8px;overflow-x:auto;padding:3px 0 13px}.nr-tab{flex:0 0 auto;border:1px solid #2b526a;border-radius:30px;padding:8px 14px;background:#091625;color:#a9c5d8;font-size:11px;font-weight:800;cursor:pointer}.nr-tab.active,.nr-tab:hover{border-color:var(--nr-cyan);color:var(--nr-cyan);box-shadow:0 0 15px #28e8ff22}
+.nr-news-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.nr-news-card{min-width:0;padding:18px;border:1px solid #24465e;border-radius:13px;background:linear-gradient(145deg,#0d1b2d,#08111e);transition:.2s}.nr-news-card:hover{border-color:#28e8ff;transform:translateY(-2px);box-shadow:0 10px 28px #0008}.nr-news-meta{font-size:10px;letter-spacing:1px;color:#76cce4}.nr-news-card h3{font-size:16px;line-height:1.4;color:#edf8ff;margin:9px 0}.nr-news-card p{font-size:13px;line-height:1.7;color:#a8bbcf;margin:0 0 10px}.nr-news-link{color:var(--nr-cyan);font-size:10px;font-weight:900;letter-spacing:1px}.nr-news-status{padding:15px;color:var(--nr-muted);font-size:12px;border:1px dashed #31546a;border-radius:10px}
+.nr-note{border:1px solid #31546a;border-left:3px solid var(--nr-cyan);border-radius:9px;padding:13px 15px;color:#a9bfd1;background:#081523;font-size:11px;line-height:1.7;margin-top:20px}.nr-note strong{color:var(--nr-cyan)}
+@keyframes nr-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@media(max-width:650px){.nr-stage{padding:16px 12px;border-radius:15px}.nr-stage-head{font-size:9px}.nr-crystals{min-height:260px;gap:5px;padding:18px 0 0}.nr-crystal{height:185px}.nr-crystal-label{font-size:10px;letter-spacing:1.5px}.nr-value{font-size:31px}.nr-sentiment-foot{grid-template-columns:1fr 1fr}.nr-mid{grid-column:1/-1;grid-row:1}.nr-news-grid{grid-template-columns:1fr}.nr-heading{display:block}.nr-heading p{margin-top:7px}.nr-top{padding-top:25px}}
+@media(prefers-reduced-motion:reduce){.nr-crystal{animation:none}}
+</style></head><body>
+<nav class="navbar" aria-label="Navigasi utama"><a href="index.html" class="nav-brand"><img src="assets/logo.svg" alt=""><span><strong>Market Psychology Society</strong><small>MPS · DISIPLIN DI ATAS IMPULS</small></span></a><button class="nav-toggle" id="navToggle" aria-label="Buka menu" aria-expanded="false" aria-controls="navLinks" type="button">☰</button><ul class="nav-links" id="navLinks"><li><a href="index.html">Beranda</a></li><li><a href="heatmap.html">Pemantauan Pasar</a></li><li><a href="member-portal.html">Pusat Sinyal</a></li><li><a href="system.html">Analisis Pasar</a></li><li><a href="news-review.html" aria-current="page">News &amp; Review</a></li><li><a href="announcements.html">Pengumuman</a></li><li><a href="education.html">Ruang Belajar</a></li><li><a href="membership.html">Keanggotaan</a></li><li><a href="rebate.html">Mitra Exness &amp; Pengembalian Komisi</a></li><li><a class="mps-nav-login" href="member-portal.html">Masuk Anggota</a></li></ul></nav>
+<header class="nr-top nr-shell"><div class="nr-brandline"><span class="nr-globe">◎</span> MPS MARKET INTELLIGENCE</div><h1>NEWS <span>SENTIMENT</span> XAUUSD</h1><p>GLOBAL MARKET · GOLD INTELLIGENCE · BULLISH / BEARISH MONITOR</p></header>
+<main class="nr-shell">
+<section class="nr-stage" aria-label="Panel sentimen pasar emas"><div class="nr-stage-head"><span>LIVE MARKET SENTIMENT · XAUUSD</span><span class="nr-live"><i></i> DATA STATUS: CHECKING</span></div>
+<div class="nr-crystals">
+<div class="nr-crystal-card"><div class="nr-crystal-label green">▲ BULLISH</div><div class="nr-crystal green"><svg viewBox="0 0 240 270" role="img" aria-label="Kristal hijau bullish"><defs><linearGradient id="gBull" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d5ffe8" stop-opacity=".8"/><stop offset=".45" stop-color="#35ff87" stop-opacity=".25"/><stop offset="1" stop-color="#00a84d" stop-opacity=".65"/></linearGradient></defs><path class="facet" fill="url(#gBull)" d="M120 5 212 67 225 173 120 264 15 173 28 67Z"/><path class="facet2" d="M120 5 120 264 15 173 28 67Z"/><path class="facet" d="M120 5 212 67 120 264Z"/><path class="facet" d="M28 67 120 5 120 264 15 173Z"/><path class="facet2" d="M28 67 212 67 120 145Z"/><path class="edge" d="M28 67 120 145 212 67M120 145V264M15 173 120 145 225 173"/></svg></div><div class="nr-value">—<small>BULLISH SHARE</small></div><div class="nr-state">DATA TIDAK TERSEDIA</div></div>
+<div class="nr-crystal-card"><div class="nr-crystal-label red">▼ BEARISH</div><div class="nr-crystal red"><svg viewBox="0 0 240 270" role="img" aria-label="Kristal merah bearish"><path class="facet" d="M120 5 212 67 225 173 120 264 15 173 28 67Z"/><path class="facet2" d="M120 5 120 264 15 173 28 67Z"/><path class="facet" d="M120 5 212 67 120 264Z"/><path class="facet" d="M28 67 120 5 120 264 15 173Z"/><path class="facet2" d="M28 67 212 67 120 145Z"/><path class="edge" d="M28 67 120 145 212 67M120 145V264M15 173 120 145 225 173"/></svg></div><div class="nr-value">—<small>BEARISH SHARE</small></div><div class="nr-state">DATA TIDAK TERSEDIA</div></div>
+</div><div class="nr-sentiment-foot"><div class="nr-bias pos">BIAS POSITIF · —</div><div class="nr-mid">SENTIMENT RATIO<br>NOT CONNECTED</div><div class="nr-bias neg">BIAS NEGATIF · —</div></div></section>
+<section class="nr-section"><div class="nr-heading"><div><small>MARKET NEWS FEED</small><h2>Ringkasan Berita</h2></div><p>Berita publik yang telah disetujui Admin MPS</p></div>
+<div class="nr-tabs" role="group" aria-label="Kategori berita"><button class="nr-tab active" type="button" data-category="all">SEMUA BERITA</button><button class="nr-tab" type="button" data-category="Makroekonomi">MAKROEKONOMI</button><button class="nr-tab" type="button" data-category="Emas">EMAS / XAUUSD</button><button class="nr-tab" type="button" data-category="Geopolitik">GEOPOLITIK</button><button class="nr-tab" type="button" data-category="Bank Sentral">BANK SENTRAL</button></div>
+<div id="nrNewsStatus" class="nr-news-status" role="status" aria-live="polite">Memuat berita publik...</div><div id="nrNewsGrid" class="nr-news-grid"></div>
+<div class="nr-note"><strong>CATATAN DATA:</strong> Persentase bullish/bearish belum ditampilkan karena endpoint publik yang tersedia hanya menyediakan daftar teaser berita, bukan data sentimen terukur. Angka tidak dibuat-buat. Panel akan menampilkan data setelah sumber sentimen nyata tersedia.</div></section>
 </main>
-<footer class="footer">
-  <div class="footer-brand">Market Psychology Society</div><div class="footer-tag">DISIPLIN DI ATAS IMPULS</div><div class="footer-quote">“Disiplin Dahulu. Bertahan Selalu.”</div>
-  <div class="footer-links"><a href="index.html">Beranda</a><a href="news-review.html">News &amp; Review</a><a href="announcements.html">Pengumuman</a><a href="education.html">Ruang Belajar</a><a href="contact.html">Kontak</a></div>
-  <p class="footer-disclaimer">MPS merupakan komunitas edukasi dan diskusi perdagangan independen. Informasi tidak menjamin hasil perdagangan. Setiap aktivitas perdagangan memiliki risiko kehilangan modal.</p>
-  <div class="footer-copy">© 2026 Market Psychology Society. Hak cipta dilindungi.</div>
-</footer>
-<script src="config.js"></script>
-<script src="js/public-news.js"></script>
-<script src="js/main.js"></script>
+<footer class="footer"><div class="footer-brand">Market Psychology Society</div><div class="footer-tag">DISIPLIN DI ATAS IMPULS</div><div class="footer-quote">“Disiplin Dahulu. Bertahan Selalu.”</div><div class="footer-links"><a href="index.html">Beranda</a><a href="news-review.html">News &amp; Review</a><a href="education.html">Ruang Belajar</a><a href="membership.html">Keanggotaan</a><a href="contact.html">Kontak</a></div><p class="footer-disclaimer">Informasi untuk edukasi, bukan rekomendasi transaksi atau nasihat investasi. Perdagangan emas/forex memiliki risiko tinggi dan dapat menyebabkan kehilangan modal.</p><div class="footer-copy">© 2026 Market Psychology Society. Hak cipta dilindungi.</div></footer>
+<script src="config.js"></script><script src="js/public-news.js"></script><script src="js/main.js"></script>
 <script>
-(()=>{const btn=document.getElementById('installMpsApp');const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;if(!('serviceWorker' in navigator))return;window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{}));if(!btn||isStandalone())return;let installPrompt=null;const ua=navigator.userAgent||'';const isAppleMobile=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(isAppleMobile){btn.hidden=false;btn.addEventListener('click',()=>alert('Untuk memasang MPS di iPhone/iPad:\n1. Buka MPS melalui Safari.\n2. Tekan tombol Bagikan.\n3. Pilih “Tambahkan ke Layar Utama”.\n4. Tekan “Tambahkan”.'));}window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;btn.hidden=false;});btn.addEventListener('click',async()=>{if(isAppleMobile)return;if(!installPrompt){alert('Jika opsi instalasi belum muncul, buka menu browser lalu pilih “Pasang aplikasi” atau “Tambahkan ke layar utama”.');return;}installPrompt.prompt();try{const choice=await installPrompt.userChoice;if(choice&&choice.outcome==='accepted')btn.hidden=true;}catch(_){}installPrompt=null;});window.addEventListener('appinstalled',()=>{btn.hidden=true;installPrompt=null;});})();
-</script>
-</body>
-</html>
+(()=>{const tabs=[...document.querySelectorAll('.nr-tab')];let active='all';tabs.forEach(t=>t.addEventListener('click',()=>{active=t.dataset.category;tabs.forEach(x=>x.classList.toggle('active',x===t));document.querySelectorAll('.nr-news-card').forEach(card=>{const cat=(card.querySelector('.nr-news-meta')?.textContent||'').toLowerCase();card.hidden=active!=='all'&&!cat.includes(active.toLowerCase())})}));const live=document.querySelector('.nr-live');const status=document.getElementById('nrNewsStatus');const observer=new MutationObserver(()=>{if(status.textContent.includes('teaser publik')||status.textContent.includes('Belum ada'))live.innerHTML='<i></i> DATA STATUS: PUBLIC FEED';else if(status.textContent.includes('belum'))live.innerHTML='<i></i> DATA STATUS: UNAVAILABLE'});observer.observe(status,{childList:true,subtree:true,characterData:true})})();
+(()=>{const b=document.getElementById('installMpsApp');if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{}));})();
+</script></body></html>
