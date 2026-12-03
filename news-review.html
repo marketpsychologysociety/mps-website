@@ -47,8 +47,9 @@
     .nr-news-hero{position:relative;overflow:hidden;border:1px solid var(--nr-line);border-radius:16px;margin:0 0 18px;min-height:150px;background:#0a1220}.nr-news-hero img{width:100%;height:190px;object-fit:cover;display:block;opacity:.8}.nr-news-hero span{position:absolute;inset:auto 0 0;padding:18px;background:linear-gradient(transparent,rgba(4,9,18,.96));color:#fff;font-weight:900;letter-spacing:1px}.nr-news-card{padding:20px;border:1px solid var(--nr-line);border-radius:14px;background:linear-gradient(145deg,#121e30,#0b121e);min-width:0}.nr-news-card h3{color:var(--nr-gold);margin:8px 0}.nr-news-card p{color:var(--nr-muted);font-size:14px;line-height:1.7}.nr-news-meta{font-size:11px;color:#aebbd0;letter-spacing:.5px}.nr-news-link{display:inline-block;margin-top:8px;color:var(--nr-gold);font-size:12px;font-weight:800;text-decoration:none}.nr-news-status{color:var(--nr-muted);font-size:13px;padding:12px 0}
     @media(max-width:700px){.nr-grid,.nr-source-list{grid-template-columns:1fr}.nr-checklist{grid-template-columns:1fr}.nr-hero{padding:54px 16px 42px}.nr-disclosure{display:block}.nr-disclosure strong{display:block;margin-bottom:5px}.nr-source{align-items:flex-start}}
   </style>
+  <link rel="stylesheet" href="css/mps-redesign-neon.css?v=neon-20261203">
 </head>
-<body>
+<body class="mps-neon-news">
 <nav class="navbar" aria-label="Navigasi utama">
   <a href="index.html" class="nav-brand"><img src="assets/logo.svg" alt=""><span><strong>Market Psychology Society</strong><small>MPS · DISIPLIN DI ATAS IMPULS</small></span></a>
   <button class="nav-toggle" id="navToggle" aria-label="Buka menu" aria-expanded="false" aria-controls="navLinks" type="button">☰</button>
@@ -66,11 +67,32 @@
   </div>
 </header>
 <main class="nr-main nr-wrap">
+  <section class="rd-sent rd-anim is-empty" id="rdSent" aria-labelledby="rdSentTitle">
+    <div class="rd-sent-head">
+      <div class="rd-sent-title"><div class="rd-globe" aria-hidden="true">◍</div><h2 id="rdSentTitle">NEWS SENTIMENT<small>XAUUSD</small></h2></div>
+      <div class="rd-live" role="status" aria-live="polite"><i aria-hidden="true"></i><span id="rdLiveTxt">Memuat data sentimen…</span></div>
+    </div>
+    <div class="rd-stage">
+      <svg id="rdCandles" class="rd-candles" viewBox="0 0 760 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"></svg>
+      <div class="rd-pillar bull" id="rdBull" style="--pct:50">
+        <div class="rd-crystal"><div class="rd-cap"></div><div class="rd-fl"></div><div class="rd-fr"></div><div class="rd-edge"></div><div class="rd-val"><span id="rdBullVal">—</span><sup>%</sup></div><div class="rd-icon" aria-hidden="true">▲</div></div>
+        <div class="rd-tag">BULLISH</div><div class="rd-disc" aria-hidden="true"></div>
+      </div>
+      <div class="rd-pillar bear" id="rdBear" style="--pct:50">
+        <div class="rd-crystal"><div class="rd-cap"></div><div class="rd-fl"></div><div class="rd-fr"></div><div class="rd-edge"></div><div class="rd-val"><span id="rdBearVal">—</span><sup>%</sup></div><div class="rd-icon" aria-hidden="true">▼</div></div>
+        <div class="rd-tag">BEARISH</div><div class="rd-disc" aria-hidden="true"></div>
+      </div>
+    </div>
+    <div class="rd-bias"><div class="g"><i aria-hidden="true"></i>Bias Positif : <b id="rdBiasPos">—</b></div><div class="r"><i aria-hidden="true"></i>Bias Negatif : <b id="rdBiasNeg">—</b></div></div>
+    <div class="rd-sum"><div class="bulb" aria-hidden="true">💡</div><div><strong>Ringkasan Berita:</strong><p id="rdSumTxt">Memuat…</p></div></div>
+    <p class="rd-src" id="rdSrc"></p>
+  </section>
   <section class="nr-section" id="nr-public-news">
     <div class="nr-section-head"><span class="nr-eyebrow">PUBLIC NEWS · TEASER</span><h2>Berita publik terbaru</h2><p class="nr-section-intro">Ringkasan singkat yang ditandai PUBLIC oleh Admin MPS. Informasi premium tidak dikirim melalui endpoint publik.</p></div>
-    <div class="nr-news-hero"><img src="assets/mps-hero-bull-bear-1024.webp" alt="MPS market intelligence" loading="lazy"><span>MARKET INTELLIGENCE · XAUUSD</span></div>
+    <div id="rdTabs" class="rd-tabs" role="tablist" aria-label="Kategori berita"></div>
     <div id="nrNewsStatus" class="nr-news-status" role="status" aria-live="polite">Memuat teaser berita publik...</div>
-    <div id="nrNewsGrid" class="nr-grid"></div>
+    <div id="nrNewsGrid" class="rd-nlist" role="tabpanel"></div>
+    <button id="rdAllBtn" class="rd-allbtn" type="button" hidden aria-expanded="false">Lihat Semua Berita</button>
   </section>
   <section class="nr-section">
     <div class="nr-section-head"><span class="nr-eyebrow">PETA FAKTOR MAKRO</span><h2>Enam penggerak yang perlu dipantau</h2><p class="nr-section-intro">Hubungan di bawah merupakan kerangka interpretasi, bukan rumus sebab-akibat yang selalu berlaku. Reaksi harga bergantung pada ekspektasi pasar, posisi pelaku, likuiditas, dan konteks saat data dirilis.</p></div>
@@ -114,7 +136,7 @@
   <div class="footer-copy">© 2026 Market Psychology Society. Hak cipta dilindungi.</div>
 </footer>
 <script src="config.js"></script>
-<script src="js/public-news.js"></script>
+<script src="js/public-news.js?v=neon-20261203"></script>
 <script src="js/main.js"></script>
 <script>
 (()=>{const btn=document.getElementById('installMpsApp');const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;if(!('serviceWorker' in navigator))return;window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{}));if(!btn||isStandalone())return;let installPrompt=null;const ua=navigator.userAgent||'';const isAppleMobile=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(isAppleMobile){btn.hidden=false;btn.addEventListener('click',()=>alert('Untuk memasang MPS di iPhone/iPad:\n1. Buka MPS melalui Safari.\n2. Tekan tombol Bagikan.\n3. Pilih “Tambahkan ke Layar Utama”.\n4. Tekan “Tambahkan”.'));}window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;btn.hidden=false;});btn.addEventListener('click',async()=>{if(isAppleMobile)return;if(!installPrompt){alert('Jika opsi instalasi belum muncul, buka menu browser lalu pilih “Pasang aplikasi” atau “Tambahkan ke layar utama”.');return;}installPrompt.prompt();try{const choice=await installPrompt.userChoice;if(choice&&choice.outcome==='accepted')btn.hidden=true;}catch(_){}installPrompt=null;});window.addEventListener('appinstalled',()=>{btn.hidden=true;installPrompt=null;});})();
