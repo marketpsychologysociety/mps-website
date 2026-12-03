@@ -1,123 +1,52 @@
 <!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Pusat pembelajaran terbuka Market Psychology Society: psikologi trading, manajemen risiko, struktur pasar, SMC, ICT, dan jurnal trading.">
-  <meta name="theme-color" content="#070912">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="MPS">
-  <link rel="apple-touch-icon" href="./assets/mps-app-icon-512.png">
-  <title>Ruang Belajar | Market Psychology Society</title>
-  <link rel="icon" href="assets/favicon.svg?v=20261104-2" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=mps-home-design1-20261118e">
-  <style>
-    .learning-hero{width:min(100% - 32px,1040px);margin:34px auto 0;overflow:hidden;border:1px solid rgba(39,223,255,.34);border-radius:16px;background:linear-gradient(145deg,#10182a,#090d18);box-shadow:0 18px 50px rgba(0,0,0,.3)}
-    .learning-hero img{display:block;width:100%;max-height:360px;object-fit:cover}
-    .learning-hero-copy{padding:clamp(20px,4vw,34px);text-align:center}
-    .learning-tag{display:inline-flex;border:1px solid rgba(255,79,216,.4);border-radius:30px;padding:7px 13px;color:var(--gold2);font-size:10px;font-weight:800;letter-spacing:1.5px}
-    .learning-hero-copy h2{font:700 clamp(24px,4vw,36px)/1.2 var(--head);color:var(--gold2);margin:15px 0 10px}
-    .learning-hero-copy p{max-width:720px;margin:0 auto;color:var(--muted)}
-    .learning-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:22px}
-    .learning-topics{padding-top:48px}
-    .learning-topic{position:relative;min-height:170px}
-    .learning-topic .topic-icon{font-size:25px;color:var(--gold2)}
-    .learning-topic h3{margin:9px 0}
-    .learning-topic p{font-size:13px}
-    .learning-lock-note{max-width:900px;margin:28px auto 0}
-    @media(max-width:620px){.learning-hero{margin-top:20px}.learning-hero img{max-height:220px}.learning-actions .btn{width:100%}}
-  </style>
-</head>
-<body>
-<nav class="navbar" aria-label="Navigasi utama">
-  <a href="index.html" class="nav-brand"><img src="assets/logo.svg?v=20261104-2" alt=""><span><strong>Market Psychology Society</strong><small>MPS · DISIPLIN DI ATAS IMPULS</small></span></a>
-  <button class="nav-toggle" id="navToggle" aria-label="Buka menu" aria-expanded="false" aria-controls="navLinks">☰</button>
-  <ul class="nav-links" id="navLinks"><li><a href="index.html">Home</a></li><li><a href="heatmap.html">Market Pulse</a></li><li><a href="member-portal.html">Signal Center</a></li><li><a href="system.html">Market Analysis</a></li><li><a href="news-review.html">News &amp; Review</a></li><li><a href="announcements.html">Pengumuman</a></li><li><a href="education.html">Learning Center</a></li><li><a href="education.html">Trading Psychology</a></li><li><a href="system.html">Trading Tools</a></li><li><a href="member-portal.html">Community</a></li><li><a href="membership.html">Membership</a></li><li><a href="rebate.html">Exness IB &amp; Rebate</a></li><li><a class="mps-nav-login" href="member-portal.html">Masuk Member</a></li><li><button class="nav-join pwa-install-btn" id="installMpsApp" type="button" hidden>Pasang Aplikasi MPS</button></li></ul>
-</nav>
-<div class="mps-ticker demo-ticker" data-mps-demo-ticker aria-label="Contoh teks berjalan pengumuman, data demonstrasi">
-  <span class="ticker-live"><i></i> CONTOH</span>
-  <div class="ticker-window"><div class="ticker-track">
-    <span>CONTOH: Pengumuman penting MPS akan ditampilkan di sini</span><b>✦</b>
-    <span>CONTOH: Informasi pemeliharaan resmi akan ditampilkan setelah dipublikasikan</span><b>✦</b>
-    <span>CONTOH: Pengumuman pemenang hanya setelah hasil diverifikasi</span>
-  </div></div>
-  <button class="ticker-toggle" type="button" aria-pressed="false">Jeda</button>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#070912">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./assets/mps-app-icon-512.png"><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="css/style.css?v=mps-home-design1-20261118e"><title>Learning Center | Market Psychology Society</title>
+<style>
+:root{--lc-cyan:#2cecff;--lc-blue:#3c83ff;--lc-purple:#a66bff;--lc-pink:#ff55dc;--lc-bg:#060b17;--lc-muted:#91a8c2}
+body{background:radial-gradient(ellipse at 50% -10%,#1a2450 0,#080e1e 43%,#050914 100%);color:#eaf2ff}
+.lc-shell{width:min(1280px,calc(100% - 32px));margin:auto}.lc-hero{position:relative;overflow:hidden;margin:28px auto 22px;border:1px solid #2cecff77;border-radius:20px;min-height:255px;background:linear-gradient(110deg,#0b1730,#17113b 52%,#071c31);box-shadow:0 0 35px #2cecff1c,inset 0 0 40px #a66bff12;display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:30px 5%}.lc-hero:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 78% 48%,#ff55dc33,transparent 28%),radial-gradient(circle at 15% 40%,#2cecff22,transparent 35%);pointer-events:none}.lc-hero-copy{position:relative;z-index:1}.lc-eyebrow{font-size:10px;font-weight:900;letter-spacing:2.5px;color:var(--lc-cyan)}.lc-hero h1{font:800 clamp(26px,4vw,43px)/1.15 var(--head);color:#f0f6ff;margin:12px 0;text-shadow:0 0 18px #3c83ff66}.lc-hero p{max-width:540px;color:#afc1dc;font-size:13px;line-height:1.8;margin:0}.lc-hero-art{position:relative;min-height:205px;display:grid;place-items:center}.lc-cap{position:absolute;left:2%;top:0;width:116px;height:78px;filter:drop-shadow(0 0 18px #2cecffcc);transform:rotate(-12deg);z-index:3;overflow:visible}.lc-book{width:min(320px,88%);filter:drop-shadow(0 0 24px #ff55dc77);position:relative;z-index:2}.lc-neural{position:absolute;right:0;top:4%;width:75%;height:90%;opacity:.78;filter:drop-shadow(0 0 13px #9c7aff);z-index:1;animation:lc-orbit 12s linear infinite}@keyframes lc-orbit{to{transform:rotate(360deg)}}.lc-hero-art:after{content:"";position:absolute;inset:20% 8%;border:1px solid #2cecff55;border-radius:50%;box-shadow:0 0 24px #2cecff22;transform:rotate(-15deg);pointer-events:none}
+.lc-main{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px;padding:10px 0 55px}.lc-filter{align-self:start;position:sticky;top:92px;border:1px solid #2c5578;border-radius:14px;background:linear-gradient(145deg,#0e1b32,#091324);padding:17px}.lc-filter h3{font-size:13px;color:var(--lc-cyan);letter-spacing:1.5px;margin:0 0 15px}.lc-filter button{width:100%;text-align:left;border:1px solid transparent;border-radius:8px;background:transparent;color:#a9bdd6;padding:10px 11px;margin:3px 0;font-size:12px;cursor:pointer}.lc-filter button.active,.lc-filter button:hover{color:#fff;border-color:#2cecff66;background:#2cecff12;box-shadow:inset 3px 0 var(--lc-cyan)}.lc-filter-note{font-size:10px;line-height:1.65;color:#7891ae;border-top:1px solid #25405e;padding-top:12px;margin-top:14px}
+.lc-content-head{display:flex;justify-content:space-between;align-items:end;gap:10px;margin:2px 0 15px}.lc-content-head small{font-size:10px;letter-spacing:2px;color:var(--lc-pink);font-weight:900}.lc-content-head h2{font:700 23px var(--head);margin:4px 0;color:#f0f6ff}.lc-count{font-size:10px;color:var(--lc-muted)}
+.lc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.lc-card{min-width:0;position:relative;overflow:hidden;border:1px solid #315079;border-radius:12px;background:linear-gradient(155deg,#142442,#0a1325 72%);padding:13px;transition:.2s}.lc-card:hover{transform:translateY(-3px);border-color:var(--lc-cyan);box-shadow:0 12px 26px #0008,0 0 18px #2cecff1c}.lc-card-art{height:108px;border-radius:8px;display:grid;place-items:center;margin-bottom:12px;background:radial-gradient(circle,#3457a8 0,#1b2450 43%,#0d1831 75%);border:1px solid #5278c477;color:#a8dfff;font-size:40px;text-shadow:0 0 20px #2cecff}.lc-card:nth-child(3n+2) .lc-card-art{background:radial-gradient(circle,#593b9a,#201b4d 52%,#10172d)}.lc-card:nth-child(3n) .lc-card-art{background:radial-gradient(circle,#145e78,#102944 55%,#0c172b)}.lc-type{font-size:9px;letter-spacing:1px;color:var(--lc-cyan);font-weight:900}.lc-card h3{font-size:13px;line-height:1.45;color:#f0f5ff;margin:7px 0}.lc-card p{font-size:10px;line-height:1.6;color:#91a8c2;margin:0 0 10px;min-height:48px}.lc-card-foot{display:flex;justify-content:space-between;align-items:center;gap:6px;border-top:1px solid #29405d;padding-top:9px;font-size:9px;color:#7892b0}.lc-lock{border:1px solid #9d73ff77;border-radius:20px;padding:4px 7px;color:#d2baff;background:#9d73ff12;white-space:nowrap}.lc-locked-cta{display:inline-flex;margin-top:9px;width:100%;justify-content:center;border:1px solid #2cecff77;border-radius:7px;padding:8px;color:var(--lc-cyan);font-size:10px;font-weight:900;letter-spacing:.6px}.lc-locked-cta:hover{background:#2cecff14;box-shadow:0 0 16px #2cecff22}
+.lc-lower{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:22px}.lc-feature{border:1px solid #7251b7;border-radius:13px;padding:17px;background:linear-gradient(135deg,#1a1740,#0c162c)}.lc-feature:nth-child(2){border-color:#2c8198;background:linear-gradient(135deg,#102c45,#0c162c)}.lc-feature h3{font:700 16px var(--head);margin:0 0 6px;color:#e9ddff}.lc-feature p{font-size:11px;color:#9fb2ce;line-height:1.7;margin:0 0 12px}.lc-feature a{font-size:10px;color:var(--lc-cyan);font-weight:900}
+.lc-access-note{border:1px solid #8d6ce8;border-left:3px solid var(--lc-purple);border-radius:10px;padding:13px 15px;background:#15132d;color:#b8add8;font-size:11px;line-height:1.7;margin-top:18px}.lc-access-note strong{color:#d7c4ff}
+@media(max-width:1000px){.lc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:720px){.lc-hero{grid-template-columns:1fr;padding:24px 20px}.lc-hero-art{min-height:150px}.lc-cap{font-size:48px;left:10%;top:0}.lc-book{width:220px}.lc-main{grid-template-columns:1fr}.lc-filter{position:static}.lc-filter-buttons{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}.lc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lc-lower{grid-template-columns:1fr}}@media(max-width:390px){.lc-grid{grid-template-columns:1fr}.lc-card{display:grid;grid-template-columns:90px 1fr;column-gap:11px}.lc-card-art{height:100%;min-height:110px;grid-row:span 4;margin:0}.lc-card h3,.lc-card p{margin-top:5px}.lc-card-foot{align-self:end}}
+
+/* teal reference match */
+:root{--lc-cyan:#22f0d4;--lc-blue:#19b8c9;--lc-purple:#19c9b8;--lc-pink:#3df5e0;--lc-muted:#8fb8bd}
+body{background:radial-gradient(ellipse at 50% -10%,#0c3a46 0,#061a26 45%,#030c14 100%)!important}
+.lc-hero{border-color:#22f0d4aa!important;background:linear-gradient(110deg,#06222e,#082f3a 55%,#04161f)!important;box-shadow:0 0 36px #22f0d433,inset 0 0 40px #22f0d412!important}
+.lc-hero:before{background:radial-gradient(circle at 78% 48%,#22f0d433,transparent 30%),radial-gradient(circle at 15% 40%,#19b8c922,transparent 35%)!important}
+.lc-main{border:2px solid #22f0d4;border-radius:20px;padding:18px!important;margin-bottom:40px;background:linear-gradient(160deg,#07232f,#041019);box-shadow:0 0 0 1px #0d5560,0 0 30px #22f0d44d,inset 0 0 40px #22f0d414}
+.lc-filter{border-color:#1b6f78!important;background:linear-gradient(145deg,#082a34,#05161f)!important}
+.lc-filter button.active,.lc-filter button:hover{border-color:#22f0d477!important;background:#22f0d414!important}
+.lc-card{border-color:#1b6f78!important;background:linear-gradient(155deg,#0b3340,#06171f 72%)!important}
+.lc-card:hover{border-color:#22f0d4!important;box-shadow:0 12px 26px #0008,0 0 20px #22f0d44d!important}
+.lc-card .lc-card-art{background:radial-gradient(circle,#13a9a5 0,#0a5560 45%,#06222c 78%)!important;border:1px solid #22f0d466!important;color:#d6fffa!important;text-shadow:0 0 18px #22f0d4!important}
+.lc-card:after{content:"✓";position:absolute;top:8px;right:9px;width:17px;height:17px;border-radius:50%;background:#22f0d4;color:#032a2c;font-size:11px;font-weight:900;display:grid;place-items:center}
+.lc-feature,.lc-feature:nth-child(2){border-color:#1b6f78!important;background:linear-gradient(135deg,#0a3340,#06171f)!important}
+.lc-feature h3{color:#d9fffa!important}
+.lc-access-note{border-color:#1b6f78!important;border-left-color:#22f0d4!important;background:#07232f!important;color:#9fc9cd!important}.lc-access-note strong{color:#b6fff4!important}
+@media(max-width:720px){.lc-main{padding:12px!important}}
+</style></head><body>
+<nav class="navbar" aria-label="Navigasi utama"><a href="index.html" class="nav-brand"><img src="assets/logo.svg" alt=""><span><strong>Market Psychology Society</strong><small>MPS · DISIPLIN DI ATAS IMPULS</small></span></a><button class="nav-toggle" id="navToggle" aria-label="Buka menu" aria-expanded="false" aria-controls="navLinks">☰</button><ul class="nav-links" id="navLinks"><li><a href="index.html">Beranda</a></li><li><a href="heatmap.html">Pemantauan Pasar</a></li><li><a href="member-portal.html">Pusat Sinyal</a></li><li><a href="system.html">Analisis Pasar</a></li><li><a href="news-review.html">News &amp; Review</a></li><li><a href="announcements.html">Pengumuman</a></li><li><a href="education.html" aria-current="page">Ruang Belajar</a></li><li><a href="membership.html">Keanggotaan</a></li><li><a href="rebate.html">Mitra Exness &amp; Pengembalian Komisi</a></li><li><a class="mps-nav-login" href="member-portal.html">Masuk Anggota</a></li><li><button class="nav-join pwa-install-btn" id="installMpsApp" type="button" hidden>Pasang Aplikasi MPS</button></li></ul></nav>
+<header class="lc-shell lc-hero"><div class="lc-vip-badge"><i></i> ♛ VIP MEMBER AREA</div><div class="lc-hero-copy"><div class="lc-eyebrow">LEARNING · RUANG BELAJAR PREMIUM</div><h1>Tingkatkan Pengetahuan Trading &amp; Investasi Anda</h1><p>Akses materi pembelajaran eksklusif dari MPS. Perkuat strategi, psikologi trading, analisis pasar, dan manajemen risiko.</p><a class="lc-start" href="member-portal.html">MULAI BELAJAR →</a></div><div class="lc-hero-art"><svg class="lc-cap" viewBox="0 0 180 110" role="img" aria-label="Topi wisuda bercahaya"><defs><linearGradient id="capGlow" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d9ffff"/><stop offset=".45" stop-color="#2cecff"/><stop offset="1" stop-color="#1682c8"/></linearGradient></defs><path d="M12 38 90 8l78 30-78 31Z" fill="#092b49" stroke="url(#capGlow)" stroke-width="5"/><path d="M43 53v25q47 30 94 0V53L90 72Z" fill="#0d3857" stroke="#2cecff" stroke-width="4"/><path d="M168 38v43" stroke="#eaffff" stroke-width="4"/><circle cx="168" cy="85" r="6" fill="#2cecff"/><path d="M90 9 90 1" stroke="#fff" stroke-width="3"/></svg><svg class="lc-neural" viewBox="0 0 360 230" aria-hidden="true"><g fill="none" stroke="#a66bff" stroke-width="1.5" opacity=".8"><path d="M30 110 80 45 145 70 185 25 250 65 320 30M30 110 75 180 145 150 185 205 250 160 320 190M80 45 75 180M145 70 145 150M185 25 185 205M250 65 250 160M80 45 145 150 250 65M75 180 185 25 320 190"/></g><g fill="#2cecff" stroke="#d9faff" stroke-width="1"><circle cx="30" cy="110" r="6"/><circle cx="80" cy="45" r="6"/><circle cx="145" cy="70" r="7"/><circle cx="185" cy="25" r="5"/><circle cx="250" cy="65" r="7"/><circle cx="320" cy="30" r="5"/><circle cx="75" cy="180" r="5"/><circle cx="145" cy="150" r="7"/><circle cx="185" cy="205" r="5"/><circle cx="250" cy="160" r="7"/><circle cx="320" cy="190" r="5"/></g></svg><svg class="lc-book" viewBox="0 0 380 210" role="img" aria-label="Ilustrasi buku digital bercahaya"><defs><linearGradient id="bookL"><stop stop-color="#2cecff"/><stop offset="1" stop-color="#3b67d9"/></linearGradient><linearGradient id="bookR"><stop stop-color="#a66bff"/><stop offset="1" stop-color="#ff55dc"/></linearGradient></defs><path d="M190 58C135 24 67 34 22 54v111c56-22 111-20 168 11Z" fill="#0d2a50" stroke="url(#bookL)" stroke-width="4"/><path d="M190 58c55-34 123-24 168-4v111c-56-22-111-20-168 11Z" fill="#241b50" stroke="url(#bookR)" stroke-width="4"/><path d="M190 58v118" stroke="#e7dfff" stroke-width="3"/><path d="M47 80q58-20 113 0M47 104q58-20 113 0M47 128q58-20 113 0M220 80q58-20 113 0M220 104q58-20 113 0M220 128q58-20 113 0" stroke="#9befff" stroke-opacity=".65" stroke-width="3" fill="none"/><path d="M190 50V20m-14 15 14-15 14 15" stroke="#ff8de8" stroke-width="4" fill="none"/></svg></div></header>
+<main class="lc-shell lc-main">
+<aside class="lc-filter"><h3>⌕ FILTER MATERI</h3><div class="lc-filter-buttons"><button class="active" data-filter="all">✦ Semua Materi</button><button data-filter="trading">⌁ Trading</button><button data-filter="risiko">▤ Risk Management</button><button data-filter="mindset">◉ Mindset</button><button data-filter="market">◇ Market Analysis</button><button data-filter="crypto">₿ Crypto</button></div><div class="lc-filter-note">Materi lengkap hanya dibuka melalui sesi anggota yang sah. Tampilan kartu ini adalah katalog visual; tidak membuat file PDF atau tautan unduhan palsu.</div></aside>
+<section class="lc-content"><div class="lc-content-head"><div><small>▤ KNOWLEDGE LIBRARY</small><h2>Koleksi Materi PDF</h2></div><span class="lc-count">♛ VIP MEMBER · 6 MATERI</span></div>
+<div class="lc-grid" id="lcGrid">
+<article class="lc-card" data-kind="trading"><div class="lc-card-art">🧠</div><span class="lc-type">TRADING</span><h3>Analisis Teknikal Lengkap</h3><p>Bias kognitif, emosi, konsistensi, dan pengambilan keputusan.</p><div class="lc-card-foot"><span class="lc-pdf">▤ PDF · VIP</span><span class="lc-lock">▣ TERKUNCI</span></div><a class="lc-locked-cta" href="member-portal.html">BUKA MATERI →</a></article>
+<article class="lc-card" data-kind="trading"><div class="lc-card-art">📈</div><span class="lc-type">TRADING</span><h3>Strategi Trading Profit Konsisten</h3><p>Struktur pasar, momentum, konfirmasi, dan konteks timeframe.</p><div class="lc-card-foot"><span class="lc-pdf">▤ PDF · VIP</span><span class="lc-lock">▣ TERKUNCI</span></div><a class="lc-locked-cta" href="member-portal.html">AKSES ANGGOTA</a></article>
+<article class="lc-card" data-kind="risiko"><div class="lc-card-art">🛡️</div><span class="lc-type">RISK MANAGEMENT</span><h3>Manajemen Risiko Dalam Trading</h3><p>Ukuran posisi, batas risiko, rasio, dan perlindungan modal.</p><div class="lc-card-foot"><span class="lc-pdf">▤ PDF · VIP</span><span class="lc-lock">▣ TERKUNCI</span></div><a class="lc-locked-cta" href="member-portal.html">AKSES ANGGOTA</a></article>
+<article class="lc-card" data-kind="mindset"><div class="lc-card-art">💠</div><span class="lc-type">MINDSET</span><h3>Psikologi Trading Untuk Sukses</h3><p>Likuiditas, imbalance, order block, dan validasi setup.</p><div class="lc-card-foot"><span class="lc-pdf">▤ PDF · VIP</span><span class="lc-lock">▣ TERKUNCI</span></div><a class="lc-locked-cta" href="member-portal.html">AKSES ANGGOTA</a></article>
+<article class="lc-card" data-kind="market"><div class="lc-card-art">📚</div><span class="lc-type">MARKET ANALYSIS</span><h3>Analisis Pasar Global</h3><p>Zona reaksi, konfluensi, dan batasan penggunaan alat analisis.</p><div class="lc-card-foot"><span class="lc-pdf">▤ PDF · VIP</span><span class="lc-lock">▣ TERKUNCI</span></div><a class="lc-locked-cta" href="member-portal.html">AKSES ANGGOTA</a></article>
+<article class="lc-card" data-kind="crypto"><div class="lc-card-art">📓</div><span class="lc-type">CRYPTO</span><h3>Investasi Crypto Untuk Pemula</h3><p>Catatan transaksi, alasan entry, emosi, dan evaluasi berkala.</p><div class="lc-card-foot"><span class="lc-pdf">▤ PDF · VIP</span><span class="lc-lock">▣ TERKUNCI</span></div><a class="lc-locked-cta" href="member-portal.html">AKSES ANGGOTA</a></article>
 </div>
-
-<header class="page-head">
-  <div class="eyebrow">BELAJAR · TERAPKAN · BERTUMBUH</div>
-  <h1>MPS Ruang Belajar</h1>
-  <p>Ruang belajar untuk membangun pemahaman, pola pikir, dan kebiasaan perdagangan yang lebih disiplin.</p>
-</header>
-<section class="learning-hero" aria-labelledby="learningTitle">
-  <img src="assets/learning-preview.svg?v=20261106-1" alt="Ilustrasi pembelajaran psikologi perdagangan dan manajemen risiko MPS">
-  <div class="learning-hero-copy">
-    <span class="learning-tag">✦ AREA PEMBELAJARAN ANGGOTA</span>
-    <h2 id="learningTitle">Belajar. Pahami. Terapkan.</h2>
-    <p>Ruang belajar MPS disiapkan untuk membantu anggota memperkuat psikologi perdagangan, disiplin, manajemen risiko, dan pemahaman pasar.</p>
-    <div class="notice"><strong>AKSES KHUSUS ANGGOTA</strong><p>Halaman publik ini hanya menampilkan gambaran materi. Modul lengkap, perpustakaan PDF, dan bahan pembelajaran anggota tidak ditampilkan di halaman publik. Akses materi hanya boleh diberikan setelah status keanggotaan diverifikasi melalui sistem MPS.</p></div>
-    <div class="learning-actions">
-      <a class="btn btn-gold" href="membership.html">Lihat Keanggotaan</a>
-      <a class="btn btn-outline" href="member-portal.html">Informasi Portal Anggota</a>
-    </div>
-  </div>
-</section>
-<section class="learning-topics">
-  <div class="container">
-    <div class="section-head">
-      <div class="eyebrow">PRATINJAU KURIKULUM MPS</div>
-      <h2>Topik Pembelajaran Anggota</h2>
-      <p>Berikut gambaran topik yang dikembangkan untuk ruang belajar anggota. Isi modul lengkap tidak disajikan pada halaman publik.</p>
-    </div>
-    <div class="grid grid-3">
-      <article class="card learning-topic"><div class="topic-icon">◈</div><h3>Psikologi &amp; Disiplin</h3><p>Gambaran pembelajaran untuk mengenali bias, mengelola emosi, dan membangun konsistensi proses.</p><span class="pill">KHUSUS ANGGOTA</span></article>
-      <article class="card learning-topic"><div class="topic-icon">⌁</div><h3>SMC &amp; ICT</h3><p>Pratinjau kajian struktur, likuiditas, dan konsep teknis dengan batasan metodologi yang jelas.</p><span class="pill">KHUSUS ANGGOTA</span></article>
-      <article class="card learning-topic"><div class="topic-icon">⌖</div><h3>Struktur Pasar</h3><p>Topik pengenalan struktur, perubahan karakter, dan konteks pergerakan harga lintas timeframe.</p><span class="pill">KHUSUS ANGGOTA</span></article>
-      <article class="card learning-topic"><div class="topic-icon">◉</div><h3>Area Harga &amp; Fibonacci</h3><p>Gambaran penggunaan zona harga dan alat bantu analisis tanpa menganggapnya sebagai sinyal pasti.</p><span class="pill">KHUSUS ANGGOTA</span></article>
-      <article class="card learning-topic"><div class="topic-icon">▤</div><h3>Jurnal Perdagangan</h3><p>Pratinjau proses pencatatan keputusan, risiko, emosi, dan evaluasi hasil transaksi.</p><span class="pill">KHUSUS ANGGOTA</span></article>
-      <article class="card learning-topic"><div class="topic-icon">✓</div><h3>Manajemen Risiko</h3><p>Gambaran kerangka pengukuran risiko, ukuran posisi, dan daftar periksa sebelum transaksi.</p><span class="pill">KHUSUS ANGGOTA</span></article>
-    </div>
-    <div class="notice learning-lock-note"><strong>STATUS AKSES:</strong> Modul lengkap dan file pendamping tidak tersedia untuk umum. Backend portal anggota pada situs pratinjau belum diaktifkan; halaman ini tidak mengklaim proses login atau verifikasi sudah berjalan.</div>
-    <div class="text-center"><a href="membership.html" class="btn btn-gold">Pelajari Keanggotaan MPS</a></div>
-  </div>
-</section>
-<footer class="footer">
-  <div class="footer-brand" data-brand="name">Market Psychology Society</div>
-  <div class="footer-tag" data-brand="tagline">DISIPLIN DI ATAS IMPULS · KHUSUS EDUKASI</div>
-  <div class="footer-quote">“Disiplin Dahulu. Bertahan Selalu.”</div>
-  <div class="footer-links"><a href="index.html">Beranda</a><a href="system.html">Sistem MPS</a><a href="education.html">Edukasi</a><a href="membership.html">Keanggotaan</a><a href="member-portal.html">Portal Anggota</a><a href="contact.html">Kontak</a></div>
-  <p class="footer-disclaimer">MPS merupakan komunitas edukasi dan diskusi perdagangan independen. Materi ditujukan untuk edukasi, bukan rekomendasi investasi atau ajakan transaksi. Perdagangan Forex dan emas memiliki risiko tinggi dan dapat menyebabkan kehilangan sebagian atau seluruh modal. MPS tidak menjamin keuntungan atau hasil perdagangan tertentu. MPS bukan pialang dan bukan penasihat keuangan.</p>
-  <div class="footer-copy" id="year">© 2026 Market Psychology Society. Hak cipta dilindungi.</div>
-</footer>
-<script src="config.js"></script>
-<script src="js/main.js"></script>
-
-<script>
-(()=>{
-  const btn=document.getElementById('installMpsApp');
-  const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
-  if(!('serviceWorker' in navigator))return;
-  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{}));
-  if(!btn||isStandalone())return;
-  let installPrompt=null;
-  const ua=navigator.userAgent||'';
-  const isAppleMobile=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  if(isAppleMobile){btn.hidden=false;btn.addEventListener('click',()=>alert('Untuk memasang MPS di iPhone/iPad:\n1. Buka MPS melalui Safari.\n2. Tekan tombol Bagikan.\n3. Pilih “Tambahkan ke Layar Utama”.\n4. Tekan “Tambahkan”.'));}
-  window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;btn.hidden=false;});
-  btn.addEventListener('click',async()=>{
-    if(isAppleMobile)return;
-    if(!installPrompt){alert('Jika opsi instalasi belum muncul, buka menu browser lalu pilih “Pasang aplikasi” atau “Tambahkan ke layar utama”.');return;}
-    installPrompt.prompt();
-    try{const choice=await installPrompt.userChoice;if(choice&&choice.outcome==='accepted')btn.hidden=true;}catch(_){}
-    installPrompt=null;
-  });
-  window.addEventListener('appinstalled',()=>{btn.hidden=true;installPrompt=null;});
-})();
-</script>
-<script src="js/announcements.js"></script>
-<script src="js/public-center.js"></script>
-</body>
-</html>
+<div class="lc-lower"><article class="lc-feature"><h3>✦ AI Flashcards</h3><p>Latihan konsep dan pengulangan materi secara bertahap. Fitur interaktif akan ditampilkan setelah layanan pembelajaran tersedia.</p><a href="member-portal.html">MASUK KE PORTAL ANGGOTA ↗</a></article><article class="lc-feature"><h3>◉ Q&amp;A Community</h3><p>Ruang diskusi pembelajaran untuk bertanya, berbagi pemahaman, dan mengulas proses trading.</p><a href="member-portal.html">MASUK KE PORTAL ANGGOTA ↗</a></article></div>
+<div class="lc-access-note"><strong>AKSES VIP DILINDUNGI.</strong> Katalog ini tidak membuka file atau materi premium secara langsung. Hak akses tetap harus diverifikasi oleh sistem anggota MPS. Jangan gunakan tautan unduhan publik atau bypass frontend untuk membuka materi VIP.</div>
+</section></main>
+<footer class="footer"><div class="footer-brand">Market Psychology Society</div><div class="footer-tag">DISIPLIN DI ATAS IMPULS</div><div class="footer-quote">“Disiplin Dahulu. Bertahan Selalu.”</div><div class="footer-links"><a href="index.html">Beranda</a><a href="news-review.html">News &amp; Review</a><a href="education.html">Ruang Belajar</a><a href="membership.html">Keanggotaan</a><a href="member-portal.html">Portal Anggota</a><a href="contact.html">Kontak</a></div><p class="footer-disclaimer">Materi MPS ditujukan untuk edukasi, bukan rekomendasi investasi atau ajakan transaksi. Perdagangan memiliki risiko kehilangan modal.</p><div class="footer-copy">© 2026 Market Psychology Society. Hak cipta dilindungi.</div></footer>
+<script src="config.js"></script><script src="js/main.js"></script><script>
+(()=>{const buttons=[...document.querySelectorAll('[data-filter]')],cards=[...document.querySelectorAll('.lc-card')];buttons.forEach(b=>b.addEventListener('click',()=>{buttons.forEach(x=>x.classList.toggle('active',x===b));cards.forEach(c=>c.hidden=b.dataset.filter!=='all'&&c.dataset.kind!==b.dataset.filter)}));})();
+(()=>{const btn=document.getElementById('installMpsApp');const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{}));if(!btn||isStandalone())return;let installPrompt=null;const ua=navigator.userAgent||'';const isAppleMobile=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(isAppleMobile){btn.hidden=false;btn.addEventListener('click',()=>alert('Untuk memasang MPS di iPhone/iPad:\n1. Buka MPS melalui Safari.\n2. Tekan tombol Bagikan.\n3. Pilih Tambahkan ke Layar Utama.\n4. Tekan Tambahkan.'));}window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;btn.hidden=false;});btn.addEventListener('click',async()=>{if(isAppleMobile)return;if(!installPrompt){alert('Buka menu browser lalu pilih Pasang aplikasi atau Tambahkan ke layar utama jika tersedia.');return;}installPrompt.prompt();try{const choice=await installPrompt.userChoice;if(choice&&choice.outcome==='accepted')btn.hidden=true;}catch(_){}installPrompt=null;});window.addEventListener('appinstalled',()=>{btn.hidden=true;installPrompt=null;});})();
+</script></body></html>
