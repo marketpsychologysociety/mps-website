@@ -99,6 +99,12 @@ let k,txt;if(a.b>=60){k='buy';txt='BIAS BERITA: BUY';sum.textContent='Sentimen b
 if(latest)sum.textContent+=' Berita terbaru: '+latest;chip.className='nr2-chip '+k;chip.textContent=txt;src.textContent=a.src+' Bukan rekomendasi transaksi.';live.textContent='Live Analysis'}
 window.nrStage={update};draw(null,null);})();
 </script>
+<section class="nr-section" aria-labelledby="nrHighImpactTitle">
+<div class="nr-heading"><div><small>PRIORITAS PASAR · BERITA TERPILIH</small><h2 id="nrHighImpactTitle">High Impact News</h2></div><p>Berita berdampak tinggi dari feed publik MPS</p></div>
+<div id="nrHighImpactStatus" class="nr-hi-empty" role="status" aria-live="polite">Menunggu berita High Impact dari feed publik.</div>
+<div id="nrHighImpactGrid" class="nr-hi-grid"></div>
+<div class="nr-note"><strong>CATATAN:</strong> Panel ini hanya menampilkan berita yang ditandai High Impact oleh sumber feed. Rasio bullish/bearish hanya ditampilkan bila disediakan sumber data; angka tidak dibuat-buat.</div>
+</section>
 <div class="nr-tabs" role="group" aria-label="Kategori berita"><button class="nr-tab active" type="button" data-category="all">SEMUA BERITA</button><button class="nr-tab" type="button" data-category="Ekonomi">EKONOMI</button><button class="nr-tab" type="button" data-category="Forex">FOREX</button><button class="nr-tab" type="button" data-category="Gold / XAUUSD">GOLD / XAUUSD</button><button class="nr-tab" type="button" data-category="Crypto">CRYPTO</button><button class="nr-tab" type="button" data-category="Analisis Pasar">ANALISIS PASAR</button></div>
 <div id="nrNewsStatus" class="nr-news-status" role="status" aria-live="polite">Memuat berita publik...</div><div id="nrNewsGrid" class="nr-news-grid"></div>
 <div class="nr-summary-box" style="margin-top:16px;padding:17px;border:1px solid #39708b;border-left:3px solid #28e8ff;border-radius:12px;background:linear-gradient(120deg,#0d1b2d,#08111e)"><div style="color:#28e8ff;font-size:11px;font-weight:900;letter-spacing:1.5px">✦ RINGKASAN BERITA</div><p id="nrLatestSummary" style="color:#d8e8f5;font-size:13px;line-height:1.7;margin:9px 0 0">Ringkasan akan tampil setelah berita publik terverifikasi berhasil dimuat.</p></div><div class="nr-note"><strong>CATATAN DATA:</strong> Persentase memakai rasio sentimen dari feed bila tersedia. Jika tidak, angka adalah estimasi otomatis dari kata kunci pada teaser berita publik dan diberi label. Bias BUY/SELL hanya cerminan sentimen berita, bukan rekomendasi transaksi.</div></section>
