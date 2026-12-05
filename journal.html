@@ -72,16 +72,16 @@
 </header>
 <main class="journal-shell">
 
-  <section class="mps-hard-truth" id="mpsHardTruth" aria-label="Kata-kata menampar untuk disiplin trading">
-    <div class="mps-hard-truth-tag">PENGINGAT TANPA BASA-BASI</div>
-    <div class="mps-hard-truth-copy" id="mpsHardTruthCopy" aria-live="polite" aria-atomic="true">
-      <h2 id="mpsHardTruthTitle">Market tidak peduli kamu sedang butuh uang.</h2>
-      <p id="mpsHardTruthBody">Market tidak tahu kamu punya cicilan, keluarga, target, atau baru saja rugi. Ia tidak punya kewajiban mengembalikan uangmu.</p>
-      <p class="mps-truth-sting" id="mpsHardTruthSting">Jangan bawa uang yang kamu kumpulkan dengan susah payah ke medan perang tanpa rencana.</p>
+  <section class="mps-hard-truth" id="mpsHardTruth" aria-label="Fitur Kata-Kata Menampar khusus VIP">
+    <div class="mps-hard-truth-tag">RUANG KHUSUS ANGGOTA VIP</div>
+    <div class="mps-hard-truth-copy">
+      <h2>Kata-Kata Menampar</h2>
+      <p>Pengingat disiplin trading ini merupakan konten eksklusif anggota VIP MPS.</p>
+      <p class="mps-truth-sting">Masuk melalui Portal Anggota dengan akun VIP aktif untuk membaca seluruh pengingat.</p>
     </div>
     <div class="mps-hard-truth-foot">
-      <span class="mps-hard-truth-live"><i aria-hidden="true"></i>PENGINGAT BERGANTI OTOMATIS</span>
-      <button type="button" id="mpsNextHardTruth">Baca pengingat berikutnya</button>
+      <span class="mps-hard-truth-live"><i aria-hidden="true"></i>AKSES TERBATAS · VIP</span>
+      <a class="btn btn-outline" href="member-portal.html">MASUK PORTAL ANGGOTA</a>
     </div>
   </section>
 
@@ -133,43 +133,7 @@
 })();
 </script>
 
-<script>
-(()=> {
-  const card=document.getElementById('mpsHardTruth');
-  if(!card)return;
-  const title=document.getElementById('mpsHardTruthTitle');
-  const body=document.getElementById('mpsHardTruthBody');
-  const sting=document.getElementById('mpsHardTruthSting');
-  const copy=document.getElementById('mpsHardTruthCopy');
-  const next=document.getElementById('mpsNextHardTruth');
-  const truths=[
-    {title:'Market tidak peduli kamu sedang butuh uang.',body:'Market tidak tahu kamu punya cicilan, keluarga, target, atau baru saja rugi. Ia tidak punya kewajiban mengembalikan uangmu.',sting:'Jangan paksa market membayar kebutuhan hidupmu. Trading tanpa rencana bukan jalan keluar.'},
-    {title:'Uang yang kamu pertaruhkan adalah hasil kerja nyata.',body:'Bagi pedagang kecil, buruh, petugas kebersihan, pengemudi, dan pemulung, uang dikumpulkan lewat waktu dan tenaga.',sting:'Sebelum klik, bayangkan berapa jam atau hari orang harus bekerja untuk mendapatkan nominal itu.'},
-    {title:'Kamu boleh kehilangan peluang. Jangan kehilangan kendali.',body:'Tidak semua candle harus dikejar. Tidak semua pergerakan adalah kesempatan yang layak diambil.',sting:'Peluang berikutnya masih ada. Modal yang habis tidak otomatis kembali.'},
-    {title:'Stop Loss adalah batas perlindungan, bukan musuh.',body:'Menggeser batas rugi hanya karena tidak rela salah dapat mengubah kerugian terukur menjadi kerusakan besar.',sting:'Jika batas rugi tersentuh, hormati rencanamu. Jangan bernegosiasi dengan ego.'},
-    {title:'Jangan balas kerugian dengan lot lebih besar.',body:'Dorongan untuk segera mengembalikan uang sering menyamar sebagai keyakinan atau strategi baru.',sting:'Itu alarm emosi. Berhenti, menjauh dari layar, dan jangan tambah risiko.'},
-    {title:'Bosan bukan alasan untuk membuka posisi.',body:'Trading bukan hiburan dan kamu tidak dibayar untuk menekan tombol setiap hari.',sting:'Tidak ada setup yang jelas? Tidak perlu masuk. Tidak trading juga keputusan.'},
-    {title:'Jangan remehkan nominal kecil.',body:'Rp50.000, Rp100.000, atau Rp500.000 bisa berarti kebutuhan makan, ongkos, dan hasil kerja seseorang.',sting:'Apakah analisismu benar-benar layak mempertaruhkan uang itu?'},
-    {title:'Margin call bukan kejutan tanpa sebab.',body:'Ukuran posisi berlebihan, batas rugi yang diabaikan, dan keputusan emosional dapat memperbesar risiko akun.',sting:'Pahami risikonya sebelum masuk. Jangan menunggu akun memberi pelajaran dengan cara paling mahal.'},
-    {title:'Uang kebutuhan hidup bukan modal spekulasi.',body:'Uang makan, sewa, sekolah, cicilan, dan dana darurat punya tujuan yang tidak boleh dikorbankan untuk trading.',sting:'Pisahkan kebutuhan hidup dari modal berisiko. Jika tidak bisa, jangan trading.'},
-    {title:'Kalau rencana batal, batalkan posisi.',body:'Jangan mengubah aturan di tengah jalan hanya karena kamu tidak mau mengakui analisis yang salah.',sting:'Menjaga modal dan keluar sesuai rencana lebih penting daripada membuktikan ego.'}
-  ];
-  let index=0;
-  function showNext(){
-    index=(index+1)%truths.length;
-    copy.classList.add('is-switching');
-    window.setTimeout(()=>{
-      const item=truths[index];
-      title.textContent=item.title;
-      body.textContent=item.body;
-      sting.textContent=item.sting;
-      copy.classList.remove('is-switching');
-    },260);
-  }
-  next.addEventListener('click',showNext);
-  window.setInterval(showNext,6500);
-})();
-</script>
+
 
 </body>
 </html>
