@@ -1042,6 +1042,7 @@
     .wh-say{min-height:44px;text-align:center;font-weight:700;color:var(--gold2)}
     .wh-list .wh-row{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:8px 0;font-size:14px}.wh-row.mine{color:var(--gold2);font-weight:800}
     .wh-admin textarea{min-height:120px}
+    .wh-nav-disabled{opacity:.42!important;cursor:not-allowed!important;filter:saturate(.35)}
     .wh-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
     .wh-stat{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.wh-stat small{display:block;color:var(--muted);font-size:11px}.wh-stat strong{font-size:20px}
     @media(prefers-reduced-motion:reduce){.wh-box canvas{transition:none}}
@@ -1150,14 +1151,37 @@
           showStats(a);rule.textContent='1 tiket untuk setiap Member VIP aktif, ditambah 1 tiket per materi Learning yang selesai (maksimal tambahan 5).';view=a.draws[0]||null;draw(view?view.prizes:[]);renderResults(view,true);replay.classList.toggle('hidden',!view);
         }
         if(state.adminSession){const a2=await api('apiAdminGetWheelInfo',state.adminSession);buildAdmin(a2)}
-      }catch(e){msg(e&&e.message?e.message:'Roda Undian tidak dapat dimuat.','error')}
+        return true;
+      }catch(e){
+        msg(e&&e.message?e.message:'Roda Undian tidak dapat dimuat.','error');
+        stats.replaceChildren();rule.textContent='';draw([]);renderResults(null,false);admin.replaceChildren();
+        return false;
+      }
     }
-    btn.addEventListener('click',()=>{
-      if(!state.memberSession&&!state.adminSession){showToast('Roda Undian khusus Member VIP. Silakan login terlebih dahulu.');go('learning');return}
-      go('wheel');load();
+    const syncWheelNav=()=>{
+      const enabled=!!(state.memberSession||state.adminSession);
+      btn.disabled=!enabled;btn.setAttribute('aria-disabled',String(!enabled));
+      btn.classList.toggle('wh-nav-disabled',!enabled);
+      btn.title=enabled?'Akses diperiksa oleh server; fitur khusus VIP/Super Admin.':'Roda Undian khusus Member VIP. Login untuk memeriksa akses.';
+      if(!enabled){
+        if(sec.classList.contains('active'))go('home');
+        view=null;busy=false;stats.replaceChildren();rule.textContent='';draw([]);say.textContent='';
+        replay.classList.add('hidden');renderResults(null,false);admin.replaceChildren();admin.classList.add('hidden');note.classList.add('hidden');
+      }
+    };
+    syncWheelNav();
+    const wheelSessionObserver=new MutationObserver(syncWheelNav);
+    ['memberLoginPanel','pulseLoginPanel','calculatorLoginPanel','adminLoginPanel'].forEach(id=>{const panel=document.getElementById(id);if(panel)wheelSessionObserver.observe(panel,{attributes:true,attributeFilter:['class']});});
+    btn.addEventListener('click',async()=>{
+      if(btn.disabled||(!state.memberSession&&!state.adminSession))return;
+      go('wheel');
+      if(!(await load()))go('home');
     });
     draw([]);
-    if(INITIAL_PAGE==='wheel')btn.click();
+    if(INITIAL_PAGE==='wheel'){
+      if(!state.memberSession&&!state.adminSession)go('home');
+      else {go('wheel');load().then(ok=>{if(!ok)go('home')});}
+    }
   })();
   </script>
   <script id="mps-publicnews-v49">

@@ -4881,15 +4881,12 @@ function apiAdminSaveNewsAnalysis(session,payload) {
   return {ok:true,message:status==='Published'?'Analisis MPS siap dipakai untuk publikasi berita.':'Draft analisis disimpan.',auditWarning:auditWritten?'':'Penulisan atau pemeliharaan audit log tidak dapat dikonfirmasi; Super Admin perlu memeriksa MPS Audit Logs.'};
 }
 
-/**
- * Compatibility endpoint: Published News is always public regardless of Access.
- * The endpoint only normalizes an existing item's Access field to PUBLIC; VIP selection is not supported.
- */
+/** Super Admin: menetapkan audiens berita; endpoint publik hanya mengirim PUBLIC. */
 function apiAdminSetNewsAccess(session, newsId, access) {
   requireSuperAdmin_(session);
   const id=clean_(newsId,60);
   const audience=String(access||'').trim().toUpperCase();
-  if(!id||audience!=='PUBLIC') throw new Error('Semua berita Published bersifat publik. Pilihan VIP tidak tersedia.');
+  if(!id||!['PUBLIC','MEMBER','VIP'].includes(audience)) throw new Error('Akses berita harus PUBLIC, MEMBER, atau VIP.');
   const lock=LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -6824,7 +6821,7 @@ function apiAdminRunWheelDraw(session, payload) {
  * TIDAK memuat: VIP Briefings, pengumuman VIP, iklan VIP, kalender ekonomi, data member.
  * apiGetPublicCenter dan apiGetMemberIntelligence tidak diubah.
  * ====================================================================== */
-const MPS_PUBLIC_NEWS = Object.freeze({ maxItems: 12, cacheTtl: 120, summaryMaxChars: 280, cacheKey: 'mps_public_news_v482_public_teaser' });
+const MPS_PUBLIC_NEWS = Object.freeze({ maxItems: 12, cacheTtl: 120, summaryMaxChars: 280, cacheKey: 'mps_public_news_v483_public_access_filter' });
 function invalidateMpsPublicNewsCache_() { removeMpsCacheBestEffort_(MPS_PUBLIC_NEWS.cacheKey,'public news teaser update'); }
 
 function publicNewsUrl_(value) { const u = String(value || '').trim(); return /^https:\/\//i.test(u) && u.length <= 500 ? u : ''; }
@@ -6834,7 +6831,7 @@ function apiGetPublicNews() {
   const cache=CacheService.getScriptCache(),cached=safeParseJson_(cache.get(MPS_PUBLIC_NEWS.cacheKey)||'',null);
   if(cached&&cached.ok===true&&Array.isArray(cached.news))return cached;
   const news=readMpsContentRows_(MPS_CONTENT.newsSheet,MPS_CONTENT.newsHeaders,300)
-    .filter(function(r){return r.Status==='Published';})
+    .filter(function(r){return r.Status==='Published'&&String(r.Access||'PUBLIC').trim().toUpperCase()==='PUBLIC';})
     .sort(function(a,b){return (Number(!!b.Pinned)-Number(!!a.Pinned))||(dateMs_(b['Published At'])-dateMs_(a['Published At']));})
     .slice(0,MPS_PUBLIC_NEWS.maxItems)
     .map(function(r){
