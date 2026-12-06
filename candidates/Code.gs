@@ -4881,10 +4881,6 @@ function apiAdminSaveNewsAnalysis(session,payload) {
   return {ok:true,message:status==='Published'?'Analisis MPS siap dipakai untuk publikasi berita.':'Draft analisis disimpan.',auditWarning:auditWritten?'':'Penulisan atau pemeliharaan audit log tidak dapat dikonfirmasi; Super Admin perlu memeriksa MPS Audit Logs.'};
 }
 
-/**
- * Compatibility endpoint: Published News is always public regardless of Access.
- * The endpoint only normalizes an existing item's Access field to PUBLIC; VIP selection is not supported.
- */
 /** Super Admin: menetapkan audiens berita; endpoint publik hanya mengirim PUBLIC. */
 function apiAdminSetNewsAccess(session, newsId, access) {
   requireSuperAdmin_(session);
