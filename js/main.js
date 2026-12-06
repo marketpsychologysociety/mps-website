@@ -1,15 +1,6 @@
 (() => {
   const cfg = window.MPS_CONFIG || {};
 
-  if (cfg.previewMode === true) {
-    document.querySelectorAll("a[data-preview-disabled=\"true\"]").forEach(link => {
-      link.removeAttribute("href");
-      link.setAttribute("aria-disabled", "true");
-      link.classList.add("mps-preview-disabled");
-      link.title = "Belum aktif dalam pratinjau statis";
-    });
-  }
-
   // Portal routes remain closed unless an explicit production Web App URL is configured.
   const webAppEndpoint = String((cfg.webApp && cfg.webApp.endpoint) || "").trim();
   const validWebAppEndpoint = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec\/?$/.test(webAppEndpoint);

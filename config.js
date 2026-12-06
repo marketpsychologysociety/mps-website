@@ -1,4 +1,4 @@
-/* Konfigurasi publik MPS — backend target 4.8.2 — Public News & VIP Gate Release.
+/* Konfigurasi publik MPS — backend utama Apps Script v4.8.1.
    The endpoint is public routing information, not a secret.
    Never put passwords, bot tokens, PINs, or secret API keys in this file. */
 window.MPS_CONFIG = {
@@ -20,7 +20,6 @@ window.MPS_CONFIG = {
     ibCode: "bdthbxwb2q",
     referralUrl: "https://one.toexness.com/a/bdthbxwb2q?platform=mobile"
   },
-  previewMode: true,
   webApp: { endpoint: "https://script.google.com/macros/s/AKfycbxTv22eh7ZMxhWDU9_9MLsvsnw0lAg0cNdB8zy2BsHaLg5s3yxvBItkPHLhRZQVD_It/exec" },
   publicCenter: {
     // Keep disabled until the isolated Apps Script candidate is deployed and runtime-tested.
