@@ -6816,10 +6816,10 @@ function apiAdminRunWheelDraw(session, payload) {
 
 /* ======================================================================
  * TAMBAHAN v4.9 — NEWS & REVIEW PUBLIK
- * Endpoint publik tanpa login dan tanpa VIP gate. Semua berita berstatus Published ditampilkan
- * tanpa pengecualian berdasarkan kolom Access; analisis VIP dan briefing tidak disertakan.
+ * Endpoint publik tanpa login hanya mengirim berita Published dengan Access=PUBLIC.
+ * Access kosong tetap dianggap PUBLIC untuk kompatibilitas data lama; MEMBER/VIP tidak dikirim.
+ * Endpoint member memisahkan PUBLIC/MEMBER, sedangkan konten VIP memerlukan verifikasi VIP.
  * TIDAK memuat: VIP Briefings, pengumuman VIP, iklan VIP, kalender ekonomi, data member.
- * apiGetPublicCenter dan apiGetMemberIntelligence tidak diubah.
  * ====================================================================== */
 const MPS_PUBLIC_NEWS = Object.freeze({ maxItems: 12, cacheTtl: 120, summaryMaxChars: 280, cacheKey: 'mps_public_news_v483_public_access_filter' });
 function invalidateMpsPublicNewsCache_() { removeMpsCacheBestEffort_(MPS_PUBLIC_NEWS.cacheKey,'public news teaser update'); }
