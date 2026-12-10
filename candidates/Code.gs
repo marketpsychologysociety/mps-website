@@ -2045,10 +2045,18 @@ function requireVipPortal_(session, label) {
 /** Pure checks are separated so the VIP gate can be regression-tested without Apps Script services. */
 function isVerifiedVipDatabaseState_(record, memberId, accessRows) {
   if (!Array.isArray(record) || record.length < 30 || !Array.isArray(accessRows)) return false;
-  const joinedAt = record[27], userId = String(record[28] || '').trim(), status = String(record[29] || '').trim();
-  if (status !== 'Aktif' || !(joinedAt instanceof Date) || !userId || !/^\d{3,20}$/.test(userId)) return false;
-  const matches=accessRows.filter(function(row) { return Array.isArray(row) && String(row[0] || '').toUpperCase() === String(memberId || '').toUpperCase() && String(row[1] || '') === userId && String(row[2] || '') === userId; });
-  return matches.length===1&&String(matches[0][6]||'')==='Aktif';
+  const memberKey=String(memberId||'').trim().toUpperCase();
+  const joinedAt=record[27],userId=String(record[28]||'').trim(),status=String(record[29]||'').trim();
+  if(!memberKey||status!=='Aktif'||!(joinedAt instanceof Date)||!userId||!/^\d{3,20}$/.test(userId))return false;
+  // Fail closed on ANY duplicate Member ID, even if only one row matches Telegram IDs.
+  const memberRows=accessRows.filter(function(row){
+    return Array.isArray(row)&&String(row[0]||'').trim().toUpperCase()===memberKey;
+  });
+  if(memberRows.length!==1)return false;
+  const accessRow=memberRows[0];
+  return String(accessRow[1]||'').trim()===userId&&
+    String(accessRow[2]||'').trim()===userId&&
+    String(accessRow[6]||'').trim()==='Aktif';
 }
 
 function isTelegramVipStatusActive_(status, isMember) {
