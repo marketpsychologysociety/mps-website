@@ -10,7 +10,7 @@ const definitions=new Set([...code.matchAll(/\bfunction\s+([A-Za-z_$][\w$]*)\s*\
 const calls=[...new Set([...html.matchAll(/\bapi\(\s*['"]([A-Za-z_$][\w$]*)['"]/g)].map(m=>m[1]))].sort();
 
 test('member self-service recovery is MT5-bound, Telegram-confirmed, rate-limited and never discloses Member ID to browser',()=>{
-  const body=name=>{const start=code.indexOf('function '+name+'(');const end=code.indexOf('\\nfunction ',start+1);assert.ok(start>=0&&end>start,'missing '+name);return code.slice(start,end);};
+  const body=name=>{const start=code.indexOf('function '+name+'(');const end=code.indexOf(String.fromCharCode(10)+'function ',start+1);assert.ok(start>=0&&end>start,'missing '+name);return code.slice(start,end);};
   const start=body('apiMemberRecoveryStart');
   const complete=body('apiMemberRecoveryComplete');
   assert.match(start,/findActiveMemberForRecovery_\(sheet,\s*mt5\)/);
@@ -714,7 +714,7 @@ test('Trading Journal sheet is provisioned and all direct APIs require verified 
 
 test('VIP entitlement validation rejects every duplicate VIP Access Member ID',()=>{
   const name='isVerifiedVipDatabaseState_';
-  const start=code.indexOf('function '+name+'('),end=code.indexOf('\\nfunction ',start+1);
+  const start=code.indexOf('function '+name+'('),end=code.indexOf(String.fromCharCode(10)+'function ',start+1);
   assert.ok(start>=0&&end>start,'VIP entitlement validator boundaries must exist');
   const context={Array,Date,String,Number,RegExp};
   runInNewContext(code.slice(start,end),context,{timeout:1000});
@@ -730,10 +730,10 @@ test('VIP entitlement validation rejects every duplicate VIP Access Member ID',(
 
 test('VIP journal reminders remain VIP-gated, rate-limited, and return exactly 20 structured items',()=>{
   const name='apiGetJournalReminders';
-  const start=code.indexOf('function '+name+'('),end=code.indexOf('\\nfunction ',start+1);
+  const start=code.indexOf('function '+name+'('),end=code.indexOf(String.fromCharCode(10)+'function ',start+1);
   assert.ok(start>=0&&end>start,'journal reminder API boundaries must exist');
   const body=code.slice(start,end);
-  assert.match(body,/requireVipPortal_\\(session,'Kata-Kata Menampar MPS'\\)/);
+  assert.ok(body.includes("requireVipPortal_(session,'Kata-Kata Menampar MPS')"));
   assert.ok(body.indexOf('requireVipPortal_')<body.indexOf('consumeRateLimit_'),'VIP authorization must precede rate limiting');
   const context={
     requireVipPortal_:()=>{throw new Error('VIP_TELEGRAM_MEMBERSHIP_REQUIRED');},
