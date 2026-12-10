@@ -762,3 +762,84 @@ test('VIP journal reminders remain VIP-gated, rate-limited, and return exactly 2
   assert.match(result.items[0].title,/MARKET TIDAK PEDULI/);
   assert.equal(result.auditWarning,'');
 });
+
+test('existing VIP restoration preflight is read-only and requires verified Telegram group membership',()=>{
+  const name='assertMpsExistingVipTelegramMember_';
+  const start=code.indexOf('function '+name+'('),end=code.indexOf(String.fromCharCode(10)+'function ',start+1);
+  assert.ok(start>=0&&end>start,'existing VIP Telegram preflight must exist');
+  const body=code.slice(start,end);
+  let fetchCalls=0,writeCalls=0;
+  const access={
+    getLastRow:()=>2,
+    getRange:(row,col,count,width)=>({getDisplayValues:()=>[['MPS-ABCDEF12','12345678','12345678','','','','Aktif']]})
+  };
+  const context={
+    PropertiesService:{getScriptProperties:()=>({getProperty:key=>key==='MPS_TELEGRAM_BOT_TOKEN'?'test-token':'-1001234567890'})},
+    getTelegramAccessSheet_:()=>access,
+    findTelegramAccessByMemberId_:()=>2,
+    isVerifiedVipDatabaseState_:()=>true,
+    UrlFetchApp:{fetch:(url,options)=>{fetchCalls++;assert.match(url,/api\.telegram\.org\/bottest-token\/getChatMember$/);assert.equal(options.method,'post');return {response:true};}},
+    parseTelegramResponse_:()=>({ok:true,result:{status:'member',is_member:true}}),
+    isTelegramVipStatusActive_:(status,isMember)=>status==='member'||isMember===true
+  };
+  runInNewContext(body,context,{timeout:1000});
+  const member=Array(30).fill('');member[28]='12345678';
+  assert.deepEqual({...context.assertMpsExistingVipTelegramMember_('MPS-ABCDEF12',member)},{verified:true,telegramUserId:'12345678',status:'member'});
+  assert.equal(fetchCalls,1);
+  assert.equal(writeCalls,0,'read-only preflight must not write VIP Access or Database Member');
+  const denied={...context,parseTelegramResponse_:()=>({ok:true,result:{status:'left',is_member:false}})};
+  runInNewContext(body,denied,{timeout:1000});
+  assert.throws(()=>denied.assertMpsExistingVipTelegramMember_('MPS-ABCDEF12',member),/belum terbukti menjadi anggota/);
+});
+
+test('GRANT_EXISTING requires Super Admin read-only preflight and never sends a new invite',()=>{
+  const name='apiAdminSetVipEntitlement';
+  const start=code.indexOf('function '+name+'('),end=code.indexOf(String.fromCharCode(10)+'function ',start+1);
+  assert.ok(start>=0&&end>start,'VIP entitlement API boundaries must exist');
+  const body=code.slice(start,end);
+  assert.ok(body.includes("requestedAction==='GRANT_EXISTING'"));
+  assert.ok(body.indexOf('assertMpsExistingVipTelegramMember_')<body.indexOf('LockService.getScriptLock()'),'existing-member Telegram preflight must run before entitlement writes');
+  const db={},entitlements={rows:[],appendRow(row){this.rows.push(row);},getRange(){return {setValues(){}};}};
+  const member=Array(30).fill('');member[0]='MPS-ABCDEF12';member[7]='Berhasil';
+  let preflightCalls=0,inviteCalls=0;
+  const context={
+    requireSuperAdmin_:()=>({role:'SUPER_ADMIN',actorId:'owner'}),
+    clean_:(v,n)=>String(v||'').trim().slice(0,n),
+    validDate_:()=>false,
+    getMemberSheet_:()=>db,
+    findUniqueMpsTransitionRow_:(sheet)=>sheet===db?2:0,
+    getMpsVipEntitlementsSheet_:()=>entitlements,
+    MPS_COL:{id:1,registrationStatus:8},
+    MPS:{headers:Array(30).fill('')},
+    MPS_VIP_ENTITLEMENTS:{headers:Array(8).fill('')},
+    memberHasActiveEntitlement_:()=>true,
+    assertMpsExistingVipTelegramMember_:()=>{preflightCalls++;},
+    LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
+    SpreadsheetApp:{flush(){}},
+    sheetText_:v=>v,
+    removeMpsCacheBestEffort_:()=>{},
+    sha256_:()=> 'a'.repeat(64),
+    ensureMpsVipEntitlementExpiryAutomation_:()=>{},
+    sendVipInvite_:()=>{inviteCalls++;return {ok:true,queued:true};},
+    recordMpsAudit_:()=>true,
+    safeErrorMessage_:e=>String(e),
+    console
+  };
+  context.getMemberSheet_=()=>({getRange:()=>({getValues:()=>[member]})});
+  runInNewContext(body,context,{timeout:1000});
+  const result=context.apiAdminSetVipEntitlement('admin-session','MPS-ABCDEF12','GRANT_EXISTING','',
+    'Pemulihan akun VIP lama yang sudah diverifikasi');
+  assert.equal(result.ok,true);
+  assert.equal(result.status,'Aktif');
+  assert.equal(result.telegramInviteSkipped,true);
+  assert.equal(result.inviteQueued,false);
+  assert.equal(preflightCalls,1);
+  assert.equal(inviteCalls,0,'GRANT_EXISTING must never call sendVipInvite_');
+  assert.equal(entitlements.rows.length,1);
+  const blocked={...context,assertMpsExistingVipTelegramMember_:()=>{throw new Error('Telegram preflight rejected');}};
+  blocked.getMpsVipEntitlementsSheet_=()=>({rows:[],appendRow(row){this.rows.push(row);}});
+  runInNewContext(body,blocked,{timeout:1000});
+  assert.throws(()=>blocked.apiAdminSetVipEntitlement('admin-session','MPS-ABCDEF12','GRANT_EXISTING','',
+    'Pemulihan akun VIP lama yang sudah diverifikasi'),/Telegram preflight rejected/);
+  assert.equal(blocked.getMpsVipEntitlementsSheet_().rows.length,0,'failed preflight must not write entitlement');
+});
