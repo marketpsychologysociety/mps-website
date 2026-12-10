@@ -10,7 +10,7 @@ const definitions=new Set([...code.matchAll(/\bfunction\s+([A-Za-z_$][\w$]*)\s*\
 const calls=[...new Set([...html.matchAll(/\bapi\(\s*['"]([A-Za-z_$][\w$]*)['"]/g)].map(m=>m[1]))].sort();
 
 test('member self-service recovery is MT5-bound, Telegram-confirmed, rate-limited and never discloses Member ID to browser',()=>{
-  const body=name=>{const start=code.indexOf('function '+name+'(');const end=code.indexOf('\\nfunction ',start+1);assert.ok(start>=0&&end>start,'missing '+name);return code.slice(start,end);};
+  const body=name=>{const start=code.indexOf('function '+name+'(');const end=code.indexOf(String.fromCharCode(10)+'function ',start+1);assert.ok(start>=0&&end>start,'missing '+name);return code.slice(start,end);};
   const start=body('apiMemberRecoveryStart');
   const complete=body('apiMemberRecoveryComplete');
   assert.match(start,/findActiveMemberForRecovery_\(sheet,\s*mt5\)/);
@@ -710,4 +710,55 @@ test('Trading Journal sheet is provisioned and all direct APIs require verified 
   for(const name of names)assert.throws(()=>context[name]('member-session',{}),/VIP_TELEGRAM_MEMBERSHIP_REQUIRED/,name+' must fail closed for non-VIP member sessions');
   assert.equal(sheetCalls,0,'unauthorized requests must not access the journal sheet');
   assert.equal(rateCalls,0,'VIP authorization must run before rate-limit accounting');
+});
+
+test('VIP entitlement validation rejects every duplicate VIP Access Member ID',()=>{
+  const name='isVerifiedVipDatabaseState_';
+  const start=code.indexOf('function '+name+'('),end=code.indexOf(String.fromCharCode(10)+'function ',start+1);
+  assert.ok(start>=0&&end>start,'VIP entitlement validator boundaries must exist');
+  const context={Array,Date,String,Number,RegExp};
+  runInNewContext(code.slice(start,end),context,{timeout:1000});
+  const record=Array(30).fill('');
+  record[27]=new Date();record[28]='12345678';record[29]='Aktif';
+  const access=['MPS-ABCDEF12','12345678','12345678','','','', 'Aktif'];
+  assert.equal(context.isVerifiedVipDatabaseState_(record,'MPS-ABCDEF12',[access]),true);
+  assert.equal(context.isVerifiedVipDatabaseState_(record,'MPS-ABCDEF12',[access,access]),false,'duplicate exact rows must fail closed');
+  const conflicting=['MPS-ABCDEF12','99999999','99999999','','','', 'Nonaktif'];
+  assert.equal(context.isVerifiedVipDatabaseState_(record,'MPS-ABCDEF12',[access,conflicting]),false,'a conflicting duplicate Member ID must fail closed');
+  assert.equal(context.isVerifiedVipDatabaseState_(record,'MPS-ABCDEF12',[]),false);
+});
+
+test('VIP journal reminders remain VIP-gated, rate-limited, and return exactly 20 structured items',()=>{
+  const name='apiGetJournalReminders';
+  const start=code.indexOf('function '+name+'('),end=code.indexOf(String.fromCharCode(10)+'function ',start+1);
+  assert.ok(start>=0&&end>start,'journal reminder API boundaries must exist');
+  const body=code.slice(start,end);
+  assert.ok(body.includes("requireVipPortal_(session,'Kata-Kata Menampar MPS')"));
+  assert.ok(body.indexOf('requireVipPortal_')<body.indexOf('consumeRateLimit_'),'VIP authorization must precede rate limiting');
+  const context={
+    requireVipPortal_:()=>{throw new Error('VIP_TELEGRAM_MEMBERSHIP_REQUIRED');},
+    consumeRateLimit_:()=>{throw new Error('RATE_LIMIT_SHOULD_NOT_RUN');},
+    sha256_:()=> 'a'.repeat(64),
+    recordMpsAudit_:()=>true
+  };
+  runInNewContext(body,context,{timeout:1000});
+  assert.throws(()=>context.apiGetJournalReminders('public-session'),/VIP_TELEGRAM_MEMBERSHIP_REQUIRED/);
+  let throttleArgs=null;
+  const vipContext={
+    requireVipPortal_:()=>({memberId:'MPS-ABCDEF12'}),
+    consumeRateLimit_:(...args)=>{throttleArgs=args;},
+    sha256_:()=> 'b'.repeat(64),
+    recordMpsAudit_:()=>true
+  };
+  runInNewContext(body,vipContext,{timeout:1000});
+  const result=vipContext.apiGetJournalReminders('verified-vip-session');
+  assert.equal(result.ok,true);
+  assert.equal(result.items.length,20);
+  assert.deepEqual(Object.keys(result.items[0]),['number','title','body','closing']);
+  assert.equal(result.items[0].number,1);
+  assert.equal(result.items[19].number,20);
+  assert.equal(throttleArgs[1],12);
+  assert.equal(throttleArgs[2],60);
+  assert.match(result.items[0].title,/MARKET TIDAK PEDULI/);
+  assert.equal(result.auditWarning,'');
 });
