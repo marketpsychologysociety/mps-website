@@ -1490,8 +1490,37 @@ function adminVerifyApplication_(session,applicationRef,action,note) {
   return result;
 }
 
+/**
+ * Read-only preflight for restoring entitlement to an EXISTING Telegram VIP.
+ * Requires a single verified VIP Access row and confirmed current group membership.
+ * Never creates/reissues an invite and never writes VIP Access or Database Member.
+ */
+function assertMpsExistingVipTelegramMember_(memberId, memberRecord) {
+  const props=PropertiesService.getScriptProperties();
+  const token=props.getProperty('MPS_TELEGRAM_BOT_TOKEN')||'';
+  const group=props.getProperty('MPS_TELEGRAM_VIP_CHAT_ID')||'';
+  if(!token||!group)throw new Error('Bot atau grup VIP belum dikonfigurasi; tidak ada perubahan entitlement.');
+  const access=getTelegramAccessSheet_(),row=findTelegramAccessByMemberId_(access,memberId);
+  if(!row)throw new Error('Baris VIP Access akun lama tidak ditemukan; pemulihan dibatalkan.');
+  const accessRows=access.getLastRow()>1?access.getRange(2,1,access.getLastRow()-1,7).getDisplayValues():[];
+  if(!isVerifiedVipDatabaseState_(memberRecord,memberId,accessRows))
+    throw new Error('Status VIP pada Database Member dan VIP Access tidak cocok atau belum aktif. Pemulihan dibatalkan.');
+  const telegramUserId=String(memberRecord[28]||'').trim();
+  let response;
+  try{
+    const http=UrlFetchApp.fetch('https://api.telegram.org/bot'+token+'/getChatMember',{
+      method:'post',payload:{chat_id:group,user_id:telegramUserId},muteHttpExceptions:true
+    });
+    response=parseTelegramResponse_(http);
+  }catch(err){throw new Error('Keanggotaan grup Telegram tidak dapat diverifikasi. Tidak ada perubahan entitlement.');}
+  const status=response&&response.ok&&response.result?String(response.result.status||''):'';
+  if(!response||!response.ok||!response.result||!isTelegramVipStatusActive_(status,response.result.is_member===true))
+    throw new Error('Akun belum terbukti menjadi anggota grup VIP Telegram. Pemulihan entitlement dibatalkan tanpa membuat undangan baru.');
+  return {verified:true,telegramUserId:telegramUserId,status:status};
+}
+
 function apiAdminSetVipEntitlement(session, memberId, decision, expiresAtText, reason) {
-  const admin=requireSuperAdmin_(session),memberKey=clean_(memberId,40).toUpperCase(),action=String(decision||'').trim().toUpperCase(),note=clean_(reason,400);
+  const admin=requireSuperAdmin_(session),memberKey=clean_(memberId,40).toUpperCase(),requestedAction=String(decision||'').trim().toUpperCase(),existingMemberGrant=requestedAction==='GRANT_EXISTING',action=existingMemberGrant?'GRANT':requestedAction,note=clean_(reason,400);
   if(!/^MPS-(?:[A-F0-9]{8}|[A-F0-9]{10})$/.test(memberKey))throw new Error('ID Member tidak valid.');
   if(!['GRANT','REVOKE'].includes(action))throw new Error('Keputusan hak VIP tidak valid.');
   if(!note)throw new Error('Alasan pemberian atau pencabutan hak VIP wajib dicatat.');
@@ -1507,6 +1536,7 @@ function apiAdminSetVipEntitlement(session, memberId, decision, expiresAtText, r
   if(!memberRow)throw new Error('Member tidak ditemukan.');
   const member=db.getRange(memberRow,1,1,MPS.headers.length).getValues()[0];
   if(String(member[MPS_COL.registrationStatus-1])!=='Berhasil'||!memberHasActiveEntitlement_(member))throw new Error('Hak VIP hanya dapat diberikan kepada member MPS yang keanggotaannya aktif dan tervalidasi.');
+  if(existingMemberGrant)assertMpsExistingVipTelegramMember_(memberKey,member);
   const lock=LockService.getScriptLock();lock.waitLock(15000);
   let row=0,before=null,now=new Date();
   try{
@@ -1534,7 +1564,8 @@ function apiAdminSetVipEntitlement(session, memberId, decision, expiresAtText, r
   let followup={ok:true},expiryAutomationWarning='';
   if(action==='GRANT'){
     if(expiry){try{ensureMpsVipEntitlementExpiryAutomation_();}catch(e){expiryAutomationWarning='Jadwal pencabutan otomatis untuk tanggal kedaluwarsa gagal dipasang; akses API tetap akan ditolak saat masa berlaku habis. Super Admin perlu memeriksa trigger.';}}
-    try{followup=sendVipInvite_(memberKey);}catch(e){followup={ok:false,error:safeErrorMessage_(e)};}
+    if(existingMemberGrant){followup={ok:true,alreadyJoined:true,queued:false};}
+    else{try{followup=sendVipInvite_(memberKey);}catch(e){followup={ok:false,error:safeErrorMessage_(e)};}}
     if(followup.ok&&followup.queued){try{runMpsVipFollowupQueue_(5);}catch(e){console.error('VIP grant invite queue deferred: '+safeErrorMessage_(e));}}
   }else{
     try{
@@ -1548,7 +1579,7 @@ function apiAdminSetVipEntitlement(session, memberId, decision, expiresAtText, r
     }catch(e){followup={ok:false,error:safeErrorMessage_(e)};}
   }
   const auditWritten=recordMpsAudit_(admin.role,admin.actorId,'VIP_ENTITLEMENT_'+action,memberKey,'SUCCESS',note);
-  return {ok:true,status:action==='GRANT'?'Aktif':'Dicabut',inviteQueued:!!followup.queued,followupOk:followup.ok!==false,followupError:followup.error||'',expiryAutomationWarning:expiryAutomationWarning,auditWarning:auditWritten?'':'Penulisan audit log tidak dapat dikonfirmasi.'};
+  return {ok:true,status:action==='GRANT'?'Aktif':'Dicabut',inviteQueued:!!followup.queued,followupOk:followup.ok!==false,followupError:followup.error||'',telegramInviteSkipped:existingMemberGrant,expiryAutomationWarning:expiryAutomationWarning,auditWarning:auditWritten?'':'Penulisan audit log tidak dapat dikonfirmasi.'};
 }
 
 function ensureMpsVipEntitlementExpiryAutomation_() {
