@@ -799,8 +799,8 @@ test('GRANT_EXISTING requires Super Admin read-only preflight and never sends a 
   const body=code.slice(start,end);
   assert.ok(body.includes("requestedAction==='GRANT_EXISTING'"));
   assert.ok(body.indexOf('assertMpsExistingVipTelegramMember_')<body.indexOf('LockService.getScriptLock()'),'existing-member Telegram preflight must run before entitlement writes');
-  const db={},entitlements={rows:[],appendRow(row){this.rows.push(row);},getRange(){return {setValues(){}};}};
   const member=Array(30).fill('');member[0]='MPS-ABCDEF12';member[7]='Berhasil';
+  const db={getRange:()=>({getValues:()=>[member]})},entitlements={rows:[],appendRow(row){this.rows.push(row);},getRange(){return {setValues(){}};}};
   let preflightCalls=0,inviteCalls=0;
   const context={
     requireSuperAdmin_:()=>({role:'SUPER_ADMIN',actorId:'owner'}),
@@ -825,7 +825,6 @@ test('GRANT_EXISTING requires Super Admin read-only preflight and never sends a 
     safeErrorMessage_:e=>String(e),
     console
   };
-  context.getMemberSheet_=()=>({getRange:()=>({getValues:()=>[member]})});
   runInNewContext(body,context,{timeout:1000});
   const result=context.apiAdminSetVipEntitlement('admin-session','MPS-ABCDEF12','GRANT_EXISTING','',
     'Pemulihan akun VIP lama yang sudah diverifikasi');
