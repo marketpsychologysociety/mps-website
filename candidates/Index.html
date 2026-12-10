@@ -222,6 +222,12 @@
         <div class="divider" style="height:1px;background:var(--line);margin:20px 0"></div>
         <div class="item-top"><h3>Riwayat Jurnal Saya</h3><span id="journalCountNote" class="muted" style="font-size:11px"></span></div>
         <div id="mpsJournalEntries" class="list" style="margin-top:12px"><div class="muted">Memuat jurnal...</div></div>
+        <div class="divider" style="height:1px;background:var(--line);margin:20px 0"></div>
+        <section id="journalRemindersPanel" aria-labelledby="journalRemindersTitle">
+          <div class="eyebrow">MPS MENTAL DISCIPLINE</div><h3 id="journalRemindersTitle">20 Kata-Kata Menampar MPS</h3>
+          <p class="muted" style="font-size:12px">Pengingat keras untuk menjaga disiplin, risiko, dan kendali emosi. Konten ini hanya dimuat setelah backend memverifikasi akses VIP.</p>
+          <div id="journalRemindersList" class="list" style="margin-top:12px"><p class="muted">Memuat pengingat VIP...</p></div>
+        </section>
       </div>
       <div class="panel hidden" id="journalAdminPreview"><div class="eyebrow">ADMIN READ-ONLY PREVIEW</div><h3>Template Trading Journal</h3><p class="muted" style="font-size:12px">Preview ini menampilkan struktur form tanpa membuka catatan pribadi member.</p><div id="journalAdminFields" class="list"></div></div>
     </section>
@@ -699,6 +705,22 @@
       });
       $('journalCountNote').textContent=String(total||0)+' catatan'+(truncated?' · daftar dipotong pada batas tampilan':'');
     }
+    function renderJournalReminders(items){
+      const host=$('journalRemindersList');host.replaceChildren();
+      (items||[]).forEach(item=>{
+        const card=document.createElement('details');card.className='panel';card.style.marginBottom='10px';
+        const summary=document.createElement('summary');summary.style.cursor='pointer';summary.style.fontWeight='700';summary.textContent=String(item.number)+'. '+item.title;
+        const body=document.createElement('p');body.style.whiteSpace='pre-line';body.style.marginTop='12px';body.textContent=item.body;
+        const closing=document.createElement('p');closing.style.whiteSpace='pre-line';closing.style.fontWeight='700';closing.style.marginTop='10px';closing.textContent=item.closing;
+        card.append(summary,body,closing);host.append(card);
+      });
+      if(!(items||[]).length){const p=document.createElement('p');p.className='muted';p.textContent='Belum ada pengingat yang tersedia.';host.append(p);}
+    }
+    async function loadJournalReminders(){
+      const host=$('journalRemindersList');host.replaceChildren();const loading=document.createElement('p');loading.className='muted';loading.textContent='Memuat pengingat VIP...';host.append(loading);
+      try{const r=await api('apiGetJournalReminders',state.memberSession);renderJournalReminders(r.items||[]);}
+      catch(e){host.replaceChildren();const p=document.createElement('p');p.className='muted';p.textContent='Pengingat VIP belum dapat dimuat: '+e.message;host.append(p);}
+    }
     function editTradingJournal(entry){
       const form=$('mpsTradingJournalForm');state.editingJournalId=entry.journalId;form.elements.journalId.value=entry.journalId;form.elements.clientRequestId.value='';
       ['tradeDate','instrument','direction','session','entryPrice','stopLoss','takeProfit','riskPercent','setupReason','emotion','result','lesson'].forEach(k=>{form.elements[k].value=entry[k]==null?'':entry[k]});
@@ -715,7 +737,7 @@
       if(!state.memberSession){$('journalLockedPanel').classList.remove('hidden');return;}
       $('journalLockedPanel').classList.add('hidden');
       if(!$('mpsTradingJournalForm').elements.clientRequestId.value&&!state.editingJournalId)resetTradingJournalForm();
-      try{const r=await api('apiGetTradingJournal',state.memberSession);$('journalMemberPanel').classList.remove('hidden');renderTradingJournal(r.entries||[],r.total||0,r.truncated);if(r.auditWarning)showNotice($('journalFormNotice'),r.auditWarning,'error');else $('journalFormNotice').classList.add('hidden');}
+      try{const r=await api('apiGetTradingJournal',state.memberSession);$('journalMemberPanel').classList.remove('hidden');renderTradingJournal(r.entries||[],r.total||0,r.truncated);await loadJournalReminders();if(r.auditWarning)showNotice($('journalFormNotice'),r.auditWarning,'error');else $('journalFormNotice').classList.add('hidden');}
       catch(e){$('journalMemberPanel').classList.add('hidden');$('journalLockedPanel').classList.remove('hidden');$('journalLockedPanel').querySelector('strong').textContent='🔒 Akses Trading Journal belum aktif.';$('journalLockedPanel').querySelector('p').textContent=e.message+' Hak VIP harus diberikan secara terpisah dan diverifikasi oleh backend.';}
     }
     async function deleteTradingJournal(id,button){
