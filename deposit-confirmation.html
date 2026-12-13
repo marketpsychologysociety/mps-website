@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Informasi konfirmasi setoran dan verifikasi akun untuk calon anggota Market Psychology Society.">
+  <meta name="theme-color" content="#070912">
+    <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MPS">
+  <link rel="apple-touch-icon" href="./assets/mps-app-icon-512.png">
+<title>Konfirmasi Setoran | Market Psychology Society</title>
+  <link rel="icon" href="assets/favicon.svg?v=20261104-2" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css?v=mps-home-design1-20261118e">
+</head>
+<body>
+<nav class="navbar" aria-label="Navigasi utama">
+  <a href="index.html" class="nav-brand"><img src="assets/logo.svg?v=20261104-2" alt=""><span><strong>Market Psychology Society</strong><small>MPS · DISIPLIN DI ATAS IMPULS</small></span></a>
+  <button class="nav-toggle" id="navToggle" aria-label="Buka menu" aria-expanded="false" aria-controls="navLinks">☰</button>
+  <ul class="nav-links" id="navLinks"><li><a href="index.html">Home</a></li><li><a href="heatmap.html">Market Pulse</a></li><li><a href="member-portal.html">Signal Center</a></li><li><a href="system.html">Market Analysis</a></li><li><a href="announcements.html">Market News</a></li><li><a href="announcements.html">Economic Calendar</a></li><li><a href="education.html">Learning Center</a></li><li><a href="education.html">Trading Psychology</a></li><li><a href="system.html">Trading Tools</a></li><li><a href="member-portal.html">Community</a></li><li><a href="membership.html">Membership</a></li><li><a href="rebate.html">Exness IB &amp; Rebate</a></li><li><a class="mps-nav-login" href="member-portal.html">Masuk Member</a></li><li><button class="nav-join pwa-install-btn" id="installMpsApp" type="button" hidden>Pasang Aplikasi MPS</button></li></ul>
+</nav>
+<header class="page-head">
+  <div class="eyebrow">VERIFIKASI ANGGOTA</div>
+  <h1>Konfirmasi Setoran</h1>
+  <p>Pengiriman data setoran dan bukti transaksi hanya dilakukan melalui Portal Resmi MPS.</p>
+</header>
+<section><div class="container">
+  <div class="notice" style="margin-bottom:18px">
+    <strong>Deposit pertama minimum untuk jalur Active IB: Rp500.000.</strong> Setoran di atas nominal tersebut diperbolehkan. Dana harus masuk ke akun perdagangan milik Anda yang telah terhubung di bawah IB MPS; setoran bukan biaya pendaftaran dan tidak dibayarkan kepada MPS.
+  </div>
+  <div class="card">
+    <h2>Siapkan informasi berikut</h2>
+    <ul>
+      <li>kode referensi pengajuan yang diperoleh setelah mengirim pendaftaran.</li>
+      <li>Nama sesuai akun perdagangan dan nomor masuk MT5 (bukan kata sandi).</li>
+      <li>Jenis akun, nominal dan tanggal setoran.</li>
+      <li>Bukti transaksi berupa JPG, PNG, atau WEBP maksimal 5 MB. Tutupi informasi pribadi yang tidak diperlukan.</li>
+    </ul>
+    <p>Setelah mengirim konfirmasi, hubungkan akun Telegram melalui tautan verifikasi sementara yang diberikan sistem. Admin akan memeriksa kesesuaian data sebelum menyetujui pengajuan.</p>
+    <a class="btn btn-gold mt-3" href="member-portal.html">Buka Portal Konfirmasi Setoran</a>
+  </div>
+  <div class="notice mt-3"><strong>Perlindungan akun:</strong> Jangan pernah mengirim kata sandi MT5, investor kata sandi, OTP, PIN, kode pemulihan, atau memberikan akses jarak jauh. MPS hanya meminta data identifikasi yang dijelaskan di atas.</div>
+  <p class="muted" style="font-size:12px;margin-top:16px">Dengan melanjutkan proses, pengguna menyatakan telah membaca <a href="terms.html">Syarat &amp; Ketentuan</a> dan <a href="privacy.html">Kebijakan Privasi</a>.</p>
+</div></section>
+<footer class="footer">
+  <div class="footer-brand" data-brand="name">Market Psychology Society</div><div class="footer-tag" data-brand="tagline">DISIPLIN DI ATAS IMPULS</div><div class="footer-quote">“Disiplin Dahulu. Bertahan Selalu.”</div>
+  <div class="footer-links"><a href="index.html">Beranda</a><a href="about.html">Tentang</a><a href="membership.html">Keanggotaan</a><a href="rebate.html">Pengembalian Komisi</a><a href="member-portal.html">Portal Anggota</a><a href="terms.html">S&amp;K</a><a href="privacy.html">Privasi</a><a href="contact.html">Kontak</a></div>
+  <p class="footer-disclaimer">MPS merupakan komunitas edukasi dan diskusi perdagangan independen. Materi ditujukan untuk edukasi, bukan rekomendasi investasi. Perdagangan Forex dan emas memiliki risiko tinggi dan tidak ada jaminan keuntungan.</p>
+  <div class="footer-copy" id="year">© 2026 Market Psychology Society. Hak cipta dilindungi.</div>
+</footer>
+<script src="config.js"></script><script src="js/main.js"></script>
+<script>(()=>{const b=document.getElementById('installMpsApp');const st=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{}));if(!b||st())return;let p=null;const u=navigator.userAgent||'',a=/iPhone|iPad|iPod/i.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(a){b.hidden=false;b.addEventListener('click',()=>alert('Untuk memasang MPS di iPhone/iPad:\n1. Buka MPS melalui Safari.\n2. Tekan Bagikan.\n3. Pilih Tambahkan ke Layar Utama/Tambahkan ke Layar Utama.\n4. Tekan Add/Tambahkan.'));}addEventListener('beforeinstallprompt',e=>{e.preventDefault();p=e;b.hidden=false;});b.addEventListener('click',async()=>{if(a)return;if(!p){alert('Buka menu browser lalu pilih Pasang aplikasi atau Tambahkan ke layar utama jika opsi tersedia.');return;}p.prompt();try{const c=await p.userChoice;if(c&&c.outcome==='accepted')b.hidden=true;}catch(_){}p=null;});addEventListener('appinstalled',()=>{b.hidden=true;p=null;});})();</script>
+</body>
+</html>
