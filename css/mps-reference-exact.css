@@ -80,7 +80,7 @@ body:has(.mps-home-hero) .mps-reference-vip{order:7!important;display:flex!impor
 .mps-reference-vip-message{color:#f1f2f6;font-size:11px;line-height:1.45}
 .mps-reference-vip-divider{height:30px;width:1px;background:#ffffff55}
 .mps-reference-vip-motto{color:#f5f6fb;font-size:12px;font-style:italic;white-space:nowrap}
-.mps-reference-live{margin-left:auto;padding:6px 13px;border-radius:30px;background:var(--ref-pink);color:#fff;font-size:10px;font-weight:950;box-shadow:0 0 15px #ff28d7aa}
+.mps-reference-live{margin-left:auto;padding:6px 13px;border-radius:30px;background:var(--ref-pink);color:#111827;font-size:10px;font-weight:950;box-shadow:0 0 15px #ff28d7aa}
 body:has(.mps-home-hero) .mps-master-latest,body:has(.mps-home-hero) .mps-membership-options,body:has(.mps-home-hero) .mps-final-cta{order:8!important}
 body:has(.mps-home-hero) .mps-master-latest{padding:22px 0!important}
 body:has(.mps-home-hero) .mps-home-activity{background:transparent!important}
