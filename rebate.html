@@ -35,17 +35,6 @@
 <li><a class="mps-nav-login" href="member-portal.html">Masuk Member</a></li>
 <li><button class="nav-join pwa-install-btn" id="installMpsApp" type="button" hidden>Pasang Aplikasi MPS</button></li></ul>
 </nav>
-<div class="mps-ticker demo-ticker" data-mps-demo-ticker aria-label="Contoh running text pengumuman, data demonstrasi">
-  <span class="ticker-live"><i></i> CONTOH</span>
-  <div class="ticker-window"><div class="ticker-track">
-    <span>CONTOH: Pengumuman penting MPS akan ditampilkan di sini</span><b>✦</b>
-    <span>CONTOH: Informasi pemeliharaan resmi akan ditampilkan setelah dipublikasikan</span><b>✦</b>
-    <span>CONTOH: Pengumuman pemenang hanya setelah hasil diverifikasi</span>
-  </div></div>
-  <button class="ticker-toggle" type="button" aria-pressed="false">Jeda</button>
-</div>
-
-
 <header class="page-head">
   <div class="eyebrow">Program Pengembalian Komisi</div>
   <h1>Pengembalian Komisi MPS</h1>
@@ -62,24 +51,24 @@
     </div>
 
     <h2>Hubungan IB dan Transparansi</h2>
-    <p>MPS bertindak sebagai Introducing Pialang (IB) Exness dan dapat menerima komisi dari aktivitas transaksi akun yang terdaftar di bawah IB MPS, sesuai ketentuan pialang. Untuk saat ini Exness adalah pialang mitra MPS. MPS dapat menambahkan pialang mitra lain di kemudian hari; setiap perubahan akan diumumkan secara terbuka. Hubungan IB ini merupakan bagian dari model pendanaan MPS dan perlu dipahami oleh setiap anggota.</p>
-    <p>MPS menyediakan jalur Reguler Rp100.000 per bulan melalui QRIS MPS, tanpa kewajiban IB. Jalur Active IB bebas iuran bulanan selama akun terhubung di bawah IB MPS dan memenuhi ketentuan; deposit pertama minimal Rp500.000 dilakukan ke akun Exness milik anggota, bukan kepada MPS.</p>
+    <p>MPS bertindak sebagai Introducing Broker (IB) Exness dan dapat menerima komisi dari aktivitas transaksi akun yang terdaftar di bawah IB MPS, sesuai ketentuan pialang. Untuk saat ini Exness adalah pialang mitra MPS. MPS dapat menambahkan pialang mitra lain di kemudian hari; setiap perubahan akan diumumkan secara terbuka. Hubungan IB ini merupakan bagian dari model pendanaan MPS dan perlu dipahami oleh setiap anggota.</p>
+    <p>MPS menyediakan jalur Reguler Rp100.000 per bulan tanpa kewajiban menggunakan IB Exness. Pembayaran hanya melalui QRIS resmi setelah kanal tersedia dan diumumkan. Jalur Active IB bebas iuran bulanan selama akun terhubung di bawah IB MPS, statusnya terverifikasi aktif, dan seluruh ketentuan dipenuhi. Deposit pertama minimal Rp500.000 untuk jalur Active IB masuk ke akun Exness milik anggota, bukan kepada MPS.</p>
 
-    <h2>Transparansi Integrasi API Exness</h2>
+    <h2>Status Data dan Transparansi</h2>
     <div class="notice" role="status" aria-live="polite">
       <strong>Status koneksi data:</strong> BELUM TERHUBUNG / MENUNGGU AKSES API MITRA.
       Halaman ini belum menerima data pengembalian komisi langsung per akun dari Exness. Karena itu MPS tidak menampilkan angka volume, pengembalian komisi personal, atau status pembayaran seolah-olah sudah tersinkron.
     </div>
-    <p>MPS sedang menyiapkan integrasi melalui <strong>API Kemitraan Exness (Exness Partnership API)</strong> (bukan Perdagangan API). Integrasi dirancang hanya-baca dengan izin minimum <code>partnership.all:read</code>. Kunci API dan kunci penandatanganan hanya boleh disimpan di sistem sisi server; tidak akan ditanam di halaman website, aplikasi peramban, atau dikirim kepada anggota.</p>
-    <p>Setelah akses mitra, pemetaan akun, dan rekonsiliasi dinyatakan valid, area <strong>Pengembalian Komisi Saya</strong> akan menampilkan data milik anggota yang sedang masuk saja: nomor akun yang sudah dicocokkan secara unik, volume transaksi, dasar imbalan mitra (terpisah dari hak pengembalian komisi anggota), alokasi pengembalian komisi, periode sumber, waktu sinkronisasi terakhir, serta rincian kelompok pemrosesan (batch), baris pengembalian komisi, dan pembayaran.</p>
+    <p>MPS belum terhubung ke data kemitraan Exness secara langsung. Karena itu, angka volume, saldo pengembalian komisi personal, dan status pembayaran tidak akan ditampilkan sebagai data resmi sebelum akses mitra, pencocokan akun, dan pemeriksaan data selesai. Informasi akses sistem dan kredensial keamanan tidak dipublikasikan pada halaman ini.</p>
+    <p>Jika kelak tersedia dan telah diverifikasi, informasi pengembalian komisi akan ditampilkan secara terbatas untuk anggota yang bersangkutan, disertai periode data dan waktu pembaruan. Data yang belum cocok atau belum terverifikasi tidak akan dianggap sebagai saldo yang dapat dibayarkan.</p>
     <ul>
       <li><strong>Menunggu / Diproses:</strong> masih diproses, bukan pembayaran selesai.</li>
       <li><strong>Telah Diproses:</strong> kelompok pemrosesan (batch) selesai diproses; belum otomatis berarti semua baris sudah dibayar.</li>
       <li><strong>Dibayar:</strong> hanya ditampilkan jika baris pengembalian komisi dan bukti pembayaran terkait cocok.</li>
       <li><strong>Ditolak / Galat / Perlu Rekonsiliasi:</strong> ditampilkan terpisah dan tidak dihitung sebagai dana yang sudah diterima anggota.</li>
     </ul>
-    <p><strong>Dokumentasi teknis resmi:</strong> <a href="https://www.exness-api.com/reference/partnership/exness-partner-api" target="_blank" rel="noopener noreferrer">Dokumentasi API Kemitraan Exness</a>. Dokumentasi resmi tersebut menjelaskan ruang lingkup API kemitraan. MPS belum mengklaim memiliki akses API atau telah memproses pembayaran pengembalian komisi. API adalah sarana baca data mitra; bukan bukti bahwa MPS telah memperoleh akses atau bahwa suatu pengembalian komisi telah dibayarkan.</p>
-    <p><strong>Batasan yang perlu diketahui:</strong> dokumentasi API saat ini menyatakan tidak menyediakan operasi untuk menyetujui/menolak pengembalian komisi atau mengulang pembayaran. Karena itu MPS tidak akan menjanjikan kontrol pembayaran melalui API, dan status <em>Telah Diproses</em> tidak akan disamakan dengan <em>Dibayar</em>.</p>
+    <p><strong>Catatan transparansi:</strong> MPS tidak mengklaim telah memperoleh akses data kemitraan Exness atau telah memproses pembayaran pengembalian komisi otomatis. Informasi hanya akan diumumkan sebagai data terverifikasi setelah sumber dan pencocokannya dapat diperiksa.</p>
+    <p><strong>Perbedaan status:</strong> status diproses tidak otomatis berarti dana telah dibayarkan. Status dibayar hanya dapat dinyatakan setelah pembayaran terkait benar-benar diverifikasi.</p>
     <p>Jika data Exness terlambat, tidak lengkap, atau nomor akun belum dapat dicocokkan secara unik, MPS akan menandainya sebagai belum terverifikasi dan tidak membuat estimasi seolah-olah merupakan angka resmi pialang. Anggota dapat meminta penjelasan perhitungan melalui Admin MPS.</p>
 
     <h2>Bagaimana Pengembalian Komisi Dihitung?</h2>
