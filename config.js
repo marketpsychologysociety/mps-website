@@ -22,8 +22,8 @@ window.MPS_CONFIG = {
   },
   webApp: { endpoint: "https://script.google.com/macros/s/AKfycbxTv22eh7ZMxhWDU9_9MLsvsnw0lAg0cNdB8zy2BsHaLg5s3yxvBItkPHLhRZQVD_It/exec" },
   publicCenter: {
-    // Keep disabled until the isolated Apps Script candidate is deployed and runtime-tested.
-    enabled: false
+    // Public Center is enabled for public-facing market/news data only; member and VIP APIs remain separately gated.
+    enabled: true
   },
   form: {
     endpoint: "",
