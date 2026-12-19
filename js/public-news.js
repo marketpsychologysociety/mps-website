@@ -44,16 +44,30 @@ function render(items){
   grid.append(card);
  });
 }
+let loading=false,lastLoadedAt=null;
+const refreshBtn=document.getElementById('nrRefreshBtn'),refreshTime=document.getElementById('nrRefreshTime');
+function setRefreshState(active,label){
+ if(refreshBtn){refreshBtn.disabled=active;refreshBtn.textContent=active?'↻ MEMUAT BERITA…':'↻ REFRESH BERITA';refreshBtn.style.opacity=active?'.65':'1';refreshBtn.setAttribute('aria-busy',active?'true':'false')}
+ if(label&&refreshTime)refreshTime.textContent=label;
+}
 async function load(){
- if(!endpoint){status.textContent='Endpoint berita publik belum dikonfigurasi.';return}
+ if(loading)return;loading=true;setRefreshState(true,'Menghubungi sumber berita publik…');
+ if(!endpoint){status.textContent='Endpoint berita publik belum dikonfigurasi.';setRefreshState(false,'Feed belum dikonfigurasi');loading=false;return}
  try{
   const url=new URL(endpoint);url.searchParams.set('publicNews','1');url.searchParams.set('_',String(Date.now()));
   const response=await fetch(url.href,{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',redirect:'follow'});
-  if(!response.ok)throw new Error('Feed tidak tersedia.');
+  if(!response.ok)throw new Error('HTTP '+response.status);
   const data=JSON.parse(await response.text());
   if(!data||data.ok!==true||!Array.isArray(data.news))throw new Error('Format teaser tidak valid.');
   render(data.news);
- }catch(error){status.textContent='Teaser berita belum dapat dimuat saat ini. Coba muat ulang halaman atau periksa sumber resmi di bawah.';}
+  lastLoadedAt=new Date();
+  setRefreshState(false,'Diperbarui: '+lastLoadedAt.toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'})+' WIB');
+ }catch(error){
+  status.textContent='Berita belum dapat dimuat. Periksa koneksi atau coba Refresh Berita kembali.';
+  setRefreshState(false,lastLoadedAt?'Gagal refresh · data terakhir '+lastLoadedAt.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})+' WIB':'Sumber berita belum tersedia');
+ }finally{loading=false}
 }
+refreshBtn?.addEventListener('click',load);
+
 load();
 })();
