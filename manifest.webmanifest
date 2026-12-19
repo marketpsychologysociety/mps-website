@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Market Psychology Society",
-  "short_name": "MPS",
-  "description": "Market Psychology Society — Disiplin di Atas Impuls.",
+  "name": "GARUDA-X — Trading Indonesia",
+  "short_name": "GARUDA-X",
+  "description": "GARUDA-X Trading Indonesia — Powered by Market Psychology Society.",
   "lang": "id-ID",
   "start_url": "./index.html?source=pwa",
   "scope": "./",
@@ -12,21 +12,22 @@
   "theme_color": "#070912",
   "icons": [
     {
-      "src": "./assets/mps-app-icon.svg",
-      "sizes": "192x192",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    },
-    {
-      "src": "./assets/mps-app-icon.svg",
+      "src": "./assets/file_0000000067b88211a126693220225fcc.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./assets/mps-app-icon-512.png",
+      "src": "./assets/file_0000000067b88211a126693220225fcc.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/file_0000000067b88211a126693220225fcc.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     }
-  ]}
+  ]
+}
