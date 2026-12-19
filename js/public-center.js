@@ -70,7 +70,7 @@
       const unsafeIdentity = /(?:[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|\b\+?\d[\d ()-]{5,}\b|\b(?:MT5|LOGIN)\s*[:#-]?\s*\d{4,}\b|@[A-Z0-9_]{5,32}\b|\b(?:TELEGRAM\s*(?:ID|USERNAME|USER(?:NAME)?)|TG\s*ID)\s*[:#=-]?\s*@?[A-Z0-9_]{3,32}\b|\bMPS-(?:APP-)?[A-F0-9]{8,20}\b|https?:\/\/|www\.|\b(?:RP|IDR)\s*[\d.,]+)/i;
       const eventText = safeText(item.PublicText, 120).trim();
       if (memberName && memberName.length <= 100 && !unsafeIdentity.test(memberName)) {
-        items.push(memberName + (eventText ? " — " + eventText : " bergabung ke MPS VIP Community"));
+        items.push(memberName + (eventText ? " — " + eventText : " bergabung ke GARUDA-X VIP Community"));
       }
     });
     data.announcements.filter(item => {
@@ -79,7 +79,7 @@
     }).slice(0, 12).forEach(item => {
       const category = String(item.Category || "").toLowerCase();
       if (/winner|pemenang/.test(category)) {
-        items.push("Pengumuman pemenang MPS telah diverifikasi dan dipublikasikan.");
+        items.push("Pengumuman pemenang GARUDA-X telah diverifikasi dan dipublikasikan.");
         return;
       }
       const title = safeText(item.Title, 180).trim();
@@ -101,9 +101,9 @@
       }
     });
     const label = ticker.querySelector(".ticker-live");
-    if (label) label.textContent = "MPS UPDATE";
+    if (label) label.textContent = "GARUDA-X UPDATE";
     ticker.classList.remove("demo-ticker");
-    ticker.setAttribute("aria-label", "Running text pengumuman resmi MPS");
+    ticker.setAttribute("aria-label", "Running text pengumuman resmi GARUDA-X");
     track.style.animationDuration = Math.max(10, Math.min(120, Number(data.tickerSettings.speed) || 34)) + "s";
     ticker.hidden = false;
   };
@@ -134,7 +134,7 @@
       date.textContent = "PENGUMUMAN RESMI";
       top.append(tag, date);
       const heading = document.createElement("h3");
-      heading.textContent = safeText(row.Title, 180) || "Pengumuman MPS";
+      heading.textContent = safeText(row.Title, 180) || "Pengumuman GARUDA-X";
       const body = document.createElement("p");
       body.textContent = safeText(row.Body, 900) || "Detail pengumuman belum tersedia.";
       const button = document.createElement("button");

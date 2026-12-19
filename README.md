@@ -1,4 +1,4 @@
-# Market Psychology Society - Situs Publik
+# GARUDA-X - Situs Publik
 
 Repositori ini hanya berisi file situs statis yang aman dipublikasikan (HTML, CSS, JavaScript, dan aset).
 

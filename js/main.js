@@ -54,8 +54,8 @@
     } else if (key === "whatsapp" && cfg.links && cfg.links.telegram) {
       // Avoid a dead "#" contact button when WhatsApp has not been configured.
       link.href = cfg.links.telegram;
-      link.setAttribute("aria-label", "Hubungi MPS melalui Telegram");
-      link.title = "Hubungi MPS melalui Telegram";
+      link.setAttribute("aria-label", "Hubungi GARUDA-X melalui Telegram");
+      link.title = "Hubungi GARUDA-X melalui Telegram";
     }
   });
   document.querySelectorAll("[data-rebate='max']").forEach(el => {
@@ -65,15 +65,15 @@
     el.textContent = (cfg.rebate && cfg.rebate.disclaimer) || "";
   });
   document.querySelectorAll("[data-brand='name']").forEach(el => {
-    el.textContent = (cfg.brand && cfg.brand.name) || "Market Psychology Society";
+    el.textContent = (cfg.brand && cfg.brand.name) || "GARUDA-X";
   });
   document.querySelectorAll("[data-brand='tagline']").forEach(el => {
     el.textContent = (cfg.brand && cfg.brand.tagline) || "DISIPLIN DI ATAS IMPULS";
   });
   const year = document.getElementById("year");
-  if (year) year.textContent = `© ${new Date().getFullYear()} ${(cfg.brand && cfg.brand.name) || "Market Psychology Society"}. Hak cipta dilindungi.`;
+  if (year) year.textContent = `© ${new Date().getFullYear()} ${(cfg.brand && cfg.brand.name) || "GARUDA-X"}. Hak cipta dilindungi.`;
 })();
-// MPS AUTOMATIC IMAGE SLIDER
+// GARUDA-X AUTOMATIC IMAGE SLIDER
 document.addEventListener("DOMContentLoaded", function () {
   const slider = document.getElementById("mpsSlider");
   if (!slider) return;
@@ -125,7 +125,7 @@ document.addEventListener("DOMContentLoaded", function () {
   startAuto();
 });
 
-// MPS tactile click feedback: ripple originates from the real pointer/touch location (no fake cursor).
+// GARUDA-X tactile click feedback: ripple originates from the real pointer/touch location (no fake cursor).
 (() => {
   const selector = '.btn, button, .nav-join, .pwa-install-btn';
   const addRipple = (target, x, y) => {
@@ -155,7 +155,7 @@ document.addEventListener("DOMContentLoaded", function () {
 })();
 
 
-/* MPS hero world clocks: update the single static panel; never inject a second panel. */
+/* GARUDA-X hero world clocks: update the single static panel; never inject a second panel. */
 (() => {
   const zones = [
     {id:'tokyo',zone:'Asia/Tokyo',open:9,close:18},
@@ -207,7 +207,7 @@ document.addEventListener("DOMContentLoaded", function () {
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountClocks,{once:true});else mountClocks();
 })();
 
-/* MPS verified high-impact event alarm.
+/* GARUDA-X verified high-impact event alarm.
    The three world clocks are rendered once in index.html inside the hero mockup. */
 (() => {
   const mount = () => {
@@ -250,7 +250,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     const renderAlarm = now => {
-      // Event data must come from a trusted, verified MPS feed; no sample events are fabricated.
+      // Event data must come from a trusted, verified GARUDA-X feed; no sample events are fabricated.
       const event = window.MPS_HIGH_IMPACT_EVENT;
       const start = event && Date.parse(event.startsAt);
       const verified = event && event.verified === true && event.impact === 'high' &&
@@ -296,7 +296,7 @@ document.addEventListener("DOMContentLoaded", function () {
 })();
 
 
-/* MPS TRADING AWARENESS — entry reminder on the public home page.
+/* GARUDA-X TRADING AWARENESS — entry reminder on the public home page.
    Acknowledgement is kept for this browser tab session only. */
 (() => {
   'use strict';
@@ -350,9 +350,9 @@ document.addEventListener("DOMContentLoaded", function () {
           <article class="mps-ta-item"><strong>03 · CATAT DALAM JURNAL</strong><p>Dokumentasikan alasan entry dan exit, kondisi emosi, ukuran risiko, hasil transaksi, serta evaluasi agar kesalahan dan kebiasaan dapat dipelajari.</p></article>
           <article class="mps-ta-item"><strong>04 · KELOLA RISIKO</strong><p>Tentukan batas risiko dan titik pembatalan sebelum membuka posisi. Jangan memaksakan transaksi, overtrading, atau menambah risiko di luar rencana.</p></article>
         </div>
-        <p class="mps-ta-disclaimer"><strong>Pengingat:</strong> Materi, analisis, dan sinyal MPS bersifat edukatif dan referensi, bukan jaminan keuntungan atau saran investasi personal. Setiap keputusan dan risiko transaksi menjadi tanggung jawab masing-masing pelaku perdagangan.</p>
+        <p class="mps-ta-disclaimer"><strong>Pengingat:</strong> Materi, analisis, dan sinyal GARUDA-X bersifat edukatif dan referensi, bukan jaminan keuntungan atau saran investasi personal. Setiap keputusan dan risiko transaksi menjadi tanggung jawab masing-masing pelaku perdagangan.</p>
         <label class="mps-ta-confirm"><input type="checkbox" data-mps-ta-check><span>Saya telah membaca dan memahami bahwa trading memiliki risiko kerugian, serta berkomitmen mengutamakan disiplin, jurnal, dan manajemen risiko.</span></label>
-        <button class="mps-ta-enter" type="button" data-mps-ta-enter disabled>SAYA MEMAHAMI — LANJUTKAN KE MPS</button>
+        <button class="mps-ta-enter" type="button" data-mps-ta-enter disabled>SAYA MEMAHAMI — LANJUTKAN KE GARUDA-X</button>
         <p class="mps-ta-foot">TERHUBUNG · BELAJAR · BERTUMBUH · BERPRESTASI</p>
       </section>`;
     document.body.appendChild(overlay);
