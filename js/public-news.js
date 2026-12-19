@@ -35,7 +35,7 @@ function render(items){
  status.textContent=items.length+' teaser publik · Analisis lengkap hanya untuk member VIP.';const latestSummary=document.getElementById('nrLatestSummary');if(latestSummary){const first=items[0]||{};latestSummary.textContent=text(first.Summary||first.Title||'Ringkasan belum tersedia.',500)}
  items.forEach(item=>{
   const card=document.createElement('article');card.className='nr-news-card';
-  const meta=document.createElement('div');meta.className='nr-news-meta';meta.textContent=text(item.Category||'MARKET NEWS',80)+' · '+text(item.Source||'MPS',100);
+  const meta=document.createElement('div');meta.className='nr-news-meta';meta.textContent=text(item.Category||'MARKET NEWS',80)+' · '+text(item.Source||'GARUDA-X',100);
   const title=document.createElement('h3');title.textContent=text(item.Title||'Market update',160);
   const summary=document.createElement('p');summary.textContent=text(item.Summary||'Ringkasan belum tersedia.',280);const imageUrl=safeHttps(item.ImageURL||item.ThumbnailURL);if(imageUrl){const image=document.createElement('img');image.src=imageUrl;image.alt='';image.loading='lazy';image.referrerPolicy='no-referrer';image.style.cssText='width:100%;max-height:150px;object-fit:cover;border-radius:8px;margin:0 0 10px';card.append(image)}
   const date=document.createElement('div');date.className='nr-news-meta';date.textContent=dateLabel(item.PublishedAt)||'Tanggal publikasi belum tersedia';
