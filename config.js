@@ -1,10 +1,10 @@
-/* Konfigurasi publik MPS — backend utama Apps Script v4.8.1.
+/* Konfigurasi publik GARUDA-X — backend utama Apps Script v4.8.1.
    The endpoint is public routing information, not a secret.
    Never put passwords, bot tokens, PINs, or secret API keys in this file. */
 window.MPS_CONFIG = {
   brand: {
-    name: "Market Psychology Society",
-    short: "MPS",
+    name: "GARUDA-X",
+    short: "GARUDA-X",
     tagline: "DISIPLIN DI ATAS IMPULS",
     quote: "Disiplin Dahulu. Bertahan Selalu.",
     year: 2026
@@ -27,7 +27,7 @@ window.MPS_CONFIG = {
   },
   form: {
     endpoint: "",
-    fallbackNote: "Buka Portal Anggota MPS untuk melanjutkan pendaftaran melalui aplikasi resmi."
+    fallbackNote: "Buka Portal Anggota GARUDA-X untuk melanjutkan pendaftaran melalui aplikasi resmi."
   },
   depositForm: {
     endpoint: "",
@@ -35,6 +35,6 @@ window.MPS_CONFIG = {
   },
   rebate: {
     maxPercent: 70,
-    disclaimer: "Rebate maksimal dihitung dari komisi IB yang benar-benar diterima MPS dari broker. Persentase aktual bergantung pada jenis akun, ketentuan program, dan persetujuan broker."
+    disclaimer: "Rebate maksimal dihitung dari komisi IB yang benar-benar diterima GARUDA-X dari broker. Persentase aktual bergantung pada jenis akun, ketentuan program, dan persetujuan broker."
   }
 };
