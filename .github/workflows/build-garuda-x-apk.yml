@@ -1,6 +1,9 @@
 name: Build GARUDA-X Android APK
 
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - build/garuda-x-android-apk
